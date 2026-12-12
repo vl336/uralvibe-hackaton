@@ -1,10 +1,48 @@
-# Metron
+# ![Metron](docs/assets/readme-banner.svg)
 
-Карта проектов и зависимости описаны в [ARCHITECTURE.md](ARCHITECTURE.md). План фронтенда, описание API и исходные материалы из архива собраны в [оглавлении документации](docs/README.md).
+[![API — ASP.NET Core](https://img.shields.io/badge/API-ASP.NET%20Core%2010-512BD4)](src/Api)
+[![Веб — React и TypeScript](https://img.shields.io/badge/Web-React%20%2B%20TypeScript-247788)](src/Web)
+[![База приложения — PostgreSQL](https://img.shields.io/badge/Database-PostgreSQL-316192)](src/Infrastructure/Data/Migrations)
+[![Аналитические данные — SQLite](https://img.shields.io/badge/Analytics-SQLite-416B83)](data/hr_synthetic.sqlite)
+[![Трассировка — Langfuse](https://img.shields.io/badge/Tracing-Langfuse-A55739)](#наблюдаемость)
 
-Инструкция по развёртыванию через Docker Compose на одной VM с Ubuntu 24.04 — [deploy/README.md](deploy/README.md).
+Metron помогает HR-командам исследовать данные о сотрудниках и собирать отчёты. Задайте вопрос в чате обычным языком, посмотрите ответ и сохраните нужные графики в отчёт.
 
-## Быстрый локальный запуск (пошагово)
+## Содержание
+
+- [Возможности](#возможности)
+- [Проектные материалы](#проектные-материалы)
+- [Структура](#структура)
+- [Локальный запуск](#локальный-запуск)
+- [Технологии](#технологии)
+- [Наблюдаемость](#наблюдаемость)
+
+## Возможности
+
+- Задавайте вопросы об HR-данных и получайте ответы с таблицами и графиками.
+- Возвращайтесь к предыдущим вопросам и результатам через историю диалогов.
+- Собирайте отчёты из графиков, обновляйте данные и делитесь доступом с коллегами.
+- Пробуйте аналитику на [встроенном синтетическом наборе данных](data/hr_synthetic.sqlite).
+
+## Проектные материалы
+
+- [Оглавление документации](docs/README.md) · [Карта проектов и зависимости](ARCHITECTURE.md)
+- [Архитектура фронтенда](docs/web/architecture.md) · [HTTP- и SSE-контракт](docs/web/integration.md)
+- [Оценка аналитического агента](docs/engineering/evaluations.md) · [Развёртывание через Docker Compose](deploy/README.md)
+- [Правила репозитория](AGENTS.md) · [Правила фронтенда](src/Web/AGENTS.md)
+
+## Структура
+
+| Каталог | Назначение |
+| --- | --- |
+| [`src/Api/`](src/Api) | HTTP API, авторизация, диалоги и отчёты. |
+| [`src/AnalyticsAgent/`](src/AnalyticsAgent) | Аналитический агент, инструменты запросов и интеграции с OpenAI и Langfuse. |
+| [`src/Infrastructure/`](src/Infrastructure) | Контекст EF Core и миграции базы приложения. |
+| [`src/Web/`](src/Web) | Веб-приложение с чатом, историей и отчётами. |
+| [`tools/Evaluations/`](tools/Evaluations) | Консоль для оценки ответов агента. |
+| [`docs/`](docs) · [`deploy/`](deploy) | Документация проекта и файлы развёртывания. |
+
+## Локальный запуск
 
 Для локальной работы понадобятся **.NET 10 SDK**, **Node.js 24** (`pnpm`) и **Docker** (или локальный PostgreSQL).
 
@@ -20,14 +58,7 @@ docker run -d --name metron-postgres \
 
 В `Development` Evolve автоматически применяет [миграции App DB](src/Infrastructure/Data/Migrations) при старте API. Аналитические запросы агента и обновление отчётов читают встроенный [синтетический набор SQLite](data/hr_synthetic.sqlite) — отдельная БД для них не нужна.
 
-Для локального PostgreSQL вместе с Langfuse запустите в PowerShell:
-
-```powershell
-./tools/Initialize-Local.ps1
-docker compose --env-file .env.local -f compose.local.yaml --profile langfuse up -d --wait
-```
-
-PostgreSQL приложения доступен на `127.0.0.1:5433`. Для подключения API укажите базу и пользователя `metron`, а пароль возьмите из `METRON_POSTGRES_PASSWORD` в `.env.local`. Для входа в [Langfuse](http://localhost:3000) используйте `LANGFUSE_USER_EMAIL` и `LANGFUSE_USER_PASSWORD` из того же файла.
+Для запуска PostgreSQL вместе с Langfuse используйте [локальный профиль Compose](#наблюдаемость).
 
 ### 2. HTTPS-сертификат для локальной разработки
 
@@ -116,3 +147,26 @@ Vite проксирует `/api` на `http://localhost:5050`. После зап
 ```sh
 pnpm --dir src/Web build
 ```
+
+## Технологии
+
+| Слой | Стек |
+| --- | --- |
+| API | .NET 10, ASP.NET Core, MediatR, SSE |
+| Веб | React, TypeScript, Vite, pnpm |
+| База приложения | PostgreSQL, EF Core, Evolve |
+| Аналитика | OpenAI-совместимый API, SQLite |
+| Развёртывание | Docker Compose, Caddy |
+
+## Наблюдаемость
+
+Для трассировки запросов к аналитическому агенту используется Langfuse. Запустите локальный профиль в PowerShell.
+
+```powershell
+./tools/Initialize-Local.ps1
+docker compose --env-file .env.local -f compose.local.yaml --profile langfuse up -d --wait
+```
+
+Для этого профиля укажите в строке подключения API адрес `127.0.0.1:5433`, базу и пользователя `metron`. Пароль берётся из `METRON_POSTGRES_PASSWORD` в `.env.local`. Для отправки трасс передайте API значения `Langfuse__ProjectId` и `Langfuse__SecretKey` из того же файла через переменные окружения или User Secrets (`Langfuse:ProjectId` и `Langfuse:SecretKey`).
+
+Для входа в [локальный Langfuse](http://localhost:3000) используйте `LANGFUSE_USER_EMAIL` и `LANGFUSE_USER_PASSWORD` из `.env.local`.
