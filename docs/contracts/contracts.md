@@ -20,7 +20,7 @@ JSON camelCase, UUID strings, UTC ISO 8601, enum lowercase strings, null тол�
 | GET /api/runs/{id} | — | id,status,resultId?,messageId?,errorCode? |
 | POST /api/runs/{id}/cancel | — | 202 cancel requested or 409 terminal |
 | GET /api/results/{id} | — | ResultDto, owner or active report ACL + scope |
-| POST /api/results/{id}/export | datasetId,viewConfig,format | CSV (XLSX optional), permission required |
+| POST /api/results/{id}/export | datasetId,viewConfig,format | Файл XLSX, CSV или SQL. См. [экспорт](#7-экспорт). |
 | GET /api/reports?scope=owned/shared | cursor,limit | report summaries + capabilities |
 | POST /api/reports | resultId,title,description?,viewConfig | 201 id,version |
 | GET /api/reports/{id} | — | ReportDto |
@@ -29,7 +29,7 @@ JSON camelCase, UUID strings, UTC ISO 8601, enum lowercase strings, null тол�
 | GET /api/reports/{id}/access | — | userId,permission,grantedAt (owner) |
 | POST /api/reports/{id}/access | userId,permission=viewer | 201 or idempotent 200 |
 | DELETE /api/reports/{id}/access/{userId} | — | 204 |
-| POST /api/reports/{id}/export | format,viewConfig? | CSV; checks rights + validated config |
+| POST /api/reports/{id}/export | format,viewConfig? | Файл XLSX, CSV или SQL. См. [экспорт](#7-экспорт). |
 | GET /api/admin/users | cursor,limit | admin user list |
 | GET /api/admin/roles | — | roles and grants |
 | PUT /api/admin/users/{id}/roles | assignments [{roleId,allOrgs,scopes:[{ouId,includeChildren}]}] | 204, policy version bump |
@@ -136,3 +136,15 @@ Same logical fields answer, intent, datasets, visualization; add `id` (resultId)
 Operators eq/neq/gt/gte/lt/lte/contains/in/between/isNull; AND between filters; between inclusive two values, contains case-insensitive ordinal, null only matches isNull, null sort last; typed comparison, no arbitrary code. Stable tie-break original row order. Validate allowed column keys/types, limits (20 filters, 5 sorts proposed), dataset belongs result, chart uses compatible data. UI local filtering and export server use same semantics/fixtures; graph and table use same derived rows. Do not recalculate non-additive metrics, original answer labeled as unfiltered; truncated warns local subset only. CSV escaping/formula-injection mitigation; exports recheck access.
 
 ReportDto: id,owner{id,name},resultId,title,description?,viewConfig,version,createdAt,updatedAt,myPermission(owner/viewer),capabilities{canEdit,canShare,canExport}. POST access body `{ "userId": "<uuid>", "permission":"viewer" }`. Share only owner with reports.share and both sender/recipient grants cover entire result. Reject incompatible scope, don't filter snapshot. Viewer can change ephemeral view; no update persisted. All examples draft, no generated clients included yet.
+
+## 7. Экспорт
+
+Бэкенд должен формировать файлы по сохранённому результату. Для отчёта без `viewConfig` применяются сохранённые настройки отчёта. В запросе экспорта результата `datasetId` должен принадлежать этому результату и совпадать с `viewConfig.datasetId`. Бэкенд на каждом запросе проверяет право экспорта, актуальный ACL и доступ ко всему `DataScope`, затем валидирует `ViewConfig` по правилам раздела 6. Клиент передаёт идентификаторы и настройки представления.
+
+| `format` | `Content-Type` | Содержимое |
+| --- | --- | --- |
+| `xlsx` | `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet` | Книга Excel с заголовками и строками выбранного набора. Применяются фильтры, сортировка и порядок видимых столбцов. Сервер сохраняет точные десятичные значения, при необходимости записывая их как текст. |
+| `csv` | `text/csv; charset=utf-8` | Те же заголовки и строки в UTF-8 с экранированием разделителей, кавычек и переводов строк. Текстовые ячейки и заголовки защищены от интерпретации как формулы. |
+| `sql` | `application/sql; charset=utf-8` | Сохранённый выполненный запрос выбранного набора из SQL provenance с редактированием чувствительных параметров. Фильтры и сортировка интерфейса к запросу не дописываются. |
+
+При успехе сервер отвечает `200` с телом файла и `Content-Disposition: attachment` с именем и расширением выбранного формата. CSV и XLSX строятся из сохранённого снимка, включая его ограничение по строкам при `truncated=true`. При отсутствии SQL provenance сервер возвращает `409` с кодом `SQL_EXPORT_UNAVAILABLE`. При неизвестном формате или некорректном наборе либо `ViewConfig` сервер возвращает `400`. Ошибки доступа используют `401`, `403` или `404` согласно правилам API.
