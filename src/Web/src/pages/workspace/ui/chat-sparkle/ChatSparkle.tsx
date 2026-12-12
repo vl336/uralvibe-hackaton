@@ -5,7 +5,7 @@ type Props = {
   size?: number;
 };
 
-export function ChatSparkle({ active = false, size = 18 }: Props) {
+export function ChatSparkle({ active = false, size = 30 }: Props) {
   return (
     <svg
       className={styles.icon}

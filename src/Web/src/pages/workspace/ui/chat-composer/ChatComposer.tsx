@@ -59,7 +59,6 @@ export function ChatComposer({ white, disabled = false, isStreaming, onSend, onC
         }}
       />
       <div className={styles.footer}>
-        <span className={styles.hint}>Enter — отправить</span>
         <div className={styles.actions}>
           <VoiceButton
             recording={dictation.recording}

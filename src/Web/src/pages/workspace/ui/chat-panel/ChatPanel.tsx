@@ -125,9 +125,7 @@ export function ChatPanel({
           <article key={message.id} className={styles.message} data-role={message.role}>
             {message.role === 'assistant' ? (
               <header className={styles.assistantHeader}>
-                <span className={styles.assistantAvatar} aria-hidden="true">
-                  <ChatSparkle size={13} />
-                </span>
+                <ChatSparkle />
                 <span>Metron</span>
               </header>
             ) : (
@@ -154,9 +152,7 @@ export function ChatPanel({
         {isStreaming && (
           <article className={styles.message} data-role="assistant" aria-live="polite">
             <header className={styles.assistantHeader}>
-              <span className={styles.assistantAvatar} aria-hidden="true">
-                <ChatSparkle active size={13} />
-              </span>
+              <ChatSparkle active />
               <span>Metron</span>
             </header>
             <div className={styles.messageBody}>

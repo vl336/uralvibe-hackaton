@@ -168,20 +168,10 @@
 .assistantHeader {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
+  min-block-size: 20px;
   color: var(--accent-primary);
   font: 600 12px/1.2 var(--font-ui);
-}
-
-.assistantAvatar {
-  display: grid;
-  flex: none;
-  place-items: center;
-  inline-size: 20px;
-  block-size: 20px;
-  border-radius: 6px;
-  background: color-mix(in srgb, var(--accent-primary) 12%, transparent);
-  color: var(--accent-primary);
 }
 
 .messageBody {
