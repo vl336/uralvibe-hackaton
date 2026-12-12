@@ -9,6 +9,8 @@ public sealed class HrAssistantDbContext(DbContextOptions<HrAssistantDbContext> 
     public DbSet<UserAccount> UserAccounts => Set<UserAccount>();
     public DbSet<RefreshSession> RefreshSessions => Set<RefreshSession>();
     public DbSet<AnalyticsResult> AnalyticsResults => Set<AnalyticsResult>();
+    public DbSet<Conversation> Conversations => Set<Conversation>();
+    public DbSet<ConversationEntry> ConversationEntries => Set<ConversationEntry>();
     public DbSet<Report> Reports => Set<Report>();
     public DbSet<ReportPanel> ReportPanels => Set<ReportPanel>();
     public DbSet<ResultChart> ResultCharts => Set<ResultChart>();
@@ -52,6 +54,40 @@ public sealed class HrAssistantDbContext(DbContextOptions<HrAssistantDbContext> 
                 .HasColumnName("created_at");
             entity.Property(e => e.OwnerId).HasColumnName("owner_id");
             entity.Property(e => e.SuggestedReportTitle).HasColumnName("suggested_report_title");
+        });
+
+        modelBuilder.Entity<Conversation>(entity =>
+        {
+            entity.ToTable("conversations", "public");
+            entity.HasKey(e => e.Id).HasName("conversations_pkey");
+            entity.HasIndex(e => new { e.OwnerId, e.UpdatedAt, e.Id }, "ix_conversations_owner_updated")
+                .IsDescending(false, true, false);
+            entity.Property(e => e.Id).ValueGeneratedNever().HasColumnName("id");
+            entity.Property(e => e.OwnerId).HasColumnName("owner_id");
+            entity.Property(e => e.UpdatedAt).HasColumnName("updated_at");
+            entity.HasOne<UserAccount>().WithMany()
+                .HasForeignKey(e => e.OwnerId)
+                .HasConstraintName("conversations_owner_id_fkey");
+        });
+
+        modelBuilder.Entity<ConversationEntry>(entity =>
+        {
+            entity.ToTable("conversation_entries", "public");
+            entity.HasKey(e => new { e.ConversationId, e.Position }).HasName("conversation_entries_pkey");
+            entity.HasIndex(e => e.ResultId, "conversation_entries_result_id_key").IsUnique();
+            entity.Property(e => e.ConversationId).HasColumnName("conversation_id");
+            entity.Property(e => e.Position).HasColumnName("position");
+            entity.Property(e => e.ResultId).HasColumnName("result_id");
+            entity.Property(e => e.Question).HasColumnName("question");
+            entity.Property(e => e.Answer).HasColumnName("answer");
+            entity.Property(e => e.NeedsClarification).HasColumnName("needs_clarification");
+            entity.Property(e => e.ExecutedSql).HasColumnName("executed_sql");
+            entity.HasOne<Conversation>().WithMany(e => e.Entries)
+                .HasForeignKey(e => e.ConversationId)
+                .HasConstraintName("conversation_entries_conversation_id_fkey");
+            entity.HasOne(e => e.Result).WithOne()
+                .HasForeignKey<ConversationEntry>(e => e.ResultId)
+                .HasConstraintName("conversation_entries_result_id_fkey");
         });
 
         modelBuilder.Entity<Report>(entity =>
