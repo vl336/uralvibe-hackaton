@@ -33,9 +33,13 @@ public sealed partial class ChatsAndReportsEndToEndTests
         Assert.NotNull(report.CurrentSnapshot);
         Assert.Equal(1240, Assert.Single(report.CurrentSnapshot.Rows)["headcount"].GetInt32());
 
+        Assert.False(report.IsFavorite);
+        using var favorite = await owner.PutAsync($"/api/reports/{report.Id}/favorite", null);
+        favorite.EnsureSuccessStatusCode();
         using var retry = await owner.PostAsJsonAsync("/api/reports", new { resultId });
         var existing = await retry.Content.ReadFromJsonAsync<ReportResponse>();
         Assert.NotNull(existing);
+        Assert.True(existing.IsFavorite);
         Assert.Equal(report.Id, existing.Id);
         Assert.Equal(report.Title, existing.Title);
         Assert.Equal(report.Version, existing.Version);

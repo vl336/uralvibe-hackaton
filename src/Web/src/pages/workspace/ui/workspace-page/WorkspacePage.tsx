@@ -88,9 +88,10 @@ export function WorkspacePage() {
           <div className={styles.header}>
             <WorkspaceHeader
               title={workspace.title}
-              saved={workspace.saved}
-              hasReport={Boolean(workspace.report)}
+              report={workspace.report}
               isSaving={workspace.isSaving}
+              isUpdatingFavorite={workspace.isUpdatingFavorite}
+              onToggleFavorite={() => void workspace.toggleFavorite()}
               onOpenChat={chatOpen ? undefined : openChat}
               chatButtonRef={chatOpenButton}
               onSave={() => openSave(false)}
@@ -103,7 +104,7 @@ export function WorkspacePage() {
             <ReportToolbar
               parametersOpen={parametersOpen}
               view={workspace.view}
-              canRefresh={Boolean(workspace.report?.id)}
+              canRefresh={workspace.report?.capabilities?.canRefresh ?? Boolean(workspace.report?.id)}
               isRefreshing={workspace.isRefreshing}
               onToggleParameters={() => setParametersOpen((open) => !open)}
               onView={workspace.setView}

@@ -1,6 +1,6 @@
 import { Button } from '@/shared/ui/button/Button';
 import { TextField } from '@/shared/ui/text-field/TextField';
-import { defaultFilters, type ReportFilters as FilterValues, type ReportScope } from '../../model/report-history';
+import { defaultFilters, hasReportFilters, type ReportFilters as FilterValues, type ReportScope } from '../../model/report-history';
 import { ReportFilter } from '../report-filter/ReportFilter';
 import styles from './ReportFilters.module.css';
 
@@ -25,6 +25,7 @@ const sorts = [
   { value: 'title', label: 'По названию' },
   { value: 'favorites', label: 'Сначала избранные' },
 ] as const;
+const favoriteSorts = sorts.filter((option) => option.value !== 'favorites');
 
 type Props = {
   scope: ReportScope;
@@ -35,19 +36,14 @@ type Props = {
 
 export function ReportFilters({ scope, filters, authors, onChange }: Props) {
   const allAuthors =
-    scope === 'shared' && filters.author && !authors.includes(filters.author)
+    filters.author && !authors.includes(filters.author)
       ? [filters.author, ...authors]
       : authors;
   const authorOptions = [
     { value: '', label: 'Все авторы' },
     ...allAuthors.map((author) => ({ value: author, label: author })),
   ];
-  const hasChanges = filters.query !== defaultFilters.query
-    || filters.favorites !== defaultFilters.favorites
-    || filters.period !== defaultFilters.period
-    || filters.type !== defaultFilters.type
-    || filters.sort !== defaultFilters.sort
-    || (scope === 'shared' && filters.author !== defaultFilters.author);
+  const hasChanges = hasReportFilters(filters) || filters.sort !== defaultFilters.sort;
 
   return (
     <div className={styles.filters}>
@@ -56,17 +52,19 @@ export function ReportFilters({ scope, filters, authors, onChange }: Props) {
           compact type="search" maxLength={200} label="Поиск отчётов" placeholder="Поиск отчётов"
           value={filters.query} onChange={(event) => onChange({ ...filters, query: event.target.value })}
         />
-        <ReportFilter label="Избранное" value={filters.favorites} options={favorites}
-          onChange={(value) => onChange({ ...filters, favorites: value })} />
+        {scope !== 'favorites' && (
+          <ReportFilter label="Избранное" value={filters.favorites} options={favorites}
+            onChange={(value) => onChange({ ...filters, favorites: value })} />
+        )}
         <ReportFilter label="Период" value={filters.period} options={periods}
           onChange={(value) => onChange({ ...filters, period: value })} />
         <ReportFilter label="Тип отчёта" value={filters.type} options={types}
           onChange={(value) => onChange({ ...filters, type: value })} />
-        {scope === 'shared' && (
+        {scope !== 'owned' && (
           <ReportFilter label="Автор" value={filters.author} options={authorOptions}
             onChange={(value) => onChange({ ...filters, author: value })} />
         )}
-        <ReportFilter label="Сортировка" value={filters.sort} options={sorts}
+        <ReportFilter label="Сортировка" value={filters.sort} options={scope === 'favorites' ? favoriteSorts : sorts}
           onChange={(value) => onChange({ ...filters, sort: value })} />
       </div>
       {hasChanges && (

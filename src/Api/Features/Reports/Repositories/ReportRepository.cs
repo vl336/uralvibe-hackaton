@@ -19,6 +19,10 @@ internal sealed class ReportRepository(
 {
     private static readonly ConcurrentDictionary<string, SemaphoreSlim> RefreshLocks = new(StringComparer.Ordinal);
 
+    private IQueryable<Report> ReportsWithPanels => db.Reports
+        .Include(report => report.ReportPanels.OrderBy(panel => panel.Position))
+        .Include(report => report.Favorites.Where(favorite => favorite.UserId == Guid.Parse(currentUser.UserId)));
+
     public async Task<Report> CreateAsync(string title, CancellationToken cancellationToken)
     {
         var now = DateTimeOffset.UtcNow;
@@ -38,15 +42,13 @@ internal sealed class ReportRepository(
     }
 
     public Task<Report?> FindAsync(string reportId, CancellationToken cancellationToken) =>
-        db.Reports.AsNoTracking()
-            .Include(report => report.ReportPanels.OrderBy(panel => panel.Position))
+        ReportsWithPanels.AsNoTracking()
             .Include(report => report.AccessGrants)
             .Include(report => report.Snapshots)
             .SingleOrDefaultAsync(report => report.Id == reportId, cancellationToken);
 
     public Task<Report?> FindForUpdateAsync(string reportId, CancellationToken cancellationToken) =>
-        db.Reports
-            .Include(report => report.ReportPanels.OrderBy(panel => panel.Position))
+        ReportsWithPanels
             .Include(report => report.AccessGrants)
             .Include(report => report.Snapshots)
             .Include(report => report.Template)
@@ -68,8 +70,7 @@ internal sealed class ReportRepository(
     public async Task<Report?> FindByResultAsync(string resultId, CancellationToken cancellationToken)
     {
         var scopeKey = await access.RequireScopeKeyAsync(cancellationToken);
-        return await db.Reports
-            .Include(report => report.ReportPanels.OrderBy(panel => panel.Position))
+        return await ReportsWithPanels
             .Include(report => report.Snapshots.OrderByDescending(snapshot => snapshot.SnapshotNo).Take(1))
             .Include(report => report.Template)
             .SingleOrDefaultAsync(report => report.OwnerId == currentUser.UserId

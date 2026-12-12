@@ -1,4 +1,6 @@
-export type ReportScope = 'owned' | 'shared';
+import type { ListReportsParams } from '@/entities/report';
+
+export type ReportScope = NonNullable<ListReportsParams['scope']>;
 export type ReportType = 'table' | 'chart';
 
 export type ReportFilters = {
@@ -18,6 +20,19 @@ export const defaultFilters: ReportFilters = {
   author: '',
   sort: 'newest',
 };
+
+export function filtersForScope(filters: ReportFilters, scope: ReportScope): ReportFilters {
+  if (scope === 'owned') return { ...filters, author: '' };
+  if (scope === 'favorites') {
+    return { ...filters, favorites: 'all', sort: filters.sort === 'favorites' ? 'newest' : filters.sort };
+  }
+  return filters;
+}
+
+export function hasReportFilters(filters: ReportFilters) {
+  return Boolean(filters.query.trim() || filters.author || filters.favorites === 'only'
+    || filters.period !== 'all' || filters.type !== 'all');
+}
 
 const plural = new Intl.PluralRules('ru');
 

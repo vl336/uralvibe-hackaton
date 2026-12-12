@@ -17,22 +17,30 @@ internal sealed class ReportCatalogRepository(
         .Where(report => report.Status == "saved")
         .Include(report => report.AccessGrants.Where(grant => grant.UserId == user.UserId));
 
-    public async Task<List<ReportCatalogEntry>> ListAsync(bool shared, CancellationToken cancellationToken)
+    public async Task<List<ReportCatalogEntry>> ListAsync(string scope, CancellationToken cancellationToken)
     {
         var userId = Guid.Parse(user.UserId);
         var scopeKey = await access.RequireScopeKeyAsync(cancellationToken);
-        var scoped = SavedReports.Where(report => report.AccessScope == scopeKey);
-        var reports = shared
-            ? scoped.Where(report => report.OwnerId != user.UserId
-                && report.AccessGrants.Any(grant => grant.UserId == user.UserId && grant.Permission == "viewer"))
-            : scoped.Where(report => report.OwnerId == user.UserId);
+        var favorites = db.ReportFavorites.Where(item => item.UserId == userId).Select(item => item.ReportId);
+        var visible = SavedReports
+            .Where(report => report.AccessScope == scopeKey)
+            .Where(report => report.OwnerId == user.UserId
+                || report.AccessGrants.Any(grant => grant.UserId == user.UserId && grant.Permission == "viewer"));
+        var reports = scope switch
+        {
+            "owned" => visible.Where(report => report.OwnerId == user.UserId),
+            "shared" => visible.Where(report => report.OwnerId != user.UserId),
+            "favorites" => visible.Where(report => favorites.Contains(report.Id)),
+            _ => throw new ArgumentOutOfRangeException(nameof(scope), "Неизвестный раздел отчётов.")
+        };
 
         return await reports.Select(report => new ReportCatalogEntry(
             report,
+            report.OwnerId == user.UserId ? "owned" : "shared",
             report.ChartSpec != null || report.ReportPanels.Any(),
             report.Snapshots.OrderByDescending(snapshot => snapshot.SnapshotNo)
                 .Select(snapshot => (int?)snapshot.RowCount).FirstOrDefault(),
-            db.ReportFavorites.Any(favorite => favorite.UserId == userId && favorite.ReportId == report.Id)))
+            scope == "favorites" || favorites.Contains(report.Id)))
             .ToListAsync(cancellationToken);
     }
 

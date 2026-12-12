@@ -27,6 +27,12 @@ internal interface IIdentityRepository
         DateTimeOffset now,
         Func<UserAccount, string> hashPassword,
         CancellationToken cancellationToken);
+    Task<ChangePasswordStatus> ChangePasswordAsync(
+        Guid userId,
+        string? keepTokenHash,
+        DateTimeOffset now,
+        Func<UserAccount, string?> verifyAndHashPassword,
+        CancellationToken cancellationToken);
     Task<bool> CreateEmailConfirmationTokenAsync(
         Guid userId,
         string tokenHash,

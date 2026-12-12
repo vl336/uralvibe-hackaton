@@ -3,11 +3,15 @@
 .heading h1 { margin: 0 0 6px; font: 400 34px/1.2 var(--font-heading); }
 .heading p { margin: 0; color: var(--text-secondary); font-size: 14px; }
 .newRequest { inline-size: 190px; flex: none; }
-.scope { --segmented-control-width: 380px; --segmented-option-width: 188px; }
+.scope { --segmented-control-width: 540px; }
+.scope > label { flex: 1 1 0; min-inline-size: 0; }
+.scope > label > span { block-size: 100%; padding-inline: 5px; white-space: normal; overflow-wrap: anywhere; }
+.footer, .pagination { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.footer { justify-content: space-between; }
 .count { margin: 0; color: var(--text-secondary); font-size: 12px; }
 
 @media (max-width: 650px) {
   .heading { flex-wrap: wrap; }
   .heading h1 { font-size: 30px; }
-  .scope { flex-wrap: nowrap; }
+  .scope > label > span { font-size: 13px; }
 }

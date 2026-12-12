@@ -1,8 +1,8 @@
 import { useCallback, useRef, useState } from 'react';
-import { createReport, getReport, refreshReport, updateReport, type Report } from '@/entities/report';
+import { createReport, getReport, refreshReport, setReportFavorite, updateReport, type Report } from '@/entities/report';
 import { useAuth } from '@/features/auth';
 import { ApiError } from '@/shared/api';
-import { isReportView, type ReportView } from '../lib/export-report';
+import type { ReportView } from '../lib/export-report';
 
 type Options = {
   onLoaded?: (report: Report) => void;
@@ -13,35 +13,61 @@ type Options = {
 export function useWorkspaceReport({ onLoaded, onReportIdChanged, onNotice }: Options) {
   const { getAccessToken } = useAuth();
   const [report, setReport] = useState<Report | null>(null);
-  const [titleOverride, setTitleOverride] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [isUpdatingFavorite, setIsUpdatingFavorite] = useState(false);
+  const pendingFavorites = useRef(new Set<string>());
   const loadedReportIdRef = useRef<string | null>(null);
+
+  const selectReport = useCallback((next: Report | null) => {
+    loadedReportIdRef.current = next?.id ?? null;
+    setReport(next);
+    setIsUpdatingFavorite(next !== null && pendingFavorites.current.has(next.id));
+  }, []);
+
+  const clearReport = useCallback(() => selectReport(null), [selectReport]);
 
   const loadReportById = useCallback(
     async (reportId: string, signal?: AbortSignal) => {
+      if (loadedReportIdRef.current !== reportId) clearReport();
       const token = await getAccessToken();
-      if (!token) return;
+      if (!token || signal?.aborted) return;
       const loaded = await getReport(reportId, token, signal);
       if (signal?.aborted) return;
-      loadedReportIdRef.current = loaded.id;
-      setReport(loaded);
-      setTitleOverride(null);
+      selectReport(loaded);
       onLoaded?.(loaded);
     },
-    [getAccessToken, onLoaded],
+    [clearReport, getAccessToken, onLoaded, selectReport],
   );
 
-  const clearReport = useCallback(() => {
-    loadedReportIdRef.current = null;
-    setReport(null);
-    setTitleOverride(null);
-  }, []);
+  const toggleFavorite = useCallback(async () => {
+    if (report?.status !== 'saved' || isSaving || pendingFavorites.current.has(report.id)) return;
+    const { id, isFavorite } = report;
+    pendingFavorites.current.add(id);
+    setIsUpdatingFavorite(true);
+    onNotice('');
+    try {
+      const token = await getAccessToken();
+      if (!token) {
+        if (loadedReportIdRef.current === id) onNotice('Сессия истекла. Выполните вход повторно.');
+        return;
+      }
+      await setReportFavorite(id, !isFavorite, token);
+      setReport((current) => current?.id === id ? { ...current, isFavorite: !isFavorite } : current);
+    } catch (err) {
+      if (loadedReportIdRef.current === id) {
+        onNotice(err instanceof ApiError ? err.message : 'Не удалось обновить избранное.');
+      }
+    } finally {
+      pendingFavorites.current.delete(id);
+      if (loadedReportIdRef.current === id) setIsUpdatingFavorite(false);
+    }
+  }, [getAccessToken, isSaving, onNotice, report]);
 
   const saveReport = useCallback(
     async (newTitle: string, view: ReportView, lastResultId: string | null): Promise<boolean> => {
       const trimmedTitle = newTitle.trim();
-      if (!trimmedTitle || isSaving) return false;
+      if (!trimmedTitle || isSaving || isUpdatingFavorite) return false;
       setIsSaving(true);
       try {
         const token = await getAccessToken();
@@ -69,9 +95,7 @@ export function useWorkspaceReport({ onLoaded, onReportIdChanged, onNotice }: Op
               token,
             );
 
-        loadedReportIdRef.current = updated.id;
-        setReport(updated);
-        setTitleOverride(updated.title);
+        selectReport(updated);
         onReportIdChanged?.(updated.id);
         onNotice('Отчёт сохранён.');
         return true;
@@ -82,7 +106,7 @@ export function useWorkspaceReport({ onLoaded, onReportIdChanged, onNotice }: Op
         setIsSaving(false);
       }
     },
-    [getAccessToken, isSaving, onNotice, onReportIdChanged, report],
+    [getAccessToken, isSaving, isUpdatingFavorite, onNotice, onReportIdChanged, report, selectReport],
   );
 
   const refreshCurrentReport = useCallback(async () => {
@@ -109,9 +133,10 @@ export function useWorkspaceReport({ onLoaded, onReportIdChanged, onNotice }: Op
 
   return {
     report,
-    titleOverride,
     isSaving,
     isRefreshing,
+    isUpdatingFavorite,
+    toggleFavorite,
     loadedReportIdRef,
     loadReportById,
     clearReport,

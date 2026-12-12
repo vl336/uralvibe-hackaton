@@ -1,15 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  addReportFavorite,
-  listReports,
-  removeReportFavorite,
-  type ReportSummary,
-} from '@/entities/report';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { listReports, setReportFavorite, type ListReportsParams, type ReportListResponse, type ReportSummary } from '@/entities/report';
 import { useAuth } from '@/features/auth';
 import { ApiError } from '@/shared/api';
 import type { ReportFilters, ReportScope } from './report-history';
 
 const SEARCH_DEBOUNCE_MS = 250;
+const PAGE_SIZE = 100;
 
 export function useReportsCatalog(
   scope: ReportScope,
@@ -17,169 +13,105 @@ export function useReportsCatalog(
   onNotice: (message: string) => void,
 ) {
   const { getAccessToken } = useAuth();
-  const [items, setItems] = useState<ReportSummary[]>([]);
-  const [total, setTotal] = useState(0);
-  const [authors, setAuthors] = useState<string[]>([]);
+  const [query, setQuery] = useState(filters.query.trim());
+  const { author, type, favorites, period, sort } = filters;
+  const params = useMemo(() => ({
+    scope, query, author, type, period, sort,
+    favorites: scope === 'favorites' ? undefined : favorites,
+  }), [scope, query, author, type, period, sort, favorites]);
+  const [page, setPage] = useState({ params, offset: 0 });
+  const offset = page.params === params ? page.offset : 0;
+  const [catalog, setCatalog] = useState<{ params: ListReportsParams; data: ReportListResponse }>();
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
-  const [debouncedQuery, setDebouncedQuery] = useState(filters.query.trim());
-  const pendingFavoriteIds = useRef(new Set<string>());
-  const epochRef = useRef(0);
-  const previousScopeRef = useRef(scope);
+  const pending = useRef(new Set<string>());
+  const [pendingIds, setPendingIds] = useState<ReadonlySet<string>>(new Set());
 
   useEffect(() => {
     const trimmed = filters.query.trim();
     if (!trimmed) {
-      setDebouncedQuery('');
+      setQuery('');
       return;
     }
-    const timer = window.setTimeout(() => {
-      setDebouncedQuery(trimmed);
-    }, SEARCH_DEBOUNCE_MS);
+    const timer = window.setTimeout(() => setQuery(trimmed), SEARCH_DEBOUNCE_MS);
     return () => window.clearTimeout(timer);
   }, [filters.query]);
 
   useEffect(() => {
-    epochRef.current += 1;
-    if (previousScopeRef.current !== scope) {
-      previousScopeRef.current = scope;
-      setItems([]);
-      setTotal(0);
-      setAuthors([]);
-    }
-
     const controller = new AbortController();
+    const { signal } = controller;
     setIsLoading(true);
     setError(null);
 
-    void (async () => {
+    async function load() {
       try {
         const token = await getAccessToken();
-        if (controller.signal.aborted) return;
+        if (signal.aborted) return;
         if (!token) {
-          setItems([]);
-          setTotal(0);
           setError('Сессия истекла. Выполните вход повторно.');
-          setIsLoading(false);
           return;
         }
-
-        const response = await listReports(
-          {
-            scope,
-            query: debouncedQuery || undefined,
-            author: scope === 'shared' && filters.author ? filters.author : undefined,
-            type: filters.type,
-            favorites: filters.favorites,
-            period: filters.period,
-            sort: filters.sort,
-            offset: 0,
-            limit: 100,
-          },
-          token,
-          controller.signal,
-        );
-
-        if (controller.signal.aborted) return;
-        setItems(response.items);
-        setTotal(response.total);
-        setAuthors(response.authors);
+        const data = await listReports({ ...params, offset, limit: PAGE_SIZE }, token, signal);
+        if (signal.aborted) return;
+        if (offset > 0 && offset >= data.total) {
+          const lastPage = Math.max(0, Math.ceil(data.total / PAGE_SIZE) - 1);
+          setPage({ params, offset: lastPage * PAGE_SIZE });
+          return;
+        }
+        setCatalog({ params, data });
       } catch (err) {
-        if (controller.signal.aborted) return;
-        setItems([]);
-        setTotal(0);
+        if (signal.aborted) return;
         setError(err instanceof ApiError ? err.message : 'Не удалось загрузить список отчётов.');
       } finally {
-        if (!controller.signal.aborted) {
-          setIsLoading(false);
-        }
+        if (!signal.aborted) setIsLoading(false);
       }
-    })();
+    }
 
+    void load();
     return () => controller.abort();
-  }, [
-    scope,
-    debouncedQuery,
-    filters.author,
-    filters.type,
-    filters.favorites,
-    filters.period,
-    filters.sort,
-    reloadTick,
-    getAccessToken,
-  ]);
+  }, [params, offset, reloadTick, getAccessToken]);
 
   const reload = useCallback(() => {
+    setIsLoading(true);
     setReloadTick((tick) => tick + 1);
   }, []);
 
-  const toggleFavorite = useCallback(
-    async (reportId: string) => {
-      if (pendingFavoriteIds.current.has(reportId)) return;
-      const target = items.find((item) => item.id === reportId);
-      if (!target) return;
-
-      const requestEpoch = epochRef.current;
-      const previousFavorite = target.isFavorite;
-      const nextFavorite = !previousFavorite;
-      const removedFromFavoritesFilter = filters.favorites === 'only' && !nextFavorite;
-      pendingFavoriteIds.current.add(reportId);
-
-      if (removedFromFavoritesFilter) {
-        setItems((current) => current.filter((item) => item.id !== reportId));
-        setTotal((current) => Math.max(0, current - 1));
-      } else {
-        setItems((current) =>
-          current.map((item) => (item.id === reportId ? { ...item, isFavorite: nextFavorite } : item)),
-        );
+  async function toggleFavorite(report: ReportSummary) {
+    if (pending.current.has(report.id) || isLoading) return;
+    pending.current.add(report.id);
+    setPendingIds(new Set(pending.current));
+    onNotice('');
+    try {
+      const token = await getAccessToken();
+      if (!token) {
+        onNotice('Сессия истекла. Выполните вход повторно.');
+        return;
       }
+      await setReportFavorite(report.id, !report.isFavorite, token);
+      // Состав и порядок текущей страницы могли измениться, в том числе при смене вкладки.
+      reload();
+    } catch (err) {
+      onNotice(err instanceof ApiError ? err.message : 'Не удалось обновить избранное.');
+      if (err instanceof ApiError && (err.status === 403 || err.status === 404)) reload();
+    } finally {
+      pending.current.delete(report.id);
+      setPendingIds(new Set(pending.current));
+    }
+  }
 
-      try {
-        const token = await getAccessToken();
-        if (!token) {
-          throw new Error('Сессия истекла. Выполните вход повторно.');
-        }
-
-        if (nextFavorite) {
-          await addReportFavorite(reportId, token);
-        } else {
-          await removeReportFavorite(reportId, token);
-        }
-      } catch (err) {
-        if (epochRef.current === requestEpoch) {
-          if (removedFromFavoritesFilter) {
-            setItems((current) =>
-              current.some((item) => item.id === reportId) ? current : [target, ...current],
-            );
-            setTotal((current) => current + 1);
-          } else {
-            setItems((current) =>
-              current.map((item) =>
-                item.id === reportId ? { ...item, isFavorite: previousFavorite } : item,
-              ),
-            );
-          }
-        }
-        onNotice(
-          err instanceof ApiError || err instanceof Error
-            ? err.message
-            : 'Не удалось обновить избранное.',
-        );
-      } finally {
-        pendingFavoriteIds.current.delete(reportId);
-      }
-    },
-    [filters.favorites, getAccessToken, items, onNotice],
-  );
-
+  const current = catalog?.params === params && catalog.data.offset === offset ? catalog.data : undefined;
   return {
-    items,
-    total,
-    authors,
-    isLoading,
+    items: current?.items ?? [],
+    total: current?.total ?? 0,
+    authors: catalog?.params.scope === scope ? catalog.data.authors : [],
+    offset,
+    previousPage: () => setPage({ params, offset: Math.max(0, offset - PAGE_SIZE) }),
+    nextPage: () => setPage({ params, offset: offset + PAGE_SIZE }),
+    isLoading: isLoading || (!current && !error),
     error,
     reload,
+    pendingIds,
     toggleFavorite,
   };
 }

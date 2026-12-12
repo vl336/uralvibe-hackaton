@@ -61,6 +61,9 @@ internal sealed class LlmClient(ChatClient? chatClient, string model, int maxOut
             {
                 meter.RecordTokens(current, tokens);
                 tokens = current;
+                trace?.SetTag("gen_ai.usage.input_tokens", current.InputTokenCount);
+                trace?.SetTag("gen_ai.usage.output_tokens", current.OutputTokenCount);
+                trace?.SetTag("gen_ai.usage.cache_read.input_tokens", AnswerUsage.CachedTokens(current));
             }
 
             foreach (var toolCall in update.ToolCallUpdates)
@@ -82,12 +85,6 @@ internal sealed class LlmClient(ChatClient? chatClient, string model, int maxOut
                     yield return new LlmTextDelta(delta);
                 }
             }
-        }
-
-        if (tokens is not null)
-        {
-            trace?.SetTag("gen_ai.usage.input_tokens", tokens.InputTokenCount);
-            trace?.SetTag("gen_ai.usage.output_tokens", tokens.OutputTokenCount);
         }
 
         trace?.SetTag("gen_ai.response.finish_reasons", finishReason?.ToString());

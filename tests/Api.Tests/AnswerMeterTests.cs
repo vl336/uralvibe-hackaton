@@ -1,13 +1,16 @@
+using System.Diagnostics;
 using System.Text.Json;
 using HrAssistant.Features.AnalyticsAgent;
 using HrAssistant.Features.Common.Contracts;
 using HrAssistant.Features.Common.Exceptions;
+using HrAssistant.Features.Common.Telemetry;
 using HrAssistant.Features.Evaluations;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using OpenAI.Chat;
 using Xunit;
 
 namespace Api.Tests;
@@ -82,6 +85,41 @@ public sealed class AnswerMeterTests
         Assert.Null(usage.OutputTokens);
         Assert.Equal(cents / 100m, usage.Cost);
         Assert.True(usage.WithinBudget);
+    }
+
+    [Fact]
+    public async Task GenerationTraceKeepsLastUsageIncludingCachedInputWhenStreamFails()
+    {
+        const string summary = """
+            {"id":"chatcmpl-demo","object":"chat.completion.chunk","created":1,"model":"test","choices":[],
+            "usage":{"prompt_tokens":120,"prompt_tokens_details":{"cached_tokens":40},"completion_tokens":30,"total_tokens":150}}
+            """;
+        var extra = "data: " + summary.ReplaceLineEndings("") + "\n\ndata: invalid-json\n\n";
+        await using var mock = await StartModel(true, extraEvents: extra);
+        await using var app = BuildServices(mock.Urls.Single(), null, null, null);
+        await using var scope = app.CreateAsyncScope();
+        var client = scope.ServiceProvider.GetRequiredService<ILlmClient>();
+        var parent = new ActivityContext(ActivityTraceId.CreateRandom(), ActivitySpanId.CreateRandom(), ActivityTraceFlags.Recorded);
+        Activity? generation = null;
+        using var listener = new ActivityListener
+        {
+            ShouldListenTo = source => source.Name == AgentTrace.SourceName,
+            Sample = (ref ActivityCreationOptions<ActivityContext> options) => options.Parent.TraceId == parent.TraceId
+                ? ActivitySamplingResult.AllDataAndRecorded : ActivitySamplingResult.None,
+            ActivityStopped = activity =>
+            {
+                if (activity.TraceId == parent.TraceId && activity.OperationName == "openai.chat") generation = activity;
+            }
+        };
+        ActivitySource.AddActivityListener(listener);
+
+        var stream = client.StreamAsync([ChatMessage.CreateUserMessage("Численность?")], [], parent, CancellationToken.None);
+        await Assert.ThrowsAsync<AgentException>(() => stream.ToArrayAsync().AsTask());
+
+        Assert.NotNull(generation);
+        Assert.Equal(120, generation.GetTagItem("gen_ai.usage.input_tokens"));
+        Assert.Equal(40, generation.GetTagItem("gen_ai.usage.cache_read.input_tokens"));
+        Assert.Equal(30, generation.GetTagItem("gen_ai.usage.output_tokens"));
     }
 
     [Fact]

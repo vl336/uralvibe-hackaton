@@ -44,7 +44,7 @@ internal sealed class AnswerUsage(IOptions<PricingConfig> options) : IAnswerUsag
         output += current.OutputTokenCount - (previous?.OutputTokenCount ?? 0);
     }
 
-    private static int CachedTokens(ChatTokenUsage? usage) =>
+    internal static int CachedTokens(ChatTokenUsage? usage) =>
         usage?.InputTokenDetails?.CachedTokenCount is int cached && cached >= 0 && cached <= usage.InputTokenCount
             ? cached : 0;
 
