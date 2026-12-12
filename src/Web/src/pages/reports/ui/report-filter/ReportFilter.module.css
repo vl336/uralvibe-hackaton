@@ -1,0 +1,10 @@
+.trigger[data-variant] {
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 40px;
+  padding-inline: 12px 10px;
+  white-space: normal;
+  gap: 6px;
+}
+.trigger span { overflow-wrap: normal; }
+.trigger img { flex: none; }

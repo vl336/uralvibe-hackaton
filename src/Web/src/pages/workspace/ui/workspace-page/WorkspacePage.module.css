@@ -5,6 +5,14 @@
   background: var(--surface-page);
 }
 
+.workArea {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-inline-size: 0;
+  min-block-size: 0;
+}
+
 .workspace {
   --parameters-width: min(248px, 18vw);
   --chat-width: clamp(270px, 24vw, 336px);
@@ -23,14 +31,30 @@
 .workspace[data-parameters='false'] { grid-template-columns: 0 minmax(0, 1fr) var(--chat-width); }
 .workspace[data-chat='false'] { grid-template-columns: var(--parameters-width) minmax(0, 1fr) 0; }
 .workspace[data-parameters='false'][data-chat='false'] { grid-template-columns: 0 minmax(0, 1fr) 0; }
-.header { grid-area: header; margin-block-end: -4px; }
+.header { grid-area: header; margin-block-end: 10px; }
 .toolbar { grid-area: toolbar; }
 .parameters { grid-area: parameters; min-inline-size: 0; min-block-size: 0; margin-block-start: 10px; overflow: auto; }
+.parameters:where([data-theme='paper'] *) {
+  margin: 7px -3px -6px;
+  padding: 3px 3px 6px;
+}
 .result { grid-area: result; display: grid; min-inline-size: 0; min-block-size: 0; margin-block-start: 10px; }
 .chat { grid-area: chat; display: grid; min-inline-size: 0; min-block-size: 0; }
 .chat[hidden], .parameters[hidden] { display: none; }
 .workspace[data-parameters='false'] .result { grid-column-start: 1; }
 .workspace[data-chat='false'] :is(.result, .toolbar) { grid-column-end: -1; }
+.emptyResult {
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 18px;
+  color: var(--text-secondary);
+  background: var(--surface-card);
+  border: 1px solid var(--border-card);
+  border-radius: 8px;
+  font-size: 14px;
+  text-align: center;
+}
 
 .dialog {
   inline-size: min(440px, calc(100vw - 24px));
@@ -70,7 +94,6 @@
 
 @media (max-width: 900px) {
   .shell { block-size: auto; min-block-size: 100dvh; }
-  .header { margin-block-end: 10px; }
   .workspace[data-chat][data-parameters] {
     grid-template:
       'header header' auto

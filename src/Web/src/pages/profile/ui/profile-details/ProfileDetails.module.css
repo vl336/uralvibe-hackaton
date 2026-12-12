@@ -1,0 +1,35 @@
+.details { min-block-size: 286px; gap: 16px; }
+.identity { display: flex; align-items: center; gap: 18px; }
+.avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: 72px;
+  block-size: 72px;
+  border-radius: 50%;
+  background: var(--surface-avatar);
+  font: 400 26px/1 var(--font-heading);
+}
+
+.person { flex: 1; min-inline-size: 0; display: grid; gap: 6px; overflow-wrap: anywhere; }
+.person > :first-child { font: 400 22px/1.2 var(--font-heading); }
+.person > :last-child { color: var(--text-secondary); font-size: 14px; }
+.actions { display: grid; inline-size: min(152px, 100%); gap: 4px; }
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 24px;
+  padding-block-start: 16px;
+  margin: 0;
+  border-block-start: 1px solid var(--border-default);
+}
+
+.fields dt, .caption { color: var(--text-secondary); font-size: 12px; }
+.fields dd { margin: 6px 0 0; font-size: 14px; overflow-wrap: anywhere; }
+.details .caption { margin-block-start: auto; }
+
+@media (max-width: 520px) {
+  .identity { flex-wrap: wrap; }
+  .actions { grid-template-columns: repeat(2, minmax(0, 1fr)); inline-size: 100%; }
+}

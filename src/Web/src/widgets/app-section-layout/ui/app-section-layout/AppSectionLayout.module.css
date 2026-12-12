@@ -1,0 +1,37 @@
+.shell {
+  display: flex;
+  min-block-size: 100dvh;
+  background: var(--surface-page);
+  color: var(--text-primary);
+}
+
+.main {
+  flex: 1;
+  min-inline-size: 0;
+  padding: 28px 30px 38px 48px;
+}
+
+.notice {
+  position: fixed;
+  z-index: 2;
+  inset: auto 16px 16px auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-inline-size: calc(100vw - 32px);
+  padding: 8px 12px;
+  color: var(--text-primary);
+  background: var(--surface-card);
+  border: 1px solid var(--border-card);
+  border-radius: 8px;
+  box-shadow: var(--shadow-menu);
+  font-size: 14px;
+}
+
+.notice[data-visible='false'] { opacity: 0; pointer-events: none; padding: 0; border: 0; }
+.notice button { background: transparent; border: 0; color: inherit; font-size: 22px; cursor: pointer; }
+
+@media (max-width: 700px) {
+  .shell { flex-direction: column; }
+  .main { padding: 16px 16px 32px; }
+}

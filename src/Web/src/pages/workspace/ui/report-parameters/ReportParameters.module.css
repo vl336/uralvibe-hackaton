@@ -13,10 +13,14 @@
   align-content: start;
   gap: 12px;
   padding: 14px 16px;
-  border: 1px solid var(--border-card);
+  border: 1px solid transparent;
+  font-size: 14px;
+}
+
+.card:where([data-theme='white'] *) {
+  border-color: var(--border-card);
   border-radius: 8px;
   background: var(--surface-card);
-  font-size: 14px;
   overflow: hidden;
 }
 

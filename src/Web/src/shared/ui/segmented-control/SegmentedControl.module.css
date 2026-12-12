@@ -3,7 +3,7 @@
   flex-wrap: wrap;
   inline-size: 100%;
   min-inline-size: 0;
-  max-inline-size: 286px;
+  max-inline-size: var(--segmented-control-width, 286px);
   margin: 0;
   padding: 0;
   gap: 4px;
@@ -12,7 +12,7 @@
 
 .option {
   position: relative;
-  flex: 0 1 92px;
+  flex: 0 1 var(--segmented-option-width, 92px);
   max-inline-size: 100%;
   cursor: pointer;
 }

@@ -1,0 +1,29 @@
+.preview {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  inline-size: 100%;
+  block-size: 92px;
+  padding: 5px;
+  background: var(--surface-page);
+  border: 1px solid var(--border-card);
+  border-radius: 5px;
+}
+
+.preview i { display: block; background: var(--border-control); block-size: 4px; border-radius: 1px; }
+.sidebar { flex: none; inline-size: 38px; block-size: 80px; background: var(--surface-sidebar); }
+.sidebar, .content, .card { display: flex; flex-direction: column; padding: 5px; gap: 5px; }
+.sidebar i { inline-size: 22px; }
+.sidebar i:first-child { inline-size: 24px; block-size: 5px; background: var(--accent-primary); }
+.sidebar i:nth-child(2) { inline-size: 28px; block-size: 9px; background: var(--surface-selected); }
+.content { flex: 1; min-inline-size: 0; gap: 6px; }
+.content > i { inline-size: min(76px, 100%); block-size: 6px; background: var(--text-primary); }
+.card { block-size: 50px; border: 1px solid var(--border-card); border-radius: 3px; background: var(--surface-card); gap: 4px; }
+.card i { inline-size: min(75px, 100%); }
+.card i:nth-child(2) { inline-size: min(95px, 100%); }
+.card i:last-child { inline-size: min(40px, 100%); block-size: 6px; background: var(--accent-primary); }
+
+@media (max-width: 400px) {
+  .sidebar { inline-size: 28px; padding-inline: 3px; }
+  .sidebar i { max-inline-size: 100%; }
+}

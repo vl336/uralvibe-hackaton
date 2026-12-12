@@ -52,6 +52,17 @@
   opacity: 1;
 }
 
+.field[data-compact] .label {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.field[data-compact] .control { min-block-size: 40px; padding-inline: 12px; border-radius: 5px; }
+.field[data-compact] .input { font-size: 13px; }
+
 .error {
   margin: 0;
   color: var(--accent-primary);

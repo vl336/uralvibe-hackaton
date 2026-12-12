@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useLocation, useNavigate } from 'react-router';
 import { useAuth } from '@/features/auth';
 import grain from '@/shared/styles/page-grain.module.css';
 import { Button } from '@/shared/ui/button/Button';
@@ -6,6 +7,8 @@ import styles from './HomePage.module.css';
 
 export function HomePage() {
   const { user, logout } = useAuth();
+  const { search } = useLocation();
+  const navigate = useNavigate();
   const [isLoggingOut, setIsLoggingOut] = useState(false);
 
   async function handleLogout() {
@@ -31,6 +34,9 @@ export function HomePage() {
             <span>Роль: {user.role}</span>
           </div>
         )}
+        <Button onClick={() => void navigate({ pathname: '/workspace', search })}>
+          Рабочая область
+        </Button>
         <Button variant="secondary" onClick={handleLogout} disabled={isLoggingOut}>
           {isLoggingOut ? 'Выход…' : 'Выйти'}
         </Button>
