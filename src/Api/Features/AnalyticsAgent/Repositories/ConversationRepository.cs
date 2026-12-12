@@ -1,6 +1,7 @@
 using HrAssistant.Api.Features.Common.Services;
 using HrAssistant.Data.Contexts;
 using HrAssistant.Data.Entities;
+using HrAssistant.Features.AnalyticsAgent.DTOs.Responses;
 using HrAssistant.Features.Common.Exceptions;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -12,6 +13,23 @@ internal sealed class ConversationRepository(HrAssistantDbContext db, LocalWorks
     private const int HistoryLimit = 10;
 
     private IQueryable<Conversation> Owned => db.Conversations.Where(c => c.OwnerId == workspace.UserId);
+
+    public Task<List<ConversationSummaryResponse>> ListAsync(int offset, int limit, CancellationToken cancellationToken) =>
+        Owned.OrderByDescending(c => c.UpdatedAt).ThenBy(c => c.Id)
+            .Skip(offset).Take(limit)
+            .Select(c => new ConversationSummaryResponse(c.Id,
+                c.Entries.OrderBy(entry => entry.Position).Select(entry => entry.Question).First(),
+                c.UpdatedAt))
+            .ToListAsync(cancellationToken);
+
+    public Task<Conversation?> GetAsync(
+        Guid id, int? beforePosition, int limit, CancellationToken cancellationToken) =>
+        Owned.AsNoTracking()
+            .Include(c => c.Entries.Where(entry => beforePosition == null || entry.Position < beforePosition)
+                .OrderByDescending(entry => entry.Position).Take(limit))
+            .ThenInclude(entry => entry.Result)
+            .ThenInclude(result => result.ResultCharts)
+            .SingleOrDefaultAsync(c => c.Id == id, cancellationToken);
 
     public async Task<Conversation?> OpenAsync(Guid? conversationId, CancellationToken cancellationToken)
     {
