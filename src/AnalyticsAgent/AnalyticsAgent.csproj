@@ -14,6 +14,10 @@
     <PackageReference Include="OpenTelemetry" Version="1.21.0" />
     <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.21.0" />
     <PackageReference Include="pgsqlparser" Version="2.1.0" />
+    <PackageReference Include="YamlDotNet" Version="18.1.1" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="../../semantic_layer.yaml" LogicalName="semantic_layer.yaml" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Microsoft.Extensions.DependencyInjection" />
