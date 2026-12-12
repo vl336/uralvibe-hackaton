@@ -159,6 +159,43 @@ public sealed class AuthController(
         return NoContent();
     }
 
+    [Authorize]
+    [EnableRateLimiting("password-reset")]
+    [HttpPost("change-password")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> ChangePassword(
+        [FromBody] ChangePasswordRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (!HasTrustedOrigin())
+        {
+            return OriginNotAllowed();
+        }
+
+        if (!Guid.TryParse(User.FindFirstValue(JwtRegisteredClaimNames.Sub), out var userId))
+        {
+            return Unauthorized();
+        }
+
+        var status = await mediator.Send(
+            new ChangePasswordCommand(
+                userId,
+                request.CurrentPassword ?? "",
+                request.NewPassword ?? "",
+                Request.Cookies[RefreshCookieName]),
+            cancellationToken);
+
+        return status switch
+        {
+            ChangePasswordStatus.Success => NoContent(),
+            ChangePasswordStatus.InvalidCurrentPassword => ProblemWithCode(
+                StatusCodes.Status400BadRequest,
+                "Текущий пароль указан неверно.",
+                "INVALID_CURRENT_PASSWORD"),
+            _ => Unauthorized()
+        };
+    }
+
     [AllowAnonymous]
     [EnableRateLimiting("identity")]
     [HttpPost("confirm-email")]

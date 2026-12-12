@@ -4,6 +4,7 @@ export type AuthFieldName =
   | 'name'
   | 'email'
   | 'password'
+  | 'currentPassword'
   | 'newPassword'
   | 'passwordConfirmation'
   | 'consent'
@@ -141,6 +142,34 @@ export function validateResetPasswordInput(input: {
   return Object.keys(fields).length > 0 ? { fields } : null;
 }
 
+export function validateChangePasswordInput(input: {
+  currentPassword: string;
+  newPassword: string;
+  passwordConfirmation: string;
+}): AuthFormErrors | null {
+  const fields: Partial<Record<AuthFieldName, string>> = {};
+
+  if (input.currentPassword.trim().length === 0) {
+    fields.currentPassword = 'Укажите текущий пароль.';
+  } else if (input.currentPassword.length > 128) {
+    fields.currentPassword = 'Пароль должен содержать не более 128 символов.';
+  }
+
+  if (input.newPassword.trim().length === 0) {
+    fields.newPassword = 'Укажите новый пароль.';
+  } else if (input.newPassword.length < 12 || input.newPassword.length > 128) {
+    fields.newPassword = 'Пароль должен содержать от 12 до 128 символов.';
+  } else if (input.newPassword === input.currentPassword) {
+    fields.newPassword = 'Новый пароль должен отличаться от текущего.';
+  }
+
+  if (input.newPassword !== input.passwordConfirmation) {
+    fields.passwordConfirmation = 'Пароли должны совпадать.';
+  }
+
+  return Object.keys(fields).length > 0 ? { fields } : null;
+}
+
 export function mapAuthApiError(error: unknown): AuthFormErrors {
   if (error instanceof ApiError) {
     if (error.errors) {
@@ -154,6 +183,8 @@ export function mapAuthApiError(error: unknown): AuthFormErrors {
         const key = rawKey.toLowerCase();
         if (key === 'email' || key === 'password' || key === 'name') {
           fields[key] = message;
+        } else if (key === 'currentpassword') {
+          fields.currentPassword = message;
         } else if (key === 'newpassword') {
           fields.newPassword = message;
         } else if (key === 'token') {
@@ -187,10 +218,16 @@ export function mapAuthApiError(error: unknown): AuthFormErrors {
         return { form: 'Сессия истекла. Войдите снова.' };
       case 'INVALID_OR_EXPIRED_RESET_TOKEN':
         return { form: 'Ссылка для сброса пароля недействительна или устарела.' };
+      case 'INVALID_CURRENT_PASSWORD':
+        return { fields: { currentPassword: 'Текущий пароль указан неверно.' } };
       case 'EMAIL_NOT_CONFIRMED':
         return { form: 'Подтвердите почту, перейдя по ссылке из письма.' };
       case 'INVALID_OR_EXPIRED_CONFIRMATION_TOKEN':
         return { form: 'Ссылка для подтверждения почты недействительна или устарела.' };
+    }
+
+    if (error.status === 401) {
+      return { form: 'Сессия истекла. Войдите снова.' };
     }
 
     if (error.status === 403) {
