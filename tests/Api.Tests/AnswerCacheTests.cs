@@ -17,6 +17,7 @@ namespace Api.Tests;
 public sealed partial class ChatsAndReportsEndToEndTests
 {
     private const string RepairQuestion = "Сколько человек занято в ремонте за 2025 год?";
+    private const string TagilHeadcount = "Сколько сотрудников работает в Тагильском металлургическом комбинате?";
     private readonly TestAnswerCache answerCache = new();
 
     [Theory]
@@ -96,6 +97,90 @@ public sealed partial class ChatsAndReportsEndToEndTests
             var reportId = cached.GetProperty("reportId").GetString();
             Assert.Equal(plan, (await db.ReportTemplates.SingleAsync(t => t.ReportId == reportId)).Sql);
         }
+    }
+
+    [Fact]
+    public async Task AnswerCache_ReusesStandaloneQuestionAfterAnotherQuestion()
+    {
+        factory.FakeAgent.ClarifyFirstQuestion = false;
+        using var owner = CreateAccessClient(userAId);
+        var first = await AskAsync(owner, TagilHeadcount);
+        var second = await AskAsync(owner, "Сколько человек работает в ремонтных подразделениях всей компании?", first);
+        Assert.False(second.GetProperty("cacheHit").GetBoolean());
+        Assert.Empty(factory.FakeAgent.LastHistory);
+
+        var repeated = await AskAsync(owner, "Для отчёта: " + TagilHeadcount.ToUpperInvariant(), second);
+        Assert.True(repeated.GetProperty("cacheHit").GetBoolean());
+        Assert.Equal(0, repeated.GetProperty("usage").GetProperty("llmCalls").GetInt32());
+        Assert.Equal(2, factory.FakeAgent.CallCount);
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<HrAssistantDbContext>();
+        var run = await db.AnalyticsRuns.FindAsync(repeated.GetProperty("runId").GetString());
+        Assert.NotNull(run);
+        Assert.Equal(first.GetProperty("runId").GetString(), run.CachedFromRunId);
+        Assert.Equal("Q01", run.TypicalQuestionId);
+        Assert.Equal("Численность персонала", run.Topic);
+
+        await AskAsync(owner, "А сколько женщин?", repeated);
+        Assert.Equal(3, factory.FakeAgent.LastHistory.Count);
+        Assert.Equal(TagilHeadcount, factory.FakeAgent.LastHistory[0].Question);
+    }
+
+    [Fact]
+    public async Task AnswerCache_PreservesClarificationWhenRepeatingStandaloneQuestion()
+    {
+        using var owner = CreateAccessClient(userAId);
+        var clarification = await AskAsync(owner, TagilHeadcount);
+        Assert.True(clarification.GetProperty("needsClarification").GetBoolean());
+
+        factory.FakeAgent.ClarifyFirstQuestion = false;
+        var otherChat = await AskAsync(owner, TagilHeadcount);
+        Assert.False(otherChat.GetProperty("cacheHit").GetBoolean());
+        var answer = await AskAsync(owner, TagilHeadcount, clarification);
+        Assert.False(answer.GetProperty("cacheHit").GetBoolean());
+        Assert.Equal(3, factory.FakeAgent.CallCount);
+        Assert.Contains("Уточните период", Assert.Single(factory.FakeAgent.LastHistory).Answer);
+        Assert.Equal(2, answerCache.Writes);
+    }
+
+    [Fact]
+    public async Task AnswerCache_AmbiguousTypicalQuestionKeepsTheYearFromHistory()
+    {
+        const string turnover = "Покажи текучесть.";
+        const string year = "Сколько человек уволилось из ТМК в 2025 году?";
+        factory.FakeAgent.ClarifyFirstQuestion = false;
+        using var owner = CreateAccessClient(userAId);
+        var first = await AskAsync(owner, year);
+        var firstFollowUp = await AskAsync(owner, turnover, first);
+        Assert.Equal(year, Assert.Single(factory.FakeAgent.LastHistory).Question);
+        var differentYear = await AskAsync(owner, year.Replace("2025", "2024"), firstFollowUp);
+        Assert.False(differentYear.GetProperty("cacheHit").GetBoolean());
+        var secondFollowUp = await AskAsync(owner, turnover, differentYear);
+        Assert.False(secondFollowUp.GetProperty("cacheHit").GetBoolean());
+        Assert.Equal(4, factory.FakeAgent.CallCount);
+        Assert.Contains("2024", factory.FakeAgent.LastHistory[^1].Question);
+    }
+
+    [Fact]
+    public async Task AnswerCache_StandaloneQuestionRespectsScopeAndDataVersion()
+    {
+        factory.FakeAgent.ClarifyFirstQuestion = false;
+        using var owner = CreateAccessClient(userAId);
+        await AssignManagerScopeAsync(userAId, 101);
+        await AskAsync(owner, TagilHeadcount);
+        await AssignManagerScopeAsync(userAId, 102);
+        var anotherScope = await AskAsync(owner, TagilHeadcount);
+        Assert.False(anotherScope.GetProperty("cacheHit").GetBoolean());
+        Assert.True((await AskAsync(owner, TagilHeadcount)).GetProperty("cacheHit").GetBoolean());
+
+        await using var updated = factory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+            services.AddSingleton<IAnalyticsDataVersion>(new NewDataVersion())));
+        updated.Services.GetRequiredService<IConfiguration>()["ConnectionStrings:Application"] = sqliteConnection.ConnectionString;
+        using var newData = updated.CreateClient();
+        newData.DefaultRequestHeaders.Authorization = owner.DefaultRequestHeaders.Authorization;
+        var anotherVersion = await AskAsync(newData, TagilHeadcount);
+        Assert.False(anotherVersion.GetProperty("cacheHit").GetBoolean());
+        Assert.Equal(3, factory.FakeAgent.CallCount);
     }
 
     [Fact]

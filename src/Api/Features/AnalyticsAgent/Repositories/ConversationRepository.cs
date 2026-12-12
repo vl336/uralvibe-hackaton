@@ -107,8 +107,15 @@ internal sealed class ConversationRepository(
     public async Task<IReadOnlyList<ConversationTurn>> CacheContextAsync(
         Conversation conversation, string question, IReadOnlyList<ConversationTurn> history, CancellationToken token)
     {
+        // Повтор после уточнения должен сохранить сам вопрос агента в ключе.
+        var last = conversation.Entries.MaxBy(entry => entry.Position);
+        if (history.Count == 0 || last is null || last.NeedsClarification)
+        {
+            return history;
+        }
+
         // Если повторы сдвинули окно истории, восстанавливаем контекст перед первым из них.
-        var end = conversation.Entries.Max(entry => (int?)entry.Position) ?? 0;
+        var end = last.Position;
         var normalized = QuestionNormalizer.Normalize(question);
         while (history.Count > 0)
         {

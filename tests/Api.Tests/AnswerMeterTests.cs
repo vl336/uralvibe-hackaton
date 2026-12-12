@@ -135,6 +135,17 @@ public sealed class AnswerMeterTests
         Assert.Null(reference.FindId("Сколько сотрудников работает в отделе разработки?"));
     }
 
+    [Fact]
+    public async Task StandaloneQuestionsOnlyIncludeKnownDataRequests()
+    {
+        await using var app = BuildServices("http://127.0.0.1:1", null, null, null);
+        var reference = app.GetRequiredService<ITypicalQuestions>();
+        Assert.All(Enumerable.Range(1, 28), number => Assert.True(reference.IsStandalone($"Q{number:D2}")));
+        Assert.All(Enumerable.Range(29, 4), number => Assert.False(reference.IsStandalone($"Q{number:D2}")));
+        Assert.False(reference.IsStandalone("unknown"));
+        Assert.False(reference.IsStandalone(null));
+    }
+
     private static ServiceProvider BuildServices(string address, string? input, string? output,
         string? flat, string? limit = null)
     {
