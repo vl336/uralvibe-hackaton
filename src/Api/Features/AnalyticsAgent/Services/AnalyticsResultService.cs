@@ -14,7 +14,12 @@ internal sealed class AnalyticsResultService(AnalyticsResultRepository repositor
     public async Task<CompletedResponse> SaveAsync(AiAgentResult result, CancellationToken cancellationToken)
     {
         var formatted = ChartAnswerFormatter.Format(result.Answer, result.DataSets);
-        var saved = new AnalyticsResult { Id = $"res_{Guid.NewGuid():N}", OwnerId = LocalWorkspace.OwnerId };
+        var saved = new AnalyticsResult
+        {
+            Id = $"res_{Guid.NewGuid():N}",
+            OwnerId = LocalWorkspace.OwnerId,
+            SuggestedReportTitle = formatted.SuggestedReportTitle
+        };
         var charts = new List<ChartResponse>(formatted.Charts.Count);
         foreach (var (spec, dataSet) in formatted.Charts)
         {
@@ -32,6 +37,7 @@ internal sealed class AnalyticsResultService(AnalyticsResultRepository repositor
         }
 
         await repository.SaveAsync(saved, cancellationToken);
-        return new CompletedResponse(saved.Id, formatted.Answer, result.NeedsClarification, result.ExecutedSql, charts);
+        return new CompletedResponse(
+            saved.Id, formatted.Answer, result.NeedsClarification, result.ExecutedSql, charts, saved.SuggestedReportTitle);
     }
 }

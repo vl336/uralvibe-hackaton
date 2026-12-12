@@ -26,41 +26,34 @@ internal static partial class ChartAnswerFormatter
     internal static FormattedAnswer Format(string answer, IReadOnlyList<QueryDataSet> dataSets)
     {
         var charts = new List<BoundChart>();
+        string? reportTitle = null;
         var formatted = RechartsBlocks().Replace(answer, match =>
         {
-            var chart = Bind(match.Groups["json"].Value, dataSets);
-            if (chart is null)
+            var block = ReadBlock(match.Groups["json"].Value);
+            if (block is null || string.IsNullOrWhiteSpace(block.DataSetId)
+                || dataSets.FirstOrDefault(set => set.DataSetId == block.DataSetId) is not { } dataSet
+                || !ChartValidator.IsValid(block.ChartSpec, dataSet))
             {
                 return ChartUnavailable;
             }
 
-            charts.Add(chart);
-            return FormatLegacyBlock(chart.ChartSpec, chart.DataSet);
+            reportTitle ??= ReportTitleFormatter.Format(block.SuggestedReportTitle);
+            charts.Add(new BoundChart(block.ChartSpec, dataSet));
+            return FormatLegacyBlock(block.ChartSpec, dataSet);
         });
-        return new FormattedAnswer(formatted, charts);
+        return new FormattedAnswer(formatted, charts, reportTitle);
     }
 
-    private static BoundChart? Bind(string json, IReadOnlyList<QueryDataSet> dataSets)
+    private static ChartBlock? ReadBlock(string json)
     {
-        ChartBlock? block;
         try
         {
-            block = JsonSerializer.Deserialize<ChartBlock>(json, JsonOptions);
+            return JsonSerializer.Deserialize<ChartBlock>(json, JsonOptions);
         }
         catch (JsonException)
         {
             return null;
         }
-
-        if (block is null || string.IsNullOrWhiteSpace(block.DataSetId))
-        {
-            return null;
-        }
-
-        var dataSet = dataSets.FirstOrDefault(set => set.DataSetId == block.DataSetId);
-        return dataSet is not null && ChartValidator.IsValid(block.ChartSpec, dataSet)
-            ? new BoundChart(block.ChartSpec, dataSet)
-            : null;
     }
 
     private static string FormatLegacyBlock(ChartSpec spec, QueryDataSet dataSet)

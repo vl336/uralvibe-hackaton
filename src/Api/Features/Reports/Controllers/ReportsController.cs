@@ -21,10 +21,11 @@ public sealed class ReportsController(ISender sender) : ControllerBase
     [HttpPost]
     [ProducesResponseType<ReportResponse>(StatusCodes.Status201Created)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<ReportResponse>> Create(CreateReportRequest request, CancellationToken cancellationToken)
     {
-        var report = await sender.Send(new CreateReportCommand(request.Title), cancellationToken);
-        return CreatedAtAction(nameof(Get), new { reportId = report.Id }, report);
+        var report = await sender.Send(new CreateReportCommand(request.Title, request.ResultId), cancellationToken);
+        return report is null ? NotFound() : CreatedAtAction(nameof(Get), new { reportId = report.Id }, report);
     }
 
     [HttpGet("{reportId}")]

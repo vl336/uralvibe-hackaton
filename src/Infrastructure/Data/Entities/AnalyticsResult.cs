@@ -8,5 +8,7 @@ public sealed class AnalyticsResult
 
     public DateTime CreatedAt { get; set; }
 
+    public string? SuggestedReportTitle { get; set; }
+
     public ICollection<ResultChart> ResultCharts { get; } = [];
 }
