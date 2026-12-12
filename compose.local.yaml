@@ -1,0 +1,171 @@
+name: metron
+
+x-postgres: &postgres
+  image: postgres:17
+  healthcheck:
+    test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+    interval: 3s
+    timeout: 3s
+    retries: 20
+
+x-langfuse: &langfuse
+  profiles: [langfuse]
+  restart: on-failure:3
+  depends_on: &langfuse-dependencies
+    langfuse-postgres:
+      condition: service_healthy
+    clickhouse:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+    minio:
+      condition: service_healthy
+  environment: &langfuse-env
+    HOSTNAME: 0.0.0.0
+    NEXTAUTH_URL: ${Langfuse__BaseUrl:?Run tools/Initialize-Local.ps1}
+    NEXTAUTH_SECRET: ${LANGFUSE_NEXTAUTH_SECRET:?}
+    DATABASE_URL: postgresql://langfuse:${LANGFUSE_POSTGRES_PASSWORD:?}@langfuse-postgres:5432/langfuse
+    SALT: ${LANGFUSE_SALT:?}
+    ENCRYPTION_KEY: ${LANGFUSE_ENCRYPTION_KEY:?}
+    TELEMETRY_ENABLED: "false"
+    CLICKHOUSE_MIGRATION_URL: clickhouse://clickhouse:9000
+    CLICKHOUSE_URL: http://clickhouse:8123
+    CLICKHOUSE_USER: langfuse
+    CLICKHOUSE_PASSWORD: ${LANGFUSE_CLICKHOUSE_PASSWORD:?}
+    CLICKHOUSE_CLUSTER_ENABLED: "false"
+    REDIS_HOST: redis
+    REDIS_PORT: "6379"
+    REDIS_AUTH: ${LANGFUSE_REDIS_PASSWORD:?}
+    LANGFUSE_S3_EVENT_UPLOAD_BUCKET: langfuse
+    LANGFUSE_S3_EVENT_UPLOAD_REGION: auto
+    LANGFUSE_S3_EVENT_UPLOAD_ENDPOINT: http://minio:9000
+    LANGFUSE_S3_EVENT_UPLOAD_ACCESS_KEY_ID: langfuse
+    LANGFUSE_S3_EVENT_UPLOAD_SECRET_ACCESS_KEY: ${LANGFUSE_MINIO_PASSWORD:?}
+    LANGFUSE_S3_EVENT_UPLOAD_FORCE_PATH_STYLE: "true"
+    LANGFUSE_S3_EVENT_UPLOAD_PREFIX: events/
+    LANGFUSE_S3_MEDIA_UPLOAD_BUCKET: langfuse
+    LANGFUSE_S3_MEDIA_UPLOAD_REGION: auto
+    LANGFUSE_S3_MEDIA_UPLOAD_ENDPOINT: http://minio:9000
+    LANGFUSE_S3_MEDIA_UPLOAD_ACCESS_KEY_ID: langfuse
+    LANGFUSE_S3_MEDIA_UPLOAD_SECRET_ACCESS_KEY: ${LANGFUSE_MINIO_PASSWORD:?}
+    LANGFUSE_S3_MEDIA_UPLOAD_FORCE_PATH_STYLE: "true"
+    LANGFUSE_S3_MEDIA_UPLOAD_PREFIX: media/
+
+services:
+  postgres:
+    <<: *postgres
+    environment:
+      POSTGRES_DB: metron
+      POSTGRES_USER: metron
+      POSTGRES_PASSWORD: ${METRON_POSTGRES_PASSWORD:?Run tools/Initialize-Local.ps1}
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    networks: [application]
+
+  langfuse-postgres:
+    <<: *postgres
+    profiles: [langfuse]
+    environment:
+      POSTGRES_DB: langfuse
+      POSTGRES_USER: langfuse
+      POSTGRES_PASSWORD: ${LANGFUSE_POSTGRES_PASSWORD:?}
+    volumes:
+      - langfuse-db:/var/lib/postgresql/data
+
+  clickhouse:
+    profiles: [langfuse]
+    image: clickhouse/clickhouse-server:26.3.62.3
+    environment:
+      CLICKHOUSE_DB: default
+      CLICKHOUSE_USER: langfuse
+      CLICKHOUSE_PASSWORD: ${LANGFUSE_CLICKHOUSE_PASSWORD:?}
+    volumes:
+      - clickhouse-data:/var/lib/clickhouse
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8123/ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    profiles: [langfuse]
+    image: redis:7-alpine
+    environment:
+      REDISCLI_AUTH: ${LANGFUSE_REDIS_PASSWORD:?}
+    command: ["redis-server", "--requirepass", "${LANGFUSE_REDIS_PASSWORD:?}", "--maxmemory-policy", "noeviction"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+
+  minio:
+    profiles: [langfuse]
+    image: cgr.dev/chainguard/minio
+    entrypoint: ["/bin/sh", "-ec"]
+    command: ["mkdir -p /data/langfuse && exec minio server /data"]
+    environment:
+      MINIO_ROOT_USER: langfuse
+      MINIO_ROOT_PASSWORD: ${LANGFUSE_MINIO_PASSWORD:?}
+    volumes:
+      - minio-data:/data
+    ports:
+      - "127.0.0.1:9090:9000"
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+
+  langfuse-worker:
+    <<: *langfuse
+    image: langfuse/langfuse-worker:4
+    depends_on:
+      <<: *langfuse-dependencies
+      langfuse:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3030/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  langfuse:
+    <<: *langfuse
+    image: langfuse/langfuse:4
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      <<: *langfuse-env
+      AUTH_DISABLE_SIGNUP: "true"
+      LANGFUSE_S3_MEDIA_UPLOAD_ENDPOINT: http://localhost:9090
+      LANGFUSE_S3_MEDIA_UPLOAD_INTERNAL_ENDPOINT: http://minio:9000
+      LANGFUSE_INIT_ORG_ID: metron
+      LANGFUSE_INIT_ORG_NAME: Metron
+      LANGFUSE_INIT_PROJECT_ID: ${Langfuse__ProjectId:?}
+      LANGFUSE_INIT_PROJECT_NAME: Metron
+      LANGFUSE_INIT_PROJECT_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:?}
+      LANGFUSE_INIT_PROJECT_SECRET_KEY: ${Langfuse__SecretKey:?}
+      LANGFUSE_INIT_USER_EMAIL: ${LANGFUSE_USER_EMAIL:?}
+      LANGFUSE_INIT_USER_PASSWORD: ${LANGFUSE_USER_PASSWORD:?}
+      LANGFUSE_INIT_USER_NAME: Metron
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/public/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      start_period: 60s
+      retries: 30
+
+networks:
+  application:
+
+volumes:
+  postgres-data:
+  langfuse-db:
+  clickhouse-data:
+  redis-data:
+  minio-data:

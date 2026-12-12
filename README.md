@@ -20,6 +20,15 @@ docker run -d --name metron-postgres \
 
 В `Development` Evolve автоматически применяет [миграции App DB](src/Infrastructure/Data/Migrations) при старте API. Аналитические запросы агента и обновление отчётов читают встроенный [синтетический набор SQLite](data/hr_synthetic.sqlite) — отдельная БД для них не нужна.
 
+Для локального PostgreSQL вместе с Langfuse запустите в PowerShell:
+
+```powershell
+./tools/Initialize-Local.ps1
+docker compose --env-file .env.local -f compose.local.yaml --profile langfuse up -d --wait
+```
+
+PostgreSQL приложения доступен на `127.0.0.1:5433`. Для подключения API укажите базу и пользователя `metron`, а пароль возьмите из `METRON_POSTGRES_PASSWORD` в `.env.local`. Для входа в [Langfuse](http://localhost:3000) используйте `LANGFUSE_USER_EMAIL` и `LANGFUSE_USER_PASSWORD` из того же файла.
+
 ### 2. HTTPS-сертификат для локальной разработки
 
 Вход и refresh-cookie (`__Host-hr_refresh`, `Secure`) требуют HTTPS и доверенного `Origin` из `Identity:AllowedOrigins`.
