@@ -6,6 +6,8 @@ public sealed class Conversation
 
     public Guid OwnerId { get; set; }
 
+    public string? AccessScope { get; set; }
+
     public DateTimeOffset UpdatedAt { get; set; }
 
     public ICollection<ConversationEntry> Entries { get; } = [];

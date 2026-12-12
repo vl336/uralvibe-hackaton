@@ -6,6 +6,8 @@ public sealed class Report
 
     public required string OwnerId { get; set; }
 
+    public string? AccessScope { get; set; }
+
     public required string Title { get; set; }
 
     public string Status { get; set; } = "saved";

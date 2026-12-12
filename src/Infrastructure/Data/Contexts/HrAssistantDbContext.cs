@@ -79,6 +79,7 @@ public sealed class HrAssistantDbContext(DbContextOptions<HrAssistantDbContext> 
                 .HasDefaultValueSql("CURRENT_TIMESTAMP")
                 .HasColumnName("created_at");
             entity.Property(e => e.OwnerId).HasColumnName("owner_id");
+            entity.Property(e => e.AccessScope).HasColumnName("access_scope");
             entity.Property(e => e.SuggestedReportTitle).HasColumnName("suggested_report_title");
         });
 
@@ -90,7 +91,13 @@ public sealed class HrAssistantDbContext(DbContextOptions<HrAssistantDbContext> 
                 .IsDescending(false, true, false);
             entity.Property(e => e.Id).ValueGeneratedNever().HasColumnName("id");
             entity.Property(e => e.OwnerId).HasColumnName("owner_id");
+            entity.Property(e => e.AccessScope).HasColumnName("access_scope");
             entity.Property(e => e.UpdatedAt).HasColumnName("updated_at");
+            if (!isNpgsql)
+            {
+                entity.Property(e => e.UpdatedAt).HasConversion(
+                    value => value.UtcTicks, ticks => new DateTimeOffset(ticks, TimeSpan.Zero));
+            }
             entity.HasOne<UserAccount>().WithMany()
                 .HasForeignKey(e => e.OwnerId)
                 .HasConstraintName("conversations_owner_id_fkey");
@@ -141,6 +148,7 @@ public sealed class HrAssistantDbContext(DbContextOptions<HrAssistantDbContext> 
                 .HasDefaultValueSql("CURRENT_TIMESTAMP")
                 .HasColumnName("created_at");
             entity.Property(e => e.OwnerId).HasColumnName("owner_id");
+            entity.Property(e => e.AccessScope).HasColumnName("access_scope");
             entity.Property(e => e.Title).HasColumnName("title");
             entity.Property(e => e.Status).HasColumnName("status").IsRequired();
             entity.Property(e => e.ConversationId).HasColumnName("conversation_id");
