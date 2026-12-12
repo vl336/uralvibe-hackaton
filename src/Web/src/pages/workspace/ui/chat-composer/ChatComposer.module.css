@@ -1,45 +1,74 @@
 .form {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) max-content;
-  align-items: center;
+  display: flex;
+  flex-direction: column;
   flex: none;
-  gap: 8px;
-  padding: 10px;
-  border: 1px solid var(--border-card);
-  border-radius: 8px;
+  gap: 6px;
+  padding: 10px 10px 8px 12px;
+  border: 1px solid var(--border-default);
+  border-radius: 10px;
   background: var(--surface-card);
+  transition: border-color 140ms ease, box-shadow 140ms ease;
 }
 
 .form:has(textarea:focus-visible) {
-  outline: 2px solid var(--accent-primary);
-  outline-offset: 2px;
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-primary) 14%, transparent);
 }
 
 .form textarea {
   inline-size: 100%;
   min-inline-size: 0;
-  min-block-size: 18px;
-  max-block-size: 110px;
+  min-block-size: 24px;
+  max-block-size: 120px;
   padding: 0;
   field-sizing: content;
   resize: none;
   background: none;
   border: 0;
   color: var(--text-primary);
-  font: inherit;
+  font: 400 14px/1.45 var(--font-ui);
 }
 
 .form textarea:focus-visible { outline: none; }
 .form textarea::placeholder { color: var(--text-secondary); opacity: 1; }
 
-.actions {
+.footer {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
 }
 
-.actions .voice { inline-size: 44px; block-size: 40px; padding: 0; border-radius: 5px; }
+.hint {
+  color: var(--text-secondary);
+  font: 400 11px/1.2 var(--font-ui);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  margin-inline-start: auto;
+}
+
+.actions .voice {
+  inline-size: 34px;
+  block-size: 34px;
+  padding: 0;
+  border-radius: 8px;
+}
+
 .actions .voice[aria-pressed='true'] { background: var(--surface-selected); }
-.actions [aria-disabled='true'] { cursor: default; }
-.stopMark { inline-size: 13px; block-size: 13px; border-radius: 2px; background: var(--accent-on-primary); }
-.error { grid-column: 1 / -1; font-size: 12px; overflow-wrap: anywhere; }
+.actions .send {
+  inline-size: 34px;
+  block-size: 34px;
+  border-radius: 8px;
+}
+
+.actions [aria-disabled='true'] { cursor: default; opacity: 0.55; }
+.stopMark { inline-size: 11px; block-size: 11px; border-radius: 2px; background: var(--accent-on-primary); }
+.error { color: var(--accent-primary); font-size: 12px; overflow-wrap: anywhere; }

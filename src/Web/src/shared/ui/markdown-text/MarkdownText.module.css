@@ -5,6 +5,30 @@
   font: 400 15px/1.55 var(--font-ui);
 }
 
+.root[data-compact] {
+  gap: 8px;
+  font: 400 14px/1.5 var(--font-ui);
+}
+
+.root[data-compact] .heading {
+  font-size: 15px;
+}
+
+.root[data-compact] .table {
+  font-size: 13px;
+}
+
+.root[data-compact] .table th,
+.root[data-compact] .table td {
+  padding: 6px 8px;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+
+.root[data-compact] .table th {
+  white-space: nowrap;
+}
+
 .heading {
   margin: 4px 0 0;
   font: 500 16px/1.35 var(--font-heading);

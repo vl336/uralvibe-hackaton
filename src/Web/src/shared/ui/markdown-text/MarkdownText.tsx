@@ -33,9 +33,10 @@ function splitTableCells(line: string): string[] {
 
 type Props = {
   content: string;
+  compact?: boolean;
 };
 
-export function MarkdownText({ content }: Props) {
+export function MarkdownText({ content, compact = false }: Props) {
   const lines = content.split(/\r?\n/);
   const blocks: ReactNode[] = [];
   let i = 0;
@@ -123,5 +124,5 @@ export function MarkdownText({ content }: Props) {
     );
   }
 
-  return <div className={styles.root}>{blocks}</div>;
+  return <div className={styles.root} data-compact={compact || undefined}>{blocks}</div>;
 }

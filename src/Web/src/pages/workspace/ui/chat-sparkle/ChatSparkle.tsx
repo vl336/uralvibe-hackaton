@@ -2,14 +2,15 @@ import styles from './ChatSparkle.module.css';
 
 type Props = {
   active?: boolean;
+  size?: number;
 };
 
-export function ChatSparkle({ active = false }: Props) {
+export function ChatSparkle({ active = false, size = 18 }: Props) {
   return (
     <svg
       className={styles.icon}
-      width="30"
-      height="30"
+      width={size}
+      height={size}
       viewBox="0 0 30 30"
       fill="currentColor"
       aria-hidden="true"
