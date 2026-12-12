@@ -19,7 +19,8 @@ public sealed record ConversationEntryResponse(
     string ResultId,
     IReadOnlyList<string> ExecutedSql,
     IReadOnlyList<ConversationChartResponse> Charts,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? SuggestedReportTitle);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? SuggestedReportTitle,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ReportId = null);
 
 /// <summary>Сохранённая привязка графика без повторного выполнения аналитического запроса.</summary>
 public sealed record ConversationChartResponse(string Id, ChartSpec ChartSpec);

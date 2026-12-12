@@ -1,8 +1,13 @@
 import { useEffect, useRef } from 'react';
 import { Button } from '@/shared/ui/button/Button';
 import { IconButton } from '@/shared/ui/icon-button/IconButton';
-import type { WorkspaceConversation } from '../../model/use-workspace-conversations';
 import styles from './ConversationHistory.module.css';
+
+export type WorkspaceConversation = {
+  id: string;
+  title: string;
+  updatedLabel: string;
+};
 
 type Props = {
   conversations: readonly WorkspaceConversation[];

@@ -48,7 +48,7 @@ type JsonRequestOptions<T> = RequestOptions & {
   schema: ZodType<T>;
 };
 
-async function parseErrorResponse(response: Response): Promise<ApiError> {
+export async function parseErrorResponse(response: Response): Promise<ApiError> {
   const contentType = response.headers.get('content-type') ?? '';
   if (contentType.includes('json')) {
     try {

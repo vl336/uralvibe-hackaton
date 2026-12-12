@@ -46,7 +46,10 @@ internal sealed class AnalyticsResultService(
 
         var primaryChart = formatted.Charts.FirstOrDefault();
         var primaryDataSet = primaryChart?.DataSet
-            ?? result.DataSets.LastOrDefault(dataSet => dataSet.Rows.Count > 0)
+            ?? result.DataSets
+                .Where(dataSet => dataSet.Rows.Count > 0)
+                .OrderBy(dataSet => dataSet.Rows.Count > 1)
+                .LastOrDefault()
             ?? result.DataSets.LastOrDefault();
         string? reportId = null;
         if (!result.NeedsClarification && primaryDataSet is not null)

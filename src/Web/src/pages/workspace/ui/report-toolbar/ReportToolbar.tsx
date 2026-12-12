@@ -1,18 +1,29 @@
 import { Button } from '@/shared/ui/button/Button';
 import { SegmentedControl } from '@/shared/ui/segmented-control/SegmentedControl';
 import chevron from '../../assets/chevron-left.svg';
-import { reportViews, type ReportView } from '../report-result/ReportResult';
+import type { ReportView } from '../../model/use-workspace';
+import { reportViews } from '../report-result/ReportResult';
 import styles from './ReportToolbar.module.css';
 
 type Props = {
   parametersOpen: boolean;
   view: ReportView;
+  canRefresh: boolean;
+  isRefreshing: boolean;
   onToggleParameters: () => void;
   onView: (view: ReportView) => void;
   onRefresh: () => void;
 };
 
-export function ReportToolbar({ parametersOpen, view, onToggleParameters, onView, onRefresh }: Props) {
+export function ReportToolbar({
+  parametersOpen,
+  view,
+  canRefresh,
+  isRefreshing,
+  onToggleParameters,
+  onView,
+  onRefresh,
+}: Props) {
   return (
     <div className={styles.toolbar} data-expanded={parametersOpen}>
       <Button
@@ -27,7 +38,9 @@ export function ReportToolbar({ parametersOpen, view, onToggleParameters, onView
       </Button>
       <SegmentedControl className={styles.views} label="Вид результата" options={reportViews} value={view} onChange={onView} />
       <div className={styles.actions}>
-        <Button size="compact" className={styles.refresh} onClick={onRefresh}>Обновить</Button>
+        <Button size="compact" className={styles.refresh} onClick={onRefresh} disabled={!canRefresh || isRefreshing}>
+          {isRefreshing ? 'Обновление…' : 'Обновить'}
+        </Button>
         {view === 'table' && (
           <div className={styles.pagination} aria-label="Страницы результата">
             <Button className={styles.arrow} size="compact" variant="secondary" aria-label="Предыдущая страница" disabled>
