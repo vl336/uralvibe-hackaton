@@ -2,8 +2,8 @@ using System.Text.Json;
 using HrAssistant.Features.AnalyticsAgent.Configs;
 using HrAssistant.Features.AnalyticsAgent.Models;
 using HrAssistant.Features.Common.Contracts;
+using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Options;
-using Npgsql;
 
 namespace HrAssistant.Features.AnalyticsAgent.Services.DataAccess;
 
@@ -14,18 +14,16 @@ internal sealed class SqlQueryResultReader(IOptions<DatabaseConfig> configOption
     private readonly DatabaseConfig config = configOptions.Value;
 
     public async Task<SqlQueryResult> ReadAsync(
-        NpgsqlDataReader reader,
+        SqliteDataReader reader,
         string validatedSql,
         CancellationToken cancellationToken)
     {
         var columnCount = Math.Min(reader.FieldCount, config.MaxColumns);
         var columns = GetUniqueColumnNames(reader, columnCount);
-        var numericColumns = columns.Where((_, index) => IsNumeric(reader.GetFieldType(index)))
-            .ToHashSet(StringComparer.Ordinal);
         var rows = new List<IReadOnlyDictionary<string, JsonElement>>(config.MaxRows);
         var truncated = columnCount < reader.FieldCount;
         var emptyResult = new QueryDataSet(
-            ResultName, columns, [], false, $"ds_{Guid.NewGuid():N}", config.SourceId, validatedSql, numericColumns);
+            ResultName, columns, [], false, $"ds_{Guid.NewGuid():N}", config.SourceId, validatedSql, new HashSet<string>());
         var characters = JsonSerializer.Serialize(new { dataSetId = emptyResult.DataSetId, data = emptyResult }).Length;
         if (characters > config.MaxQueryResultCharacters)
         {
@@ -60,14 +58,23 @@ internal sealed class SqlQueryResultReader(IOptions<DatabaseConfig> configOption
             truncated |= cellsTruncated;
         }
 
-        return SqlQueryResult.Success(emptyResult with { Rows = rows, Truncated = truncated });
+        return SqlQueryResult.Success(emptyResult with
+        {
+            Rows = rows,
+            Truncated = truncated,
+            NumericColumns = columns.Where(column => IsNumeric(rows, column)).ToHashSet(StringComparer.Ordinal)
+        });
     }
 
-    private static bool IsNumeric(Type type) => Type.GetTypeCode(type) is
-        TypeCode.Int16 or TypeCode.Int32 or TypeCode.Int64 or TypeCode.Single or TypeCode.Double or TypeCode.Decimal;
+    private static bool IsNumeric(IEnumerable<IReadOnlyDictionary<string, JsonElement>> rows, string column)
+    {
+        var kinds = rows.Select(row => row[column].ValueKind);
+        return kinds.Any(kind => kind == JsonValueKind.Number)
+            && kinds.All(kind => kind is JsonValueKind.Number or JsonValueKind.Null);
+    }
 
     private (IReadOnlyDictionary<string, JsonElement> Row, bool Truncated) ReadRow(
-        NpgsqlDataReader reader,
+        SqliteDataReader reader,
         IReadOnlyList<string> columns)
     {
         var row = new Dictionary<string, JsonElement>(columns.Count, StringComparer.Ordinal);
@@ -82,7 +89,7 @@ internal sealed class SqlQueryResultReader(IOptions<DatabaseConfig> configOption
         return (row, truncated);
     }
 
-    private static string[] GetUniqueColumnNames(NpgsqlDataReader reader, int columnCount)
+    private static string[] GetUniqueColumnNames(SqliteDataReader reader, int columnCount)
     {
         var assigned = new HashSet<string>(StringComparer.Ordinal);
         var columns = new string[columnCount];

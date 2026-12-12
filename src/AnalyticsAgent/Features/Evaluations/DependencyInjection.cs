@@ -1,0 +1,16 @@
+using HrAssistant.Features.Common.Contracts;
+using HrAssistant.Features.Evaluations.Services;
+using HrAssistant.Infrastructure.Llm;
+
+namespace HrAssistant.Features.Evaluations;
+
+public static class DependencyInjection
+{
+    public static IServiceCollection AddEvaluations(this IServiceCollection services)
+    {
+        services.AddJudgeClient();
+        services.AddSingleton<EvaluationSuite>();
+        services.AddSingleton<AnswerJudge>();
+        return services.AddSingleton<IEvaluationRunner, EvaluationRunner>();
+    }
+}

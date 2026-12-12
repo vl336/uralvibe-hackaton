@@ -1,20 +1,18 @@
 using System.ComponentModel;
 using System.Text.Json.Nodes;
-using HrAssistant.Features.AnalyticsAgent.Configs;
 using HrAssistant.Features.AnalyticsAgent.Constants;
 using HrAssistant.Features.AnalyticsAgent.Helpers;
 using HrAssistant.Features.AnalyticsAgent.Models;
 using HrAssistant.Features.AnalyticsAgent.Services;
-using Microsoft.Extensions.Options;
 
 namespace HrAssistant.Features.AnalyticsAgent.Tools;
 
-internal sealed class SemanticTools(SemanticCatalog catalog, IOptions<DatabaseConfig> config)
+internal sealed class SemanticTools(SemanticCatalog catalog)
 {
     public object GetSqlInstructions() => new
     {
-        instructions = SqlInstructions.PostgreSql,
-        allowed_schemas = config.Value.AllowedSchemas,
+        instructions = SqlInstructions.Sqlite,
+        allowed_schemas = new[] { "main" },
         tables = catalog.Tables.Values.Select(table => new
         {
             name = table.Text("physical_name"),
@@ -49,7 +47,7 @@ internal sealed class SemanticTools(SemanticCatalog catalog, IOptions<DatabaseCo
             return Unknown("unknown_table", table_name, catalog.Tables.Keys);
         }
 
-        context.Schema.Include(config.Value.AllowedSchemas, table);
+        context.Schema.Include(table);
         var prefix = table.Text("physical_name") + ".";
         var relationships = catalog.Relationships.Values.Where(link =>
             link.Text("from").StartsWith(prefix, StringComparison.Ordinal)

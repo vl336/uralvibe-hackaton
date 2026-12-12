@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router';
+import { useSearchParams } from 'react-router';
+import { useAuth } from '@/features/auth';
 import { AppSectionLayout } from '@/widgets/app-section-layout';
 import { demoProfile } from '../../model/demo-profile';
 import { AccessSummary } from '../access-summary/AccessSummary';
@@ -10,10 +11,9 @@ import styles from './ProfilePage.module.css';
 
 export function ProfilePage() {
   const [params, setParams] = useSearchParams();
-  const navigate = useNavigate();
+  const { logout } = useAuth();
   const [notice, setNotice] = useState('');
   const theme = params.get('theme') === 'white' ? 'white' : 'paper';
-  const themeSearch = theme === 'white' ? '?theme=white' : '';
 
   function changeTheme(nextTheme: 'paper' | 'white') {
     setParams((current) => {
@@ -24,7 +24,7 @@ export function ProfilePage() {
   }
 
   function signOut() {
-    void navigate({ pathname: '/login', search: themeSearch }, { replace: true });
+    void logout();
   }
 
   return (

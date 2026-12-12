@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
+import { useAuth } from '@/features/auth';
 import { Button } from '@/shared/ui/button/Button';
 import { SegmentedControl } from '@/shared/ui/segmented-control/SegmentedControl';
 import { AppSectionLayout } from '@/widgets/app-section-layout';
@@ -17,6 +18,7 @@ const scopes = [
 
 export function ReportsPage() {
   const navigate = useNavigate();
+  const { logout } = useAuth();
   const [params, setParams] = useSearchParams();
   const [filters, setFilters] = useState(defaultFilters);
   const [notice, setNotice] = useState('');
@@ -52,7 +54,7 @@ export function ReportsPage() {
       notice={notice}
       onDismissNotice={() => setNotice('')}
       onNotifications={() => setNotice('В демоверсии нет уведомлений.')}
-      onSignOut={() => void navigate({ pathname: '/login', search }, { replace: true })}
+      onSignOut={() => void logout()}
     >
       <div className={styles.page}>
         <div className={styles.heading}>

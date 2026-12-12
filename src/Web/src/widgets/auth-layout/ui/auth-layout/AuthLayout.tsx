@@ -24,7 +24,7 @@ export function AuthLayout({ title, fields, children, footer, onSubmit }: AuthLa
       <div className={styles.column}>
         <div className={styles.panel}>
           <span className={styles.paper} aria-hidden="true" />
-          <form className={styles.form} method="post" onSubmit={onSubmit}>
+          <form className={styles.form} method="post" noValidate onSubmit={onSubmit}>
             <div className={styles.heading}>
               <h1 id="auth-title">{title}</h1>
               <img src={underline} alt="" width={264} height={15} />

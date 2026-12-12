@@ -11,7 +11,7 @@ import toggleWhite from '../../assets/toggle-white.svg';
 import styles from './SectionSidebar.module.css';
 
 const items = [
-  { section: 'workspace', title: 'Главная', icon: home, pathname: '/workspace' },
+  { section: 'workspace', title: 'Главная', icon: home, pathname: '/' },
   { section: 'dialogs', title: 'Диалоги', icon: message, pathname: '/workspace', hash: '#workspace-dialogs' },
   { section: 'reports', title: 'Отчёты', icon: report, pathname: '/reports' },
   { section: 'settings', title: 'Настройки', icon: settings, pathname: '/settings' },
@@ -53,7 +53,7 @@ export function SectionSidebar({ section, white, role, dialogs }: Props) {
 
   return (
     <aside className={`${styles.sidebar} ${grain.grain}`} data-expanded={expanded}>
-      <Link to={{ pathname: '/workspace', search }} className={styles.brand} aria-label="Metron">
+      <Link to={{ pathname: '/', search }} className={styles.brand} aria-label="Metron">
         <span className={styles.wordmark}>Metron.</span><span className={styles.shortMark}>M.</span>
       </Link>
       <button
