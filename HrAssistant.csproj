@@ -16,8 +16,10 @@
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
     <PackageReference Include="Microsoft.OpenApi" Version="2.13.1" />
+    <PackageReference Include="Npgsql" Version="10.0.3" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.3" />
     <PackageReference Include="OpenAI" Version="2.15.0" />
+    <PackageReference Include="pgsqlparser" Version="2.1.0" />
   </ItemGroup>
   <ItemGroup>
     <Folder Include="Features\" />

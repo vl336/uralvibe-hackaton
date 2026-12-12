@@ -8,10 +8,11 @@ internal sealed class ToolRunner(ToolRegistry registry)
 {
     public async Task<ToolRunResult> RunAsync(
         ChatToolCall call,
+        ToolExecutionContext context,
         CancellationToken cancellationToken)
     {
         var tool = registry.Find(call.FunctionName);
-        var result = await InvokeAsync(tool, call, cancellationToken);
+        var result = await InvokeAsync(tool, call, context, cancellationToken);
         var message = ChatMessage.CreateToolMessage(call.Id, JsonSerializer.Serialize(result.Payload));
         return new ToolRunResult(message, result.DataSet, result.Clarification, result.Succeeded);
     }
@@ -19,6 +20,7 @@ internal sealed class ToolRunner(ToolRegistry registry)
     private async ValueTask<ToolExecutionResult> InvokeAsync(
         RegisteredTool? tool,
         ChatToolCall call,
+        ToolExecutionContext context,
         CancellationToken cancellationToken)
     {
         if (tool is null)
@@ -34,7 +36,10 @@ internal sealed class ToolRunner(ToolRegistry registry)
                 return ToolExecutionResult.Failure("Передайте аргументы инструмента в виде JSON-объекта.");
             }
 
-            var arguments = new Microsoft.Extensions.AI.AIFunctionArguments(values);
+            var arguments = new Microsoft.Extensions.AI.AIFunctionArguments(values)
+            {
+                Context = new Dictionary<object, object?> { [typeof(ToolExecutionContext)] = context }
+            };
             var result = await tool.Function.InvokeAsync(arguments, cancellationToken);
             return result is ToolExecutionResult toolResult ? toolResult : new ToolExecutionResult(result);
         }

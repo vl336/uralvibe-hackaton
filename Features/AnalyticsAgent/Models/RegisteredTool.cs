@@ -3,4 +3,4 @@ using OpenAI.Chat;
 
 namespace HrAssistant.Features.AnalyticsAgent.Models;
 
-internal sealed record RegisteredTool(AIFunction Function, ChatTool Definition);
+internal sealed record RegisteredTool(AIFunction Function, ChatTool Definition, bool RequiresSchema);

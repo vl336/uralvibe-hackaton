@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using HrAssistant.Features.AnalyticsAgent.Configs;
 using HrAssistant.Features.AnalyticsAgent.Constants;
+using HrAssistant.Features.AnalyticsAgent.Models;
 using HrAssistant.Features.Common.Contracts;
 using HrAssistant.Features.Common.Exceptions;
 using Microsoft.Extensions.Options;
@@ -40,13 +41,14 @@ internal sealed class AgentCore(
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(config.MaxAgentDurationSeconds));
 
+        var context = new ToolExecutionContext();
         var messages = CreateMessages(question, history);
         var dataSets = new List<QueryDataSet>();
         var toolCallCount = 0;
 
         for (var round = 0; round <= config.MaxToolRounds; round++)
         {
-            var tools = toolRegistry.GetDefinitions();
+            var tools = toolRegistry.GetDefinitions(context.Schema is not null);
             LlmTurn? turn = null;
             await foreach (var update in llmClient.StreamAsync(messages, tools, timeout.Token))
             {
@@ -80,7 +82,7 @@ internal sealed class AgentCore(
             {
                 timeout.Token.ThrowIfCancellationRequested();
                 yield return new AgentToolStarted(call.Id, call.FunctionName);
-                var result = await toolRunner.RunAsync(call, timeout.Token);
+                var result = await toolRunner.RunAsync(call, context, timeout.Token);
                 yield return new AgentToolCompleted(call.Id, call.FunctionName, result.Succeeded);
 
                 if (result.Clarification is { } clarification)

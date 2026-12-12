@@ -1,3 +1,4 @@
+using HrAssistant.Data.Configs;
 using HrAssistant.Features.AnalyticsAgent;
 using HrAssistant.Infrastructure.Llm;
 
@@ -11,6 +12,7 @@ internal static class DependencyInjection
         this IServiceCollection services)
     {
         services.AddLlmClient(AnalyticsAgentSection);
+        services.AddOptions<DatabaseConfig>().BindConfiguration(AnalyticsAgentSection);
         return services.AddAnalyticsAgent(AnalyticsAgentSection);
     }
 }

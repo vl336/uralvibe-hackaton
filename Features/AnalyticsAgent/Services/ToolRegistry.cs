@@ -8,7 +8,7 @@ internal sealed class ToolRegistry
 {
     private readonly Dictionary<string, RegisteredTool> toolsByName = new(StringComparer.Ordinal);
 
-    public void Register(string toolName, string toolDescription, Delegate handler)
+    public void Register(string toolName, string toolDescription, Delegate handler, bool requiresSchema = false)
     {
         var function = AIFunctionFactory.Create(handler, new AIFunctionFactoryOptions
         {
@@ -16,6 +16,14 @@ internal sealed class ToolRegistry
             Description = toolDescription,
             ExcludeResultSchema = true,
             MarshalResult = static (result, _, _) => ValueTask.FromResult(result),
+            ConfigureParameterBinding = static parameter => parameter.ParameterType == typeof(ToolExecutionContext)
+                ? new()
+                {
+                    ExcludeFromSchema = true,
+                    BindParameter = static (_, arguments) => arguments.Context?[typeof(ToolExecutionContext)]
+                        ?? throw new InvalidOperationException("Не задан контекст вызова инструмента.")
+                }
+                : default,
             JsonSchemaCreateOptions = new()
             {
                 TransformOptions = new()
@@ -31,14 +39,15 @@ internal sealed class ToolRegistry
             function.Description,
             BinaryData.FromString(function.JsonSchema.GetRawText()),
             functionSchemaIsStrict: true);
-        if (!toolsByName.TryAdd(toolName, new RegisteredTool(function, definition)))
+        if (!toolsByName.TryAdd(toolName, new RegisteredTool(function, definition, requiresSchema)))
         {
             throw new InvalidOperationException($"Имя инструмента {toolName} уже зарегистрировано.");
         }
     }
 
-    public IReadOnlyList<ChatTool> GetDefinitions() =>
+    public IReadOnlyList<ChatTool> GetDefinitions(bool schemaLoaded) =>
         toolsByName.Values
+            .Where(tool => schemaLoaded || !tool.RequiresSchema)
             .Select(tool => tool.Definition)
             .ToArray();
 
