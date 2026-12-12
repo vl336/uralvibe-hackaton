@@ -36,3 +36,24 @@
   color: var(--chart-muted);
   font-size: var(--chart-label-size);
 }
+
+.canvas[data-summary] {
+  position: relative;
+  block-size: 198px;
+}
+
+.summary {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  color: var(--chart-muted);
+  font-size: var(--chart-label-size);
+  pointer-events: none;
+}
+
+.summary strong {
+  color: var(--chart-text);
+  font: 500 28px/1.3 var(--chart-heading-font);
+}
