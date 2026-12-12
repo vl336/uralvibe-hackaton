@@ -1,7 +1,9 @@
+using System.ClientModel;
 using HrAssistant.Features.Common.Contracts;
 using HrAssistant.Infrastructure.Llm.Configs;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
+using OpenAI;
 using OpenAI.Chat;
 using SdkOpenAIClient = OpenAI.OpenAIClient;
 
@@ -15,7 +17,17 @@ internal static class DependencyInjection
         services.TryAddSingleton(provider =>
         {
             var llmConfig = provider.GetRequiredService<IOptions<LlmClientConfig>>().Value;
-            return new SdkOpenAIClient(llmConfig.OpenAIApiKey);
+            var options = new OpenAIClientOptions();
+            if (llmConfig.BaseUrl is { } endpoint)
+            {
+                options.Endpoint = endpoint;
+                if (Uri.TryCreate(llmConfig.Model, UriKind.Absolute, out var model) && model.Scheme == "gpt")
+                {
+                    options.ProjectId = model.Host;
+                }
+            }
+
+            return new SdkOpenAIClient(new ApiKeyCredential(llmConfig.OpenAIApiKey), options);
         });
 
         return services.AddSingleton<ILlmClient>(provider =>

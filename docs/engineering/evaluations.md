@@ -12,12 +12,9 @@ dotnet run --project tools/Evaluations -- --list
 
 Для оценки используйте синтетический набор хакатона в PostgreSQL и подключение с правом чтения. [Настройки консоли](../../tools/Evaluations/appsettings.json) открывают агенту таблицы и представления из семантического каталога в схеме `public`. Для реальной кадровой базы этот режим не предназначен.
 
-Задайте переменные среды `AnalyticsAgent__OpenAIApiKey` и `AnalyticsAgent__DatabaseConnectionString` либо сохраните параметры в User Secrets проекта консоли.
+Создайте `.env` в корне репозитория по [образцу](../../.env.example). Для Yandex AI Studio укажите `AnalyticsAgent__BaseUrl`, URI модели в `AnalyticsAgent__Model` и ключ в `AnalyticsAgent__OpenAIApiKey`. Идентификатор каталога берётся из URI модели. Ключ используется агентом и судьёй. Переменные процесса имеют приоритет над `.env`.
 
-```powershell
-dotnet user-secrets set "AnalyticsAgent:OpenAIApiKey" "<ключ>" --project tools/Evaluations
-dotnet user-secrets set "AnalyticsAgent:DatabaseConnectionString" "<подключение к тестовой БД>" --project tools/Evaluations
-```
+Для Q01–Q28 заполните `AnalyticsAgent__DatabaseConnectionString` подключением к синтетической PostgreSQL. Вопросы Q29–Q32 проверяют уточнения и отказы без выполнения SQL.
 
 Оценка расходует токены агента и судьи. Для короткого прогона передайте ID вопросов через пробел. Без ID запускается весь набор. Повторяющиеся ID учитываются один раз. Неизвестный ID останавливает запуск до первого вызова модели.
 

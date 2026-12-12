@@ -3,6 +3,8 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.Unicode;
+using DotNetEnv;
+using DotNetEnv.Configuration;
 using HrAssistant.Features.AnalyticsAgent;
 using HrAssistant.Features.Common.Contracts;
 using HrAssistant.Features.Evaluations;
@@ -17,7 +19,10 @@ var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings
 {
     ContentRootPath = AppContext.BaseDirectory
 });
-builder.Configuration.AddUserSecrets<Program>(optional: true).AddEnvironmentVariables();
+builder.Configuration
+    .AddUserSecrets<Program>(optional: true)
+    .AddDotNetEnv(Path.Combine(AppContext.BaseDirectory, ".env"), new LoadOptions(setEnvVars: false, onlyExactPath: false))
+    .AddEnvironmentVariables();
 builder.Logging.ClearProviders().AddSimpleConsole(options => options.SingleLine = true);
 builder.Logging.AddFilter("Microsoft.Hosting.Lifetime", LogLevel.Warning);
 builder.Services.Configure<ConsoleLoggerOptions>(options => options.LogToStandardErrorThreshold = LogLevel.Trace);
