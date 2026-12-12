@@ -16,7 +16,7 @@
     <PackageReference Include="Microsoft.OpenApi" Version="2.13.1" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="../HrAssistant.AnalyticsAgent/HrAssistant.AnalyticsAgent.csproj" />
-    <ProjectReference Include="../HrAssistant.Infrastructure/HrAssistant.Infrastructure.csproj" />
+    <ProjectReference Include="../AnalyticsAgent/AnalyticsAgent.csproj" />
+    <ProjectReference Include="../Infrastructure/Infrastructure.csproj" />
   </ItemGroup>
 </Project>

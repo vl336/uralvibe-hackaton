@@ -4,18 +4,18 @@
 
 | Проект в `src/` | Ответственность |
 | --- | --- |
-| `HrAssistant.Api` | Единственный ASP.NET-хост. Запуск, конфигурация, HTTP-контроллеры, MediatR и форматирование SSE. |
-| `HrAssistant.AnalyticsAgent` | Библиотека. `IAiAgent`, цикл модели и инструментов, чтение аналитической БД, OpenAI и Langfuse. |
-| `HrAssistant.Infrastructure` | Контекст EF Core и каталог версионированных миграций базы приложения. |
-| `HrAssistant.Web` | React, TypeScript и Vite. Организация кода по [FSD](docs/web/architecture.md). |
+| `Api` | Единственный ASP.NET-хост. Запуск, конфигурация, HTTP-контроллеры, MediatR и форматирование SSE. |
+| `AnalyticsAgent` | Библиотека. `IAiAgent`, цикл модели и инструментов, чтение аналитической БД, OpenAI и Langfuse. |
+| `Infrastructure` | Контекст EF Core и каталог версионированных миграций базы приложения. |
+| `Web` | React, TypeScript и Vite. Организация кода по [FSD](docs/web/architecture.md). |
 
 `HrAssistant.slnx` собирает три .NET-проекта. API ссылается на обе библиотеки через `ProjectReference`. Между библиотеками нет зависимости. Web собирается через pnpm и обращается к ASP.NET по HTTP.
 
 ```mermaid
 flowchart LR
-  Web["HrAssistant.Web"] -->|HTTP / SSE| Api["HrAssistant.Api"]
-  Api -->|MediatR → IAiAgent in-process| Agent["HrAssistant.AnalyticsAgent"]
-  Api --> Infra["HrAssistant.Infrastructure"]
+  Web["Web"] -->|HTTP / SSE| Api["Api"]
+  Api -->|MediatR → IAiAgent in-process| Agent["AnalyticsAgent"]
+  Api --> Infra["Infrastructure"]
   Agent --> LLM["OpenAI"]
   Agent --> HR[("Аналитическая БД")]
 ```
@@ -52,7 +52,7 @@ flowchart LR
 | `Features/Common/Contracts` | Контракты взаимодействия фич и слоёв. Здесь находятся интерфейсы и типы, которыми обмениваются участники этого взаимодействия. |
 | `Features/Common/Exceptions` | Исключения, общие для нескольких фич. |
 | `Infrastructure` | Адаптеры общих внешних интеграций и регистрация зависимостей. |
-| `src/HrAssistant.Infrastructure/Data` | Общие компоненты доступа к базе приложения, в том числе контексты в `Contexts` и миграции в `Migrations`. |
+| `src/Infrastructure/Data` | Общие компоненты доступа к базе приложения, в том числе контексты в `Contexts` и миграции в `Migrations`. |
 
 Внутренние классы фичи могут обращаться друг к другу напрямую. Между фичами и слоями зависимость проходит через контракт. Реализация остаётся у фичи или слоя, который владеет операцией. Конкретную реализацию подставляет DI при сборке приложения.
 
@@ -60,7 +60,7 @@ flowchart LR
 
 ## Регистрация зависимостей
 
-Точка сборки приложения находится в `src/HrAssistant.Api/Program.cs`. `AddApiFeatures()` регистрирует MediatR и обработчики SSE в API. `AddAnalyticsAgent()` регистрирует ядро агента, доступ к аналитической БД, OpenAI и трассировку Langfuse.
+Точка сборки приложения находится в `src/Api/Program.cs`. `AddApiFeatures()` регистрирует MediatR и обработчики SSE в API. `AddAnalyticsAgent()` регистрирует ядро агента, доступ к аналитической БД, OpenAI и трассировку Langfuse.
 
 Фича добавляет `Features/<Feature>/DependencyInjection.cs` с методом `Add<Feature>()`, когда ей нужны собственные регистрации. В этот метод входят сервисы, репозитории и привязка конфигов данного среза. Если фича состоит из обработчиков, которые MediatR уже находит при сканировании сборки, общей регистрации достаточно.
 
@@ -68,6 +68,6 @@ flowchart LR
 
 ## Данные и конфигурация
 
-Схему PostgreSQL базы приложения меняют версионированными SQL-скриптами Evolve в `src/HrAssistant.Infrastructure/Data/Migrations`. В подходе Database First контекст и сущности EF Core обновляют из схемы после применения миграций. Конкретные запросы и репозитории размещаются в срезе, которому они нужны.
+Схему PostgreSQL базы приложения меняют версионированными SQL-скриптами Evolve в `src/Infrastructure/Data/Migrations`. В подходе Database First контекст и сущности EF Core обновляют из схемы после применения миграций. Конкретные запросы и репозитории размещаются в срезе, которому они нужны.
 
 Классы настроек называются `*Config` и располагаются рядом с потребителем. API задаёт источники конфигурации .NET. DI связывает секции через `BindConfiguration`, сервисы получают настройки через `IOptions<T>`. Секреты передают через User Secrets или переменные окружения. Пакет NuGet объявляет проект, который использует его API.

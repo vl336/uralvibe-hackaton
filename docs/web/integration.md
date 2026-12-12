@@ -2,7 +2,7 @@
 
 ## Текущая граница
 
-Браузер отправляет `POST /api/analytics-agent/chat` в ASP.NET с JSON `{ question, history? }`. История, если передана, состоит из объектов `{ question, answer }`. API передаёт запрос в MediatR, а обработчик вызывает библиотеку `HrAssistant.AnalyticsAgent` напрямую через `IAiAgent`. В разработке Vite проксирует `/api` на `http://localhost:5050`.
+Браузер отправляет `POST /api/analytics-agent/chat` в ASP.NET с JSON `{ question, history? }`. История, если передана, состоит из объектов `{ question, answer }`. API передаёт запрос в MediatR, а обработчик вызывает библиотеку `AnalyticsAgent` напрямую через `IAiAgent`. В разработке Vite проксирует `/api` на `http://localhost:5050`.
 
 Ответ имеет тип `text/event-stream`. Для этого POST клиенту понадобится потоковый `fetch` и `AbortSignal`. Текущие события:
 
