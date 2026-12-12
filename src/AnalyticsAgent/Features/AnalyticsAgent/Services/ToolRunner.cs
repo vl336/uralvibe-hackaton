@@ -8,7 +8,7 @@ using OpenAI.Chat;
 
 namespace HrAssistant.Features.AnalyticsAgent.Services;
 
-internal sealed class ToolRunner(ToolRegistry registry)
+internal sealed class ToolRunner(ToolRegistry registry, bool capturePayloads)
 {
     private static readonly JsonSerializerOptions ToolJson = new()
     {
@@ -24,8 +24,19 @@ internal sealed class ToolRunner(ToolRegistry registry)
         var tool = registry.Find(call.FunctionName);
         var toolName = tool?.Function.Name ?? "unknown_tool";
         using var trace = AgentTrace.Start(toolName, "tool", traceContext, cancellationToken);
+        if (capturePayloads)
+        {
+            trace?.SetTag("langfuse.observation.input", call.FunctionArguments.ToString());
+        }
+
         var result = await InvokeAsync(tool, call, context, cancellationToken);
-        var message = ChatMessage.CreateToolMessage(call.Id, JsonSerializer.Serialize(result.Payload, ToolJson));
+        var payload = JsonSerializer.Serialize(result.Payload, ToolJson);
+        if (capturePayloads)
+        {
+            trace?.SetTag("langfuse.observation.output", result.Clarification ?? payload);
+        }
+
+        var message = ChatMessage.CreateToolMessage(call.Id, payload);
         trace?.Complete(result.Succeeded);
         return new ToolRunResult(message, result.DataSet, result.Clarification, result.Succeeded);
     }

@@ -6,6 +6,7 @@ using HrAssistant.Features.Common.Contracts;
 using HrAssistant.Infrastructure.Langfuse;
 using HrAssistant.Infrastructure.Langfuse.Configs;
 using HrAssistant.Infrastructure.Llm;
+using Microsoft.Extensions.Options;
 
 namespace HrAssistant.Features.AnalyticsAgent;
 
@@ -30,7 +31,14 @@ public static class DependencyInjection
         services.AddSingleton<SemanticTools>();
         services.AddSingleton<QueryAnalyticsTool>();
         services.AddSingleton<ToolRegistry>(ToolConfigurator.CreateRegistry);
-        services.AddSingleton<ToolRunner>();
+        services.AddSingleton(provider =>
+        {
+            var tracing = provider.GetRequiredService<IOptions<LangfuseConfig>>().Value;
+            var capturePayloads = tracing.CaptureToolPayloads
+                && Uri.TryCreate(tracing.BaseUrl, UriKind.Absolute, out var endpoint)
+                && endpoint.IsLoopback;
+            return new ToolRunner(provider.GetRequiredService<ToolRegistry>(), capturePayloads);
+        });
         return services.AddSingleton<IAiAgent, AgentCore>();
     }
 }
