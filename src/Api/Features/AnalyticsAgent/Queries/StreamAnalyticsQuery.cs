@@ -1,3 +1,5 @@
+using System.Net.ServerSentEvents;
+using HrAssistant.Features.AnalyticsAgent.Streaming;
 using HrAssistant.Features.Common.Contracts;
 using MediatR;
 
@@ -5,11 +7,11 @@ namespace HrAssistant.Features.AnalyticsAgent.Queries;
 
 internal sealed record StreamAnalyticsQuery(
     string Question,
-    IReadOnlyList<ConversationTurn> History) : IStreamRequest<AgentStreamEvent>;
+    IReadOnlyList<ConversationTurn> History) : IStreamRequest<SseItem<object>>;
 
-internal sealed class StreamAnalyticsQueryHandler(IAiAgent agent)
-    : IStreamRequestHandler<StreamAnalyticsQuery, AgentStreamEvent>
+internal sealed class StreamAnalyticsQueryHandler(IAiAgent agent, AgentSseStream stream)
+    : IStreamRequestHandler<StreamAnalyticsQuery, SseItem<object>>
 {
-    public IAsyncEnumerable<AgentStreamEvent> Handle(StreamAnalyticsQuery request, CancellationToken cancellationToken) =>
-        agent.StreamAsync(request.Question, request.History, cancellationToken);
+    public IAsyncEnumerable<SseItem<object>> Handle(StreamAnalyticsQuery request, CancellationToken cancellationToken) =>
+        stream.ReadAsync(agent.StreamAsync(request.Question, request.History, cancellationToken), cancellationToken);
 }

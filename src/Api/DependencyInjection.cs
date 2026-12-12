@@ -1,0 +1,19 @@
+using HrAssistant.Api.Features.Common.Services;
+using HrAssistant.Data.Contexts;
+using HrAssistant.Features.AnalyticsAgent;
+using Microsoft.EntityFrameworkCore;
+
+namespace HrAssistant.Api;
+
+internal static class DependencyInjection
+{
+    internal static IServiceCollection AddApiFeatures(
+        this IServiceCollection services, string? applicationDb)
+    {
+        services.AddMediatR(config => config.RegisterServicesFromAssembly(typeof(DependencyInjection).Assembly));
+        services.AddDbContext<HrAssistantDbContext>(options => options.UseNpgsql(applicationDb));
+        services.AddScoped<LocalWorkspace>();
+        services.AddAgentChat();
+        return services.AddAnalyticsAgent("AnalyticsAgent", "Langfuse");
+    }
+}

@@ -1,0 +1,13 @@
+using HrAssistant.Api.Features.Common.Contracts;
+
+namespace HrAssistant.Features.AnalyticsAgent.DTOs.Responses;
+
+/// <summary>Финальное событие чата с идентификаторами сохранённых графиков.</summary>
+internal sealed record CompletedResponse(
+    string ResultId,
+    string Answer,
+    bool NeedsClarification,
+    IReadOnlyList<string> ExecutedSql,
+    IReadOnlyList<ChartResponse> Charts);
+
+internal sealed record ChartResponse(string Id, ChartSpec ChartSpec, ChartData Data);
