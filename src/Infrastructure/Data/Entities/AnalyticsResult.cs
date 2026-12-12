@@ -1,0 +1,12 @@
+namespace HrAssistant.Data.Entities;
+
+public sealed class AnalyticsResult
+{
+    public required string Id { get; set; }
+
+    public required string OwnerId { get; set; }
+
+    public DateTime CreatedAt { get; set; }
+
+    public ICollection<ResultChart> ResultCharts { get; } = [];
+}
