@@ -1,4 +1,5 @@
 import type { Ref } from 'react';
+import type { ExportFormat } from '@/features/export-result';
 import { ActionMenu } from '@/shared/ui/action-menu/ActionMenu';
 import { Button } from '@/shared/ui/button/Button';
 import { AccountControls } from '@/widgets/app-section-layout';
@@ -15,7 +16,7 @@ type Props = {
   chatButtonRef: Ref<HTMLButtonElement>;
   onSave: () => void;
   onShare: () => void;
-  onExport: (format: 'csv' | 'sql') => void;
+  onExport: (format: ExportFormat) => Promise<void>;
   onNotifications: () => void;
 };
 
@@ -62,9 +63,9 @@ export function WorkspaceHeader({
           label="Экспорт результата"
           triggerContent={<>Экспорт <img alt="" src={chevron} /></>}
           items={[
-            { id: 'xlsx', label: 'Excel', hint: 'Требуется сервер', disabled: true, onSelect: () => undefined },
-            { id: 'csv', label: 'CSV', onSelect: () => onExport('csv') },
-            { id: 'sql', label: 'SQL', onSelect: () => onExport('sql') },
+            { id: 'xlsx', label: 'Excel', onSelect: () => void onExport('xlsx') },
+            { id: 'csv', label: 'CSV', onSelect: () => void onExport('csv') },
+            { id: 'sql', label: 'SQL', onSelect: () => void onExport('sql') },
           ]}
         />
         <AccountControls onNotifications={onNotifications} />

@@ -102,7 +102,7 @@ export function ChatPanel({
           <div className={styles.updated}><img alt="" src={check} />SQL готов</div>
         )}
       </div>
-      <ChatComposer white={white} disabled={isStreaming} onSend={onSend} />
+      <ChatComposer white={white} disabled={isStreaming || loadingHistory} onSend={onSend} />
     </aside>
   );
 }

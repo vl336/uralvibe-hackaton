@@ -1,4 +1,4 @@
-import { downloadResultFile } from '@/features/export-result';
+import { createWorkbook, downloadResultFile, type ExportFormat } from '@/features/export-result';
 import type { ChartRow } from '@/shared/ui/charts';
 
 export type ReportView = 'table' | 'chart' | 'text' | 'sql';
@@ -21,18 +21,26 @@ export function inferColumns(rows: readonly ChartRow[]): string[] {
   return Array.from(keys);
 }
 
-function escapeCsvCell(value: unknown): string {
+function toExportCell(value: unknown): string | number | boolean | null {
+  if (value == null) return null;
+  if (typeof value === 'string' || typeof value === 'boolean') return value;
+  if (typeof value === 'number' && Number.isFinite(value)) return value;
+  return typeof value === 'object' ? JSON.stringify(value) ?? null : String(value);
+}
+
+function escapeCsvCell(value: ReturnType<typeof toExportCell>): string {
   const raw = value == null ? '' : String(value);
-  const safe = /^[=+\-@]/.test(raw) ? `'${raw}` : raw;
+  const safe = typeof value === 'string' && /^[\s]*[=+\-@]/u.test(raw) ? `'${raw}` : raw;
   if (/[;"\r\n]/.test(safe)) {
     return `"${safe.replace(/"/g, '""')}"`;
   }
   return safe;
 }
 
-export function exportReportFile(options: {
-  format: 'csv' | 'sql';
+export async function exportReportFile(options: {
+  format: ExportFormat;
   executedSql: string;
+  answerText: string;
   allColumns: readonly string[];
   visibleColumns: readonly string[];
   rows: readonly ChartRow[];
@@ -50,14 +58,28 @@ export function exportReportFile(options: {
     return;
   }
 
-  if (options.allColumns.length === 0 || options.rows.length === 0) {
-    options.onNotice('Нет табличных данных для экспорта в CSV.');
+  const tableColumns = options.visibleColumns.length > 0 ? options.visibleColumns : options.allColumns;
+  if (tableColumns.length === 0 && !options.answerText.trim()) {
+    options.onNotice('Сначала получите результат для экспорта.');
     return;
   }
 
-  const cols = options.visibleColumns.length > 0 ? options.visibleColumns : options.allColumns;
-  const header = cols.map(escapeCsvCell).join(';');
-  const lines = options.rows.map((row) => cols.map((col) => escapeCsvCell(row[col])).join(';'));
+  const columns = tableColumns.length > 0 ? tableColumns : ['Ответ'];
+  const rows = tableColumns.length > 0
+    ? options.rows.map((row) => columns.map((column) => toExportCell(row[column])))
+    : [[options.answerText]];
+
+  if (options.format === 'xlsx') {
+    try {
+      downloadResultFile(await createWorkbook(columns, rows), 'metron-report.xlsx');
+    } catch {
+      options.onNotice('Не удалось подготовить файл Excel.');
+    }
+    return;
+  }
+
+  const header = columns.map(escapeCsvCell).join(';');
+  const lines = rows.map((row) => row.map(escapeCsvCell).join(';'));
   const csvBody = '\uFEFF' + [header, ...lines].join('\r\n');
   downloadResultFile(
     new Blob([csvBody], { type: 'text/csv;charset=utf-8' }),
