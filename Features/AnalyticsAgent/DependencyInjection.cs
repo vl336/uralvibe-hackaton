@@ -1,6 +1,7 @@
 using HrAssistant.Features.AnalyticsAgent.Configs;
 using HrAssistant.Features.AnalyticsAgent.Services;
 using HrAssistant.Features.AnalyticsAgent.Services.DataAccess;
+using HrAssistant.Features.AnalyticsAgent.Streaming;
 using HrAssistant.Features.AnalyticsAgent.Tools;
 using HrAssistant.Features.Common.Contracts;
 
@@ -22,6 +23,7 @@ internal static class DependencyInjection
         services.AddSingleton<QueryAnalyticsTool>();
         services.AddSingleton<ToolRegistry>(ToolConfigurator.CreateRegistry);
         services.AddSingleton<ToolRunner>();
+        services.AddSingleton<AgentSseStream>();
         return services.AddSingleton<IAiAgent, AgentCore>();
     }
 }
