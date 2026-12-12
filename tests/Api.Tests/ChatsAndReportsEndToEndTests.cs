@@ -127,7 +127,8 @@ public sealed partial class ChatsAndReportsEndToEndTests : IAsyncLifetime
             Assert.Contains(runs, run => run.Id == secondRunId && run.Status == "completed");
             Assert.Equal(secondRunId, (await db.Reports.SingleAsync(r => r.Id == reportId)).SourceRunId);
         }
-        Assert.Equal("Численность ТМК за 2025 год", secondSse.GetProperty("suggestedReportTitle").GetString());
+        Assert.Equal("Численность ТМК", secondSse.GetProperty("suggestedReportTitle").GetString());
+        Assert.Contains("в январе 2025 года", secondSse.GetProperty("answer").GetString());
 
         // Проверка, что сервер передал историю с первым вопросом и уточнением
         Assert.Single(factory.FakeAgent.LastHistory);
@@ -143,8 +144,8 @@ public sealed partial class ChatsAndReportsEndToEndTests : IAsyncLifetime
         Assert.Equal("draft", report.Status);
         Assert.Equal("chart", report.DefaultTab);
         Assert.Equal("chart", report.ViewMode);
-        Assert.Equal("Численность ТМК за 2025 год", report.Title);
-        Assert.Equal("Численность ТМК по месяцам", report.ChartSpec?.Title);
+        Assert.Equal("Численность ТМК", report.Title);
+        Assert.Equal("Численность ТМК по месяцам за 2025 год", report.ChartSpec?.Title);
         Assert.Equal("SELECT rep_dt AS month, SUM(hc) AS headcount FROM v_hc GROUP BY rep_dt", report.ExecutedSql);
         Assert.NotNull(report.CurrentSnapshot);
         Assert.Equal(1, report.CurrentSnapshot.SnapshotNo);
@@ -153,14 +154,14 @@ public sealed partial class ChatsAndReportsEndToEndTests : IAsyncLifetime
 
         // 4. Сохранение черновика с новым названием без запуска SQL
         var patchResponse = await ownerClient.PatchAsJsonAsync($"/api/reports/{reportId}", new UpdateReportRequest(
-            Title: "Численность ТМК — сохранённый отчёт",
+            Title: "Моя численность ТМК за 2025 год",
             ViewMode: "chart",
             Version: report.Version));
         Assert.Equal(HttpStatusCode.OK, patchResponse.StatusCode);
         var savedReport = await patchResponse.Content.ReadFromJsonAsync<ReportResponse>();
         Assert.NotNull(savedReport);
         Assert.Equal("saved", savedReport.Status);
-        Assert.Equal("Численность ТМК — сохранённый отчёт", savedReport.Title);
+        Assert.Equal("Моя численность ТМК за 2025 год", savedReport.Title);
         Assert.Equal("chart", savedReport.ViewMode);
         Assert.Equal(2, savedReport.Version);
         Assert.Equal(callsBeforeOpen, factory.FakeQueryRunner.CallCount);
@@ -181,6 +182,7 @@ public sealed partial class ChatsAndReportsEndToEndTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.Conflict, invalidRefresh.StatusCode);
         var afterInvalid = await ownerClient.GetFromJsonAsync<ReportResponse>($"/api/reports/{reportId}");
         Assert.Equal(3, afterInvalid?.CurrentSnapshot?.SnapshotNo);
+        Assert.Equal(savedReport.Title, afterInvalid?.Title);
 
         // 6. Доступ чужого пользователя (userB) к чату, отчёту и снимкам запрещён (403)
         using var otherClient = factory.CreateClient();
@@ -222,6 +224,35 @@ public sealed partial class ChatsAndReportsEndToEndTests : IAsyncLifetime
         var revokeResponse = await ownerClient.DeleteAsync($"/api/reports/{reportId}/access/{userBId}");
         Assert.Equal(HttpStatusCode.NoContent, revokeResponse.StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await otherClient.GetAsync($"/api/reports/{reportId}")).StatusCode);
+    }
+
+    [Theory]
+    [InlineData("Топ-5 подразделений на 2025-12-31", "Топ-5 подразделений")]
+    [InlineData("Текучесть с 01.01.2024 по 31.12.2025 по отделам", "Текучесть по отделам")]
+    [InlineData("Найм (январь — март 2025 г.)", "Найм")]
+    [InlineData("Вакансии за IV квартал 2025 года", "Вакансии")]
+    [InlineData("Численность по месяцам за 2023–2025 гг.", "Численность по месяцам")]
+    [InlineData("Отдел 42 за последние 6 месяцев", "Отдел 42")]
+    [InlineData("Вакансии за 90 дней", "Вакансии")]
+    [InlineData("Штат по состоянию на 1 марта 2025 года", "Штат")]
+    [InlineData("Топ-10 подразделений с численностью от 50", "Топ-10 подразделений с численностью от 50")]
+    [InlineData("За 2025 год", null)]
+    public async Task ReportTitle_DateOnlySuggestionUsesQuestionTopic(string question, string? expected)
+    {
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", IssueJwt(userAId));
+        factory.FakeAgent.SuggestedReportTitle = "За 2025 год";
+        var first = await PostChatAndReadCompletedAsync(client, new { question = "Покажи численность" });
+        var completed = await PostChatAndReadCompletedAsync(client, new
+        {
+            conversationId = first.GetProperty("conversationId").GetGuid(),
+            question
+        });
+
+        var reportId = completed.GetProperty("reportId").GetString();
+        var draft = await client.GetFromJsonAsync<ReportResponse>($"/api/reports/{reportId}");
+        Assert.Equal(expected, completed.TryGetProperty("suggestedReportTitle", out var title) ? title.GetString() : null);
+        Assert.Equal(expected ?? "Аналитический отчёт", draft?.Title);
     }
 
     [Fact]
@@ -475,6 +506,7 @@ public sealed partial class ChatsAndReportsEndToEndTests : IAsyncLifetime
     {
         public IReadOnlyList<ConversationTurn> LastHistory { get; private set; } = [];
         public string? RefreshPlan { get; set; }
+        public string SuggestedReportTitle { get; set; } = "Численность ТМК за 2025 год";
 
         public Task<AiAgentResult> AskAsync(string question, IReadOnlyList<ConversationTurn> history, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
@@ -524,17 +556,17 @@ public sealed partial class ChatsAndReportsEndToEndTests : IAsyncLifetime
                 RefreshPlan = RefreshPlan
             };
 
-            var answer = """
+            var answer = $$"""
                 Численность ТМК в январе 2025 года составила 1240 чел.
 
                 ```recharts
                 {
                   "dataSetId": "ds_2",
-                  "suggestedReportTitle": "Численность ТМК за 2025 год",
+                  "suggestedReportTitle": {{JsonSerializer.Serialize(SuggestedReportTitle)}},
                   "chartSpec": {
                     "version": 1,
                     "type": "line",
-                    "title": "Численность ТМК по месяцам",
+                    "title": "Численность ТМК по месяцам за 2025 год",
                     "categoryKey": "month",
                     "series": [
                       { "dataKey": "headcount", "label": "Численность", "unit": "чел." }
