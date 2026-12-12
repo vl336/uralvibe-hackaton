@@ -4,13 +4,13 @@ import { downloadResultFile } from '@/features/export-result';
 import grain from '@/shared/styles/page-grain.module.css';
 import { Button } from '@/shared/ui/button/Button';
 import { TextField } from '@/shared/ui/text-field/TextField';
+import { SectionSidebar } from '@/widgets/app-section-layout';
 import { allColumns, demoMessages, departments, reportSql, reportTitle, type ColumnId, type Message } from '../../model/demo-report';
 import { ChatPanel } from '../chat-panel/ChatPanel';
 import { ReportParameters } from '../report-parameters/ReportParameters';
 import { ReportResult, type ReportView } from '../report-result/ReportResult';
 import { ReportToolbar } from '../report-toolbar/ReportToolbar';
 import { WorkspaceHeader } from '../workspace-header/WorkspaceHeader';
-import { WorkspaceSidebar } from '../workspace-sidebar/WorkspaceSidebar';
 import styles from './WorkspacePage.module.css';
 
 export function WorkspacePage() {
@@ -19,7 +19,6 @@ export function WorkspacePage() {
   const navigate = useNavigate();
   const white = params.get('theme') === 'white';
   const settingsHref = white ? '/settings?theme=white' : '/settings';
-  const reportsHref = white ? '/reports?theme=white' : '/reports';
   const [title, setTitle] = useState(reportTitle);
   const [saved, setSaved] = useState(false);
   const [department, setDepartment] = useState('');
@@ -30,6 +29,7 @@ export function WorkspacePage() {
   const [messages, setMessages] = useState<readonly Message[]>(demoMessages);
   const [notice, setNotice] = useState('');
   const saveDialog = useRef<HTMLDialogElement>(null);
+  const chatToggle = useRef<HTMLButtonElement>(null);
   const shareAfterSave = useRef(false);
   const rows = departments.filter((row) => department === '' || row.name === department);
 
@@ -71,7 +71,7 @@ export function WorkspacePage() {
 
   function closeChat() {
     setChatOpen(false);
-    document.querySelector<HTMLButtonElement>('[aria-controls="workspace-chat"]')?.focus();
+    chatToggle.current?.focus();
   }
 
   function exportFile(format: 'csv' | 'sql') {
@@ -85,8 +85,12 @@ export function WorkspacePage() {
 
   return (
     <div className={`${styles.shell} ${grain.grain}`}>
-      <WorkspaceSidebar white={white} chatOpen={chatOpen} onToggleChat={toggleChat}
-        reportsHref={reportsHref} settingsHref={settingsHref} />
+      <SectionSidebar
+        section="workspace"
+        white={white}
+        role="HR-аналитик"
+        chat={{ open: chatOpen, onToggle: toggleChat, buttonRef: chatToggle }}
+      />
       <main className={styles.workspace} data-parameters={parametersOpen} data-chat={chatOpen}>
         <div className={styles.header}>
           <WorkspaceHeader title={title} saved={saved} white={white}
