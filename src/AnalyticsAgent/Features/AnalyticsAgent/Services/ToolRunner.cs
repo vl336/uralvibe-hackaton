@@ -35,7 +35,7 @@ internal sealed class ToolRunner(ToolRegistry registry, AgentTraceFactory traces
         var answerMessage = result is { Succeeded: true, AnswerPayload: { } summary }
             ? ChatMessage.CreateToolMessage(call.Id, JsonSerializer.Serialize(summary, ToolJson))
             : message;
-        trace?.Complete(result.Clarification ?? payload, result.Succeeded);
+        trace?.Complete(payload, result.Succeeded);
         return new ToolRunResult(message, answerMessage, result.DataSet, result.Clarification, result.Succeeded, result.DirectAnswer);
     }
 

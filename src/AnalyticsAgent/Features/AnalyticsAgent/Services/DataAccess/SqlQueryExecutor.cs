@@ -39,8 +39,11 @@ internal sealed class SqlQueryExecutor(
             }
 
             using var connection = connectionFactory.Open(cancellationToken);
-            if (plan.ResolveOrganization && await IsAmbiguousAsync(plan, access, schema, connection, cancellationToken))
-                return new SqlQueryResult(null, null, Clarification: "Какое предприятие и подразделение вы имеете в виду?");
+            if (plan.ResolveOrganization)
+            {
+                var prompt = await ResolveOrganizationAsync(plan, access, schema, connection, cancellationToken);
+                if (prompt is not null) return new SqlQueryResult(null, null, Clarification: prompt);
+            }
             if (!allowMetricQueries)
             {
                 throw new MetricQueryBlockedException();
@@ -81,11 +84,11 @@ internal sealed class SqlQueryExecutor(
         }
     }
 
-    private async Task<bool> IsAmbiguousAsync(AnalyticsPlan plan, AnalyticsAccess access, QuerySchema schema,
+    private async Task<Clarification?> ResolveOrganizationAsync(AnalyticsPlan plan, AnalyticsAccess access, QuerySchema schema,
         SqliteConnection connection, CancellationToken token)
     {
         var path = plan.Filters.Where(f => f.Field is "division" or "enterprise" or "shop" or "unit").ToArray();
-        if (!path.Any(f => f.Field is "shop" or "unit")) return false;
+        if (!path.Any(f => f.Field is "shop" or "unit")) return null;
 
         using var command = connection.CreateCommand();
         var parameters = new QueryParameters(command);
@@ -106,13 +109,32 @@ internal sealed class SqlQueryExecutor(
             var start = plan.StartDate is null ? end : parameters.Bind(plan.StartDate);
             predicates.Add($"org.dt_beg <= {end} AND org.dt_end >= {start}");
         }
-        var target = path.Any(f => f.Field == "unit") ? "org.ou_id" : "org.shop_ou_id";
+        var unit = path.Any(f => f.Field == "unit");
+        var target = unit ? "org.ou_id" : "org.shop_ou_id";
+        var enterprise = !path.Any(f => f.Field == "enterprise") && schema.Allows("v_org_path", "ent_name");
+        var shop = unit && !path.Any(f => f.Field == "shop") && schema.Allows("v_org_path", "shop_name");
+        var label = (enterprise, shop) switch
+        {
+            (true, true) => "org.ent_name || ' / ' || org.shop_name",
+            (true, false) => "org.ent_name",
+            (false, true) => "org.shop_name",
+            _ => "NULL"
+        };
         command.CommandText = $"""
-            SELECT COUNT(*) FROM (
-                SELECT DISTINCT {target} FROM v_org_path org WHERE {string.Join(" AND ", predicates)} LIMIT 2
-            )
+            SELECT {target}, MIN({label}) FROM v_org_path org
+            WHERE {string.Join(" AND ", predicates)}
+            GROUP BY {target} ORDER BY 2, 1 LIMIT {Clarification.MaxOptions}
             """;
         new SqlQueryValidator(schema, catalog).Validate(command);
-        return (long)(await command.ExecuteScalarAsync(token))! > 1;
+        using var reader = await command.ExecuteReaderAsync(token);
+        var options = new List<string?>();
+        while (await reader.ReadAsync(token))
+            options.Add(reader.IsDBNull(1) ? null : reader.GetString(1));
+
+        if (options.Count < 2) return null;
+        var question = enterprise && !shop
+            ? "Какое предприятие вы имеете в виду?"
+            : "Какое предприятие и подразделение вы имеете в виду?";
+        return Clarification.Create(question, options);
     }
 }

@@ -22,7 +22,7 @@ internal sealed class AnalyticsQueryRunner(
         var access = await accessProvider.GetAsync(cancellationToken);
         var plan = ReadPlan(planJson);
         var result = await executor.ExecuteAsync(plan, access, cancellationToken);
-        return result.DataSet ?? throw new AgentException(result.Clarification ?? "Не удалось обновить отчёт. Повторите исходный вопрос.", 409);
+        return result.DataSet ?? throw new AgentException(result.Clarification?.Question ?? "Не удалось обновить отчёт. Повторите исходный вопрос.", 409);
     }
 
     private static AnalyticsPlan ReadPlan(string value)

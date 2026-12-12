@@ -105,8 +105,8 @@ internal sealed class AgentCore(
                 if (result.Clarification is { } clarification)
                 {
                     trace?.SetTag("langfuse.observation.metadata.needs_clarification", true);
-                    trace?.Complete(clarification);
-                    yield return Complete(clarification, true, dataSets, context);
+                    trace?.Complete(clarification.Question);
+                    yield return Complete(clarification.Question, true, dataSets, context, clarification.Options);
                     yield break;
                 }
 
@@ -145,9 +145,11 @@ internal sealed class AgentCore(
         string answer,
         bool needsClarification,
         List<QueryDataSet> dataSets,
-        ToolExecutionContext context) =>
+        ToolExecutionContext context,
+        IReadOnlyList<string>? clarificationOptions = null) =>
         new(new AiAgentResult(answer, needsClarification, llmClient.Model, dataSets)
         {
-            ExecutedSql = context.ExecutedSql.ToArray()
+            ExecutedSql = context.ExecutedSql.ToArray(),
+            ClarificationOptions = clarificationOptions ?? []
         });
 }
