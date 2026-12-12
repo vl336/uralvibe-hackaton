@@ -11,15 +11,17 @@ Browser untrusted. API authenticates user and computes effective grants per role
 5. Collect DataScope for all query dependencies and history; exact if provable else conservative superset of effective grants used; unknown provenance → reject result. Check safe result before LLM, sanitize errors/logs, final response schema and scope checks at API. No raw tool events to browser.
 6. Re-fetch current policy on read/open/export/sharing/history and before final publication. If policy version changes during run, abort publication (MVP); strict immediate revocation before each tool requires authoritative short-lived lease/introspection or cancellation channel — open design point, do not claim instantaneous revocation. Already viewed/downloaded data cannot be recalled.
 
-## Access matrix (proposed)
-| Role | Analytics | Data scope | Share | Admin |
-|---|---|---|---|---|
-| ADMIN | no by default | none | no | assign roles |
-| HR_ANALYST | yes | configured enterprises | yes if granted | no |
-| MANAGER | yes | assigned org subtree | yes if granted | no |
-| RECRUITER | yes | vacancies in assigned scope | yes if granted | no |
+## Права доступа аналитического агента
 
-Protected metric permissions explicit. Role names are illustrative; default new user no data. Report owner/viewer is separate ACL, not a business role. No anonymous sharing.
+| Роль | Что агент может читать |
+| --- | --- |
+| HR | Численность, вакансии, найм, увольнения и текучесть в доступных подразделениях. Оклады, средние оклады, ФОТ и зарплатные вилки закрыты. |
+| Руководитель | Показатели своего подразделения и его дочерних подразделений. Зарплатные агрегаты доступны только по отдельному разрешению. |
+| Админ | Управляет ролями и доступами. Право читать зарплатные агрегаты выдаётся отдельно. |
+
+Доступ к данным нового пользователя закрыт до назначения прав. Разрешение на зарплатные агрегаты действует только в пределах выданной области доступа и с соблюдением требований к защищённым метрикам из раздела Authorization algorithm.
+
+Для предоставления доступа к отчёту требуется отдельное разрешение. Права владельца и получателя задаются списком доступа к отчёту. Анонимный доступ закрыт.
 
 ## Mandatory checks
 IDOR for conversations/results/reports/runs; revoked grants; conflicting role scopes; prompt/SQL injection; restricted PII and k; stale policy; sharing across scopes even when hidden via filters; export authorization and CSV injection; logging redaction; pool isolation. See testing.md. Only synthetic case data in prototype. No production deployment until security review.
