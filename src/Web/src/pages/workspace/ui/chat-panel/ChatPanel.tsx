@@ -4,7 +4,7 @@ import { ActionMenu } from '@/shared/ui/action-menu/ActionMenu';
 import { IconButton } from '@/shared/ui/icon-button/IconButton';
 import { MarkdownText } from '@/shared/ui/markdown-text/MarkdownText';
 import check from '../../assets/check.svg';
-import sparkle from '../../assets/sparkle.svg';
+import { ChatSparkle } from '../chat-sparkle/ChatSparkle';
 import { ChatComposer } from '../chat-composer/ChatComposer';
 import styles from './ChatPanel.module.css';
 
@@ -73,7 +73,7 @@ export function ChatPanel({
         {messages.map((message) => (
           <article key={message.id} className={styles.message} data-role={message.role}>
             <header>
-              {message.role === 'assistant' && <img alt="" src={sparkle} />}
+              {message.role === 'assistant' && <ChatSparkle />}
               {message.role === 'user' ? 'Вы' : 'Metron'}
             </header>
             {message.role === 'assistant' ? (
@@ -86,7 +86,7 @@ export function ChatPanel({
         {isStreaming && (
           <article className={styles.message} data-role="assistant" aria-live="polite">
             <header>
-              <img alt="" src={sparkle} />
+              <ChatSparkle active />
               Metron
             </header>
             <p style={{ whiteSpace: 'pre-wrap' }}>
