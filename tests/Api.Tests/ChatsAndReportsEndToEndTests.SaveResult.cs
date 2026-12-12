@@ -202,4 +202,96 @@ public sealed partial class ChatsAndReportsEndToEndTests
         });
         Assert.Equal(HttpStatusCode.Conflict, savedResp.StatusCode);
     }
+
+    [Fact]
+    public async Task UpdateReport_WithResultIdWithoutViewConfig_ReplacesOldViewConfigWithDraftBaseline()
+    {
+        using var owner = CreateAccessClient(userAId);
+        var firstDraft = await CompleteChartAsync(owner);
+        var firstResultId = firstDraft.GetProperty("resultId").GetString();
+
+        using var created = await owner.PostAsJsonAsync("/api/reports", new { resultId = firstResultId, title = "Старый отчёт" });
+        created.EnsureSuccessStatusCode();
+        var report = await created.Content.ReadFromJsonAsync<ReportResponse>();
+        Assert.NotNull(report);
+
+        using var withOldFilter = await owner.PatchAsJsonAsync($"/api/reports/{report.Id}", new
+        {
+            viewMode = "text",
+            viewConfig = new
+            {
+                dataSetId = "old_ds",
+                defaultTab = "text",
+                visibleColumns = new[] { "old_col" },
+                filters = new[] { new { column = "old_col", @operator = "eq", value = "x" } },
+                sorting = Array.Empty<object>()
+            },
+            version = report.Version
+        });
+        withOldFilter.EnsureSuccessStatusCode();
+        var configured = await withOldFilter.Content.ReadFromJsonAsync<ReportResponse>();
+        Assert.NotNull(configured);
+
+        var secondDraft = await CompleteChartAsync(owner);
+        var secondResultId = secondDraft.GetProperty("resultId").GetString();
+
+        using var replaced = await owner.PatchAsJsonAsync($"/api/reports/{report.Id}", new
+        {
+            resultId = secondResultId,
+            version = configured.Version
+        });
+        Assert.Equal(HttpStatusCode.OK, replaced.StatusCode);
+
+        using var fetchedResp = await owner.GetAsync($"/api/reports/{report.Id}");
+        fetchedResp.EnsureSuccessStatusCode();
+        var fetched = await fetchedResp.Content.ReadFromJsonAsync<ReportResponse>();
+        Assert.NotNull(fetched);
+        Assert.Equal("chart", fetched.ViewMode);
+        Assert.NotNull(fetched.ViewConfig);
+        Assert.NotEqual("old_ds", fetched.ViewConfig.DataSetId);
+        Assert.DoesNotContain("old_col", fetched.ViewConfig.VisibleColumns);
+        Assert.Empty(fetched.ViewConfig.Filters);
+    }
+
+    [Fact]
+    public async Task UpdateReport_SavesTextViewAndPreservesMultipleFilters()
+    {
+        using var owner = CreateAccessClient(userAId);
+        var draft = await CompleteChartAsync(owner);
+        var resultId = draft.GetProperty("resultId").GetString();
+
+        using var created = await owner.PostAsJsonAsync("/api/reports", new { resultId, title = "Фильтры" });
+        created.EnsureSuccessStatusCode();
+        var report = await created.Content.ReadFromJsonAsync<ReportResponse>();
+        Assert.NotNull(report);
+
+        using var updatedResp = await owner.PatchAsJsonAsync($"/api/reports/{report.Id}", new
+        {
+            viewMode = "text",
+            viewConfig = new
+            {
+                dataSetId = report.ViewConfig?.DataSetId ?? "ds_1",
+                defaultTab = "text",
+                visibleColumns = new[] { "department", "headcount" },
+                filters = new object[]
+                {
+                    new { column = "department", @operator = "eq", value = "IT" },
+                    new { column = "headcount", @operator = "gt", value = 10 }
+                },
+                sorting = Array.Empty<object>()
+            },
+            version = report.Version
+        });
+        Assert.Equal(HttpStatusCode.OK, updatedResp.StatusCode);
+
+        using var fetchedResp = await owner.GetAsync($"/api/reports/{report.Id}");
+        fetchedResp.EnsureSuccessStatusCode();
+        var fetched = await fetchedResp.Content.ReadFromJsonAsync<ReportResponse>();
+        Assert.NotNull(fetched);
+        Assert.Equal("text", fetched.ViewMode);
+        Assert.NotNull(fetched.ViewConfig);
+        Assert.Equal(2, fetched.ViewConfig.Filters.Count);
+        Assert.Equal("eq", fetched.ViewConfig.Filters[0].Operator);
+        Assert.Equal("gt", fetched.ViewConfig.Filters[1].Operator);
+    }
 }

@@ -34,6 +34,7 @@ internal sealed class UpdateReportHandler(
             throw new ReportConcurrencyException(report.Id);
         }
 
+        string? validatedTitle = null;
         if (command.Request.Title is { } newTitle)
         {
             var trimmed = newTitle.Trim();
@@ -42,9 +43,10 @@ internal sealed class UpdateReportHandler(
                 throw new ArgumentException("Название отчёта не может быть пустым.", nameof(command));
             }
 
-            report.Title = trimmed;
+            validatedTitle = trimmed;
         }
 
+        string? validatedViewMode = null;
         if (command.Request.ViewMode is { } newViewMode)
         {
             if (!AllowedViewModes.Contains(newViewMode))
@@ -52,15 +54,21 @@ internal sealed class UpdateReportHandler(
                 throw new ArgumentException($"Недопустимый режим отображения '{newViewMode}'.", nameof(command));
             }
 
-            report.ViewMode = newViewMode;
+            validatedViewMode = newViewMode;
         }
 
-        if (command.Request.ViewConfig is { } newViewConfig)
-        {
-            report.ViewConfig = JsonSerializer.Serialize(newViewConfig, JsonOptions);
-        }
+        var viewConfigJson = command.Request.ViewConfig is { } newViewConfig
+            ? JsonSerializer.Serialize(newViewConfig, JsonOptions)
+            : null;
 
-        await reports.ApplyResultAndSaveAsync(report, command.Request.ResultId, timeProvider.GetUtcNow(), cancellationToken);
+        await reports.ApplyResultAndSaveAsync(
+            report,
+            command.Request.ResultId,
+            validatedTitle,
+            validatedViewMode,
+            viewConfigJson,
+            timeProvider.GetUtcNow(),
+            cancellationToken);
         return GetReportHandler.MapReport(report, evaluation.Capabilities);
     }
 }

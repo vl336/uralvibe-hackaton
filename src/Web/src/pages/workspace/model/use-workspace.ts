@@ -30,6 +30,10 @@ function extractFilter(report: Report | null): { column: string; value: string }
   return { column: first.column, value: first.value == null ? '' : String(first.value) };
 }
 
+function toPersistedViewMode(view: ReportView): 'table' | 'chart' | 'text' {
+  return view === 'sql' ? 'text' : view;
+}
+
 function resolveReportView(report: Report | null): ReportView {
   if (!report) return 'table';
   const raw = isReportView(report.viewMode)
@@ -38,7 +42,24 @@ function resolveReportView(report: Report | null): ReportView {
       ? report.defaultTab
       : null;
   if (!raw || !report.currentSnapshot) return 'table';
-  return raw === 'text' ? 'table' : raw;
+  return raw === 'sql' ? 'text' : raw;
+}
+
+function buildUpdatedFilters(
+  baseFilters: readonly ReportFilterRule[],
+  filterColumn: string,
+  filterValue: string,
+  filterChanged: boolean,
+): ReportFilterRule[] {
+  if (!filterChanged) return [...baseFilters];
+  const rest = baseFilters.slice(1);
+  if (!filterColumn) return rest;
+  const first: ReportFilterRule = {
+    column: filterColumn,
+    operator: baseFilters[0]?.operator ?? 'contains',
+    value: filterValue,
+  };
+  return [first, ...rest];
 }
 
 export function useWorkspace() {
@@ -340,8 +361,7 @@ export function useWorkspace() {
     if (pendingPreview !== null) return true;
 
     const savedView = resolveReportView(reportState.report);
-    const currentViewNormalized = view === 'sql' ? 'table' : view;
-    if (currentViewNormalized !== savedView) return true;
+    if (toPersistedViewMode(view) !== savedView) return true;
 
     const savedCols = reportState.report.viewConfig?.visibleColumns ?? allColumns;
     if (visibleColumns.length !== savedCols.length || visibleColumns.some((col, idx) => col !== savedCols[idx])) {
@@ -369,11 +389,14 @@ export function useWorkspace() {
 
   const saveCurrentReport = useCallback(
     async (newTitle?: string): Promise<boolean> => {
+      const sentResultId = pendingPreview?.resultId ?? null;
       const dataSetId = activeReport?.viewConfig?.dataSetId ?? '';
-      const persistedDefaultTab = view === 'sql' ? 'text' : view;
-      const filters: ReportFilterRule[] = filterColumn
-        ? [{ column: filterColumn, operator: 'contains', value: filterValue }]
-        : [];
+      const persistedDefaultTab = toPersistedViewMode(view);
+      const baseFilters = activeReport?.viewConfig?.filters ?? [];
+      const savedFilter = extractFilter(activeReport);
+      const filterChanged =
+        pendingPreview !== null || filterColumn !== savedFilter.column || filterValue !== savedFilter.value;
+      const filters = buildUpdatedFilters(baseFilters, filterColumn, filterValue, filterChanged);
       const viewConfig: ReportViewConfig = {
         dataSetId,
         defaultTab: persistedDefaultTab,
@@ -386,14 +409,14 @@ export function useWorkspace() {
         view,
         viewConfig,
         lastResultId,
-        pendingResultId: pendingPreview?.resultId ?? null,
+        pendingResultId: sentResultId,
       });
-      if (ok) {
-        setPendingPreview(null);
+      if (ok && sentResultId) {
+        setPendingPreview((current) => (current?.resultId === sentResultId ? null : current));
       }
       return ok;
     },
-    [activeReport?.viewConfig?.dataSetId, activeReport?.viewConfig?.sorting, filterColumn, filterValue, lastResultId, pendingPreview?.resultId, reportState, title, view, visibleColumns],
+    [activeReport, filterColumn, filterValue, lastResultId, pendingPreview, reportState, title, view, visibleColumns],
   );
 
   return {
@@ -433,6 +456,7 @@ export function useWorkspace() {
     isRefreshing: reportState.isRefreshing,
     startNewChat,
     saveReport: saveCurrentReport,
+    renameReport: reportState.renameReport,
     discardChanges,
     refreshCurrentReport: reportState.refreshCurrentReport,
     exportFile: (format: ExportFormat) =>

@@ -118,6 +118,42 @@ export function useWorkspaceReport({ onLoaded, onReportIdChanged, onNotice }: Op
     [getAccessToken, isSaving, onNotice, onReportIdChanged, report],
   );
 
+  const renameReport = useCallback(
+    async (newTitle: string): Promise<boolean> => {
+      const trimmedTitle = newTitle.trim();
+      if (!report?.id || !trimmedTitle || isSaving) return false;
+      setIsSaving(true);
+      try {
+        const token = await getAccessToken();
+        if (!token) {
+          onNotice('Сессия истекла. Выполните вход повторно.');
+          return false;
+        }
+
+        const updated = await updateReport(
+          report.id,
+          {
+            title: trimmedTitle,
+            version: report.version,
+          },
+          token,
+        );
+
+        loadedReportIdRef.current = updated.id;
+        setReport(updated);
+        setTitleOverride(updated.title);
+        onNotice('Отчёт переименован.');
+        return true;
+      } catch (err) {
+        onNotice(err instanceof ApiError ? err.message : 'Не удалось переименовать отчёт.');
+        return false;
+      } finally {
+        setIsSaving(false);
+      }
+    },
+    [getAccessToken, isSaving, onNotice, report],
+  );
+
   const refreshCurrentReport = useCallback(async () => {
     if (!report?.id || isRefreshing) {
       onNotice('Нет сохранённого отчёта для обновления.');
@@ -150,6 +186,7 @@ export function useWorkspaceReport({ onLoaded, onReportIdChanged, onNotice }: Op
     fetchReportPreview,
     clearReport,
     saveReport,
+    renameReport,
     refreshCurrentReport,
   };
 }

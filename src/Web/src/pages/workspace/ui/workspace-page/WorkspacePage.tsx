@@ -160,7 +160,9 @@ export function WorkspacePage() {
             const value = new FormData(event.currentTarget).get('title');
             if (typeof value !== 'string' || !value.trim()) return;
             const share = shareAfterSave.current;
-            const ok = await workspace.saveReport(value.trim());
+            const ok = workspace.saved
+              ? await workspace.renameReport(value.trim())
+              : await workspace.saveReport(value.trim());
             if (ok) {
               saveDialog.current?.close();
               if (share) {

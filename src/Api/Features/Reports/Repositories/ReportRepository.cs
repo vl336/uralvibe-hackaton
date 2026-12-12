@@ -170,12 +170,16 @@ internal sealed class ReportRepository(
     public async Task ApplyResultAndSaveAsync(
         Report report,
         string? resultId,
+        string? title,
+        string? viewMode,
+        string? viewConfigJson,
         DateTimeOffset updatedAt,
         CancellationToken cancellationToken)
     {
         var trimmedResultId = resultId?.Trim();
         if (string.IsNullOrWhiteSpace(trimmedResultId) || string.Equals(report.ResultId, trimmedResultId, StringComparison.Ordinal))
         {
+            ApplyReportOverrides(report, title, viewMode, viewConfigJson);
             await SaveAsync(report, updatedAt, cancellationToken);
             return;
         }
@@ -219,6 +223,8 @@ internal sealed class ReportRepository(
             report.DataScope = sourceReport.DataScope;
             report.ConversationId = sourceReport.ConversationId;
             report.SourceRunId = sourceReport.SourceRunId;
+            report.ViewMode = sourceReport.ViewMode;
+            report.ViewConfig = sourceReport.ViewConfig;
 
             if (report.ReportPanels.Count > 0)
             {
@@ -267,12 +273,31 @@ internal sealed class ReportRepository(
             db.ReportSnapshots.Add(newSnapshot);
             report.Snapshots.Add(newSnapshot);
 
+            ApplyReportOverrides(report, title, viewMode, viewConfigJson);
             await SaveAsync(report, updatedAt, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
         }
         finally
         {
             gate.Release();
+        }
+    }
+
+    private static void ApplyReportOverrides(Report report, string? title, string? viewMode, string? viewConfigJson)
+    {
+        if (title is not null)
+        {
+            report.Title = title;
+        }
+
+        if (viewMode is not null)
+        {
+            report.ViewMode = viewMode;
+        }
+
+        if (viewConfigJson is not null)
+        {
+            report.ViewConfig = viewConfigJson;
         }
     }
 
