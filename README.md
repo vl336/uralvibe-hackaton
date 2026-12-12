@@ -160,7 +160,19 @@ pnpm --dir src/Web build
 
 ## Наблюдаемость
 
-Для трассировки запросов к аналитическому агенту используется Langfuse. Запустите локальный профиль в PowerShell.
+### Трассировка в Langfuse Lite
+
+Локальный образ `metron/langfuse-lite:0.1.2` запускается отдельным контейнером с SQLite. Соберите и запустите его из корня проекта.
+
+```sh
+docker compose -f compose.lite.yaml up --build -d --wait
+```
+
+[Интерфейс](http://127.0.0.1:3000) доступен только на этом компьютере, без авторизации. API в Development и Evaluations отправляют туда трассы без ключей. Данные остаются в томе `metron-lite_traces` после остановки через `docker compose -f compose.lite.yaml down`. Для подробностей см. [настройки трассировки](docs/engineering/evaluations.md).
+
+### Полный локальный Langfuse (опционально)
+
+Если нужна полная версия, остановите Lite и задайте `Langfuse__UseLite=false`. Для запуска PostgreSQL вместе с полным Langfuse выполните команды в PowerShell.
 
 ```powershell
 ./tools/Initialize-Local.ps1
