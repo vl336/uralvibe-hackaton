@@ -1,10 +1,12 @@
-import { useId, useRef } from 'react';
+import { useId, useRef, type ReactNode } from 'react';
+import { Button } from '../button/Button';
 import { IconButton } from '../icon-button/IconButton';
 import styles from './ActionMenu.module.css';
 
 type ActionMenuProps = {
   label: string;
   compact?: boolean;
+  triggerContent?: ReactNode;
   items: readonly {
     id: string;
     label: string;
@@ -14,21 +16,33 @@ type ActionMenuProps = {
   }[];
 };
 
-export function ActionMenu({ label, compact, items }: ActionMenuProps) {
+export function ActionMenu({ label, compact, items, triggerContent }: ActionMenuProps) {
   const id = useId();
   const panel = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
 
   return (
     <>
-      <IconButton
-        ref={trigger}
-        icon="more"
-        compact={compact}
-        aria-label={label}
-        popoverTarget={id}
-        disabled={items.length === 0}
-      />
+      {triggerContent ? (
+        <Button
+          ref={trigger}
+          variant="secondary"
+          size="compact"
+          className={styles.trigger}
+          aria-label={label}
+          popoverTarget={id}
+          disabled={items.length === 0}
+        >{triggerContent}</Button>
+      ) : (
+        <IconButton
+          ref={trigger}
+          icon="more"
+          compact={compact}
+          aria-label={label}
+          popoverTarget={id}
+          disabled={items.length === 0}
+        />
+      )}
       <div
         ref={panel}
         id={id}
