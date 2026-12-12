@@ -29,12 +29,16 @@ internal sealed class StreamAnalyticsCommandHandler(
             return null;
         }
 
-        var history = conversation.Entries.OrderBy(entry => entry.Position)
-            .Select(entry => new ConversationTurn(entry.Question, entry.Answer))
-            .ToArray();
+        var typicalId = typicalQuestions.FindId(request.Question);
+        // Модель и ключ кэша должны опираться на одинаковые фильтры, включая ответ на уточнение.
+        var clarifying = conversation.Entries.MaxBy(entry => entry.Position)?.NeedsClarification == true;
+        ConversationTurn[] history = !clarifying && typicalQuestions.IsStandalone(typicalId)
+            ? []
+            : conversation.Entries.OrderBy(entry => entry.Position)
+                .Select(entry => new ConversationTurn(entry.Question, entry.Answer))
+                .ToArray();
         var topic = topics.Classify(request.Question, history);
-        var run = await conversations.StartRunAsync(
-            conversation, startedAt, typicalQuestions.FindId(request.Question), topic, cancellationToken);
+        var run = await conversations.StartRunAsync(conversation, startedAt, typicalId, topic, cancellationToken);
         var updates = agent.StreamAsync(conversation, run, request.Question, history, cancellationToken);
         return stream.ReadAsync(updates,
             (result, token) => results.SaveAsync(conversation, run, request.Question, result, token),

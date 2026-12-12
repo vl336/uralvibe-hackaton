@@ -34,6 +34,9 @@ internal sealed class EvaluationSuite : ITypicalQuestions
 
     public string? FindId(string question) => idsByQuestion.GetValueOrDefault(QuestionNormalizer.Normalize(question));
 
+    public bool IsStandalone(string? questionId) =>
+        questionId is not null && cases.Any(item => item.Id == questionId && item.RequiresData);
+
     private static bool HasReference(ReferenceCase item) => item.Intent switch
     {
         "clarify" or "refuse" => !string.IsNullOrWhiteSpace(item.Expected) && item.Sql is null,
