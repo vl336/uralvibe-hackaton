@@ -21,9 +21,11 @@ type LoginLocationState = {
 
 export function LoginPage({
   registrationHref,
+  forgotPasswordHref,
   successHref,
 }: {
   registrationHref: string;
+  forgotPasswordHref: string;
   successHref: string;
 }) {
   const { login } = useAuth();
@@ -94,6 +96,9 @@ export function LoginPage({
             passwordToggle
             required
           />
+          <div className={styles.forgotRow}>
+            <TextLink href={forgotPasswordHref}>Забыли пароль?</TextLink>
+          </div>
         </>
       }
       footer={

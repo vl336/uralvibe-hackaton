@@ -25,6 +25,10 @@ internal static class DependencyInjection
             .BindConfiguration("Identity")
             .Validate(config => config.IsValid(), "Некорректная конфигурация Identity.")
             .ValidateOnStart();
+        services.AddOptions<SmtpConfig>()
+            .BindConfiguration("Smtp")
+            .Validate(config => config.IsValid(), "Некорректная конфигурация SMTP.")
+            .ValidateOnStart();
 
         services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             .AddJwtBearer();
@@ -70,6 +74,16 @@ internal static class DependencyInjection
                         QueueLimit = 0,
                         AutoReplenishment = true
                     }));
+            options.AddPolicy("password-reset", httpContext =>
+                RateLimitPartition.GetFixedWindowLimiter(
+                    httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                    _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = 5,
+                        Window = TimeSpan.FromMinutes(15),
+                        QueueLimit = 0,
+                        AutoReplenishment = true
+                    }));
         });
         services.AddScoped<AnalyticsAccessProvider>();
         services.AddScoped<IAnalyticsAccessProvider>(provider => provider.GetRequiredService<AnalyticsAccessProvider>());
@@ -79,6 +93,10 @@ internal static class DependencyInjection
         services.AddValidatorsFromAssemblyContaining<ReplaceUserRoleCommandValidator>(includeInternalTypes: true);
         services.AddScoped<IPasswordHasher<UserAccount>, PasswordHasher<UserAccount>>();
         services.AddScoped<TokenIssuer>();
+        services.AddScoped<IEmailSender, MailKitEmailSender>();
+        services.AddSingleton<PasswordResetEmailQueue>();
+        services.AddSingleton<IPasswordResetEmailQueue>(provider => provider.GetRequiredService<PasswordResetEmailQueue>());
+        services.AddHostedService<PasswordResetEmailWorker>();
         return services;
     }
 }

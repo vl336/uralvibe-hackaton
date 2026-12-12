@@ -64,6 +64,13 @@ services:
       - postgres-data:/var/lib/postgresql/data
     networks: [application]
 
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
+    networks: [application]
+
   langfuse-postgres:
     <<: *postgres
     profiles: [langfuse]

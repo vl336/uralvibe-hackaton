@@ -7,6 +7,8 @@ public sealed class IdentityConfig
     public string SigningKey { get; set; } = string.Empty;
     public int AccessTokenMinutes { get; set; } = 15;
     public int RefreshTokenDays { get; set; } = 7;
+    public int PasswordResetTokenMinutes { get; set; } = 30;
+    public int PasswordResetCooldownSeconds { get; set; } = 60;
     public string[] AllowedOrigins { get; set; } = [];
 
     public bool IsValid() =>
@@ -16,6 +18,8 @@ public sealed class IdentityConfig
         && System.Text.Encoding.UTF8.GetByteCount(SigningKey) >= 32
         && AccessTokenMinutes is >= 1 and <= 60
         && RefreshTokenDays is >= 1 and <= 30
+        && PasswordResetTokenMinutes is >= 5 and <= 120
+        && PasswordResetCooldownSeconds is >= 0 and <= 600
         && AllowedOrigins.Length > 0
         && AllowedOrigins.All(IsHttpsOrigin);
 
