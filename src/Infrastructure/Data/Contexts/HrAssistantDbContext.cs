@@ -29,6 +29,7 @@ public sealed class HrAssistantDbContext(DbContextOptions<HrAssistantDbContext> 
                 .HasDefaultValueSql("CURRENT_TIMESTAMP")
                 .HasColumnName("created_at");
             entity.Property(e => e.OwnerId).HasColumnName("owner_id");
+            entity.Property(e => e.SuggestedReportTitle).HasColumnName("suggested_report_title");
         });
 
         modelBuilder.Entity<Report>(entity =>
