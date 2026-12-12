@@ -11,6 +11,7 @@ namespace HrAssistant.Features.AnalyticsAgent.Services;
 internal sealed class CachedAgentStream(
     IAiAgent agent,
     AnswerCacheRepository cache,
+    ConversationRepository conversations,
     ICurrentUserContext user,
     IAnalyticsDataVersion dataVersion)
 {
@@ -20,7 +21,8 @@ internal sealed class CachedAgentStream(
     {
         var key = cache.IsEnabled
             ? AnswerCacheKey.Create(conversation.OwnerId, conversation.AccessScope, user.Role,
-                dataVersion.Current, question, history)
+                dataVersion.Current, question,
+                await conversations.CacheContextAsync(conversation, question, history, cancellationToken))
             : null;
 
         if (key is not null && await cache.FindAsync(key, conversation, cancellationToken) is { } hit)

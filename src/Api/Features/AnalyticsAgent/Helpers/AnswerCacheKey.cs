@@ -17,16 +17,9 @@ internal static class AnswerCacheKey
             return null;
         }
 
-        // Последовательные повторы не меняют исходный контекст вопроса.
         var turns = history.Select(turn => new ConversationTurn(
-            QuestionNormalizer.Normalize(turn.Question), turn.Answer)).ToArray();
-        var count = turns.Length;
-        while (count > 0 && turns[count - 1].Question == normalized)
-        {
-            count--;
-        }
-
-        var input = new { ownerId, scope, role, dataVersion, normalized, history = turns.Take(count) };
+            QuestionNormalizer.Normalize(turn.Question), turn.Answer));
+        var input = new { ownerId, scope, role, dataVersion, normalized, history = turns };
         return "v1:" + Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(input)));
     }
 }

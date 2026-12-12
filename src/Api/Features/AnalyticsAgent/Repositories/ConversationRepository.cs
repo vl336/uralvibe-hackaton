@@ -5,6 +5,7 @@ using HrAssistant.Data.Entities;
 using HrAssistant.Features.AnalyticsAgent.DTOs.Responses;
 using HrAssistant.Features.Common.Contracts;
 using HrAssistant.Features.Common.Exceptions;
+using HrAssistant.Features.Common.Helpers;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
@@ -101,6 +102,36 @@ internal sealed class ConversationRepository(
         };
         db.Conversations.Add(created);
         return created;
+    }
+
+    public async Task<IReadOnlyList<ConversationTurn>> CacheContextAsync(
+        Conversation conversation, string question, IReadOnlyList<ConversationTurn> history, CancellationToken token)
+    {
+        // Если повторы сдвинули окно истории, восстанавливаем контекст перед первым из них.
+        var end = conversation.Entries.Max(entry => (int?)entry.Position) ?? 0;
+        var normalized = QuestionNormalizer.Normalize(question);
+        while (history.Count > 0)
+        {
+            var count = history.Count;
+            while (count > 0 && QuestionNormalizer.Normalize(history[count - 1].Question) == normalized)
+            {
+                count--;
+            }
+
+            if (count == history.Count) return history;
+            if (end <= HistoryLimit) return history.Take(count).ToArray();
+
+            end -= history.Count - count;
+            var previous = await db.ConversationEntries
+                .Where(entry => entry.ConversationId == conversation.Id && entry.Position <= end)
+                .OrderByDescending(entry => entry.Position).Take(HistoryLimit)
+                .Select(entry => new ConversationTurn(entry.Question, entry.Answer))
+                .ToListAsync(token);
+            previous.Reverse();
+            history = previous;
+        }
+
+        return history;
     }
 
     public async Task<AnalyticsRun> StartRunAsync(

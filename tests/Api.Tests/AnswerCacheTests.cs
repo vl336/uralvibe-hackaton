@@ -119,6 +119,30 @@ public sealed partial class ChatsAndReportsEndToEndTests
     }
 
     [Fact]
+    public async Task AnswerCache_RepeatKeepsTheOriginalContextBeyondTheHistoryWindow()
+    {
+        factory.FakeAgent.ClarifyFirstQuestion = false;
+        using var owner = CreateAccessClient(userAId);
+        var first = await AskAsync(owner, RepairQuestion);
+        for (var month = 1; month < 10; month++)
+        {
+            await AskAsync(owner, $"А за месяц {month}?", first);
+        }
+
+        const string followUp = "А в обслуживании?";
+        var original = await AskAsync(owner, followUp, first);
+        Assert.False(original.GetProperty("cacheHit").GetBoolean());
+        for (var repeat = 0; repeat < 11; repeat++)
+        {
+            var result = await AskAsync(owner, followUp, first);
+            Assert.True(result.GetProperty("cacheHit").GetBoolean());
+        }
+
+        var unrelated = await AskAsync(owner, followUp);
+        Assert.False(unrelated.GetProperty("cacheHit").GetBoolean());
+    }
+
+    [Fact]
     public async Task AnswerCache_IsolatesUsersAndScopesAndRechecksPermissions()
     {
         factory.FakeAgent.ClarifyFirstQuestion = false;
