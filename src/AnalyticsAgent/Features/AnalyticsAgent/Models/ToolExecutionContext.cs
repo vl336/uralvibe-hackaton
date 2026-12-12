@@ -2,6 +2,6 @@ namespace HrAssistant.Features.AnalyticsAgent.Models;
 
 internal sealed class ToolExecutionContext
 {
-    public DbSchemaSnapshot? Schema { get; set; }
+    public QuerySchema Schema { get; } = new();
     public List<string> ExecutedSql { get; } = [];
 }

@@ -16,8 +16,6 @@ public sealed class DatabaseConfig
 
     public int MaxQueryResultCharacters { get; set; } = 50_000;
 
-    public int MaxSchemaCharacters { get; set; } = 25_000;
-
     public int CommandTimeoutSeconds { get; set; } = 15;
 
     public int StatementTimeoutMilliseconds { get; set; } = 10_000;

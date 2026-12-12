@@ -17,7 +17,7 @@ internal static class SqlQueryValidator
         "string_agg", "substring", "sum", "to_char", "to_date", "to_number", "trim", "upper"
     };
 
-    public static string Validate(string sql, DbSchemaSnapshot schema)
+    public static string Validate(string sql, QuerySchema schema)
     {
         var normalized = Normalize(sql);
         var parsed = Parser.Parse(normalized);
@@ -99,7 +99,7 @@ internal static class SqlQueryValidator
     private static bool ContainsStar(IEnumerable<Node> nodes) =>
         nodes.Any(node => node.NodeCase == Node.NodeOneofCase.AStar);
 
-    private static void ValidateRelations(IReadOnlyList<TableReference> tables, DbSchemaSnapshot schema)
+    private static void ValidateRelations(IReadOnlyList<TableReference> tables, QuerySchema schema)
     {
         if (tables.Count == 0)
         {
@@ -117,7 +117,8 @@ internal static class SqlQueryValidator
             if (!schema.Relations.ContainsKey(relation))
             {
                 throw new SqlValidationException(
-                    $"Источник {PgIdentifier.Quote(relation.Schema)}.{PgIdentifier.Quote(relation.Name)} отсутствует в разрешённой схеме.");
+                    $"Источник {PgIdentifier.Quote(relation.Schema)}.{PgIdentifier.Quote(relation.Name)} недоступен. " +
+                    "Проверьте список в get_sql_instructions и вызовите get_table_schema для каждого источника.");
             }
         }
     }
@@ -136,7 +137,7 @@ internal static class SqlQueryValidator
 
     private static void ValidateColumns(
         IReadOnlyList<ColumnReference> columns,
-        DbSchemaSnapshot schema,
+        QuerySchema schema,
         IReadOnlySet<ColumnRef> outputAliases)
     {
         foreach (var column in columns)
@@ -154,7 +155,7 @@ internal static class SqlQueryValidator
 
             var relation = new SchemaRelation(table.Schema, table.Name);
             if (!schema.Relations.TryGetValue(relation, out var fields)
-                || !fields.Any(field => string.Equals(field.Name, column.Name, StringComparison.Ordinal)))
+                || !fields.Contains(column.Name))
             {
                 throw new SqlValidationException(
                     $"Столбец {PgIdentifier.Quote(column.Name)} отсутствует в источнике {PgIdentifier.Quote(relation.Schema)}.{PgIdentifier.Quote(relation.Name)}.");

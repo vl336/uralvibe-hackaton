@@ -1,6 +1,8 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using HrAssistant.Features.AnalyticsAgent.Configs;
 using HrAssistant.Features.AnalyticsAgent.Helpers;
+using Microsoft.Extensions.Options;
 using YamlDotNet.Serialization;
 
 namespace HrAssistant.Features.AnalyticsAgent.Services;
@@ -13,9 +15,15 @@ internal sealed class SemanticCatalog
     public IReadOnlyDictionary<string, JsonObject> Metrics { get; }
     private readonly IReadOnlyDictionary<string, JsonObject> rules;
 
-    public SemanticCatalog()
+    public SemanticCatalog(IOptions<DatabaseConfig> config)
     {
         var catalog = Load();
+        if (config.Value.ViewsOnly)
+        {
+            SemanticCatalogFilter.KeepSources(catalog, table =>
+                table.Text("entity_type") is "view" || table.Text("entity_type").StartsWith("view_", StringComparison.Ordinal));
+        }
+
         Tables = Index(catalog.Fields("entities"));
         Dimensions = Index(catalog.Fields("dimensions"));
         Metrics = Index(catalog.Fields("metrics"));
