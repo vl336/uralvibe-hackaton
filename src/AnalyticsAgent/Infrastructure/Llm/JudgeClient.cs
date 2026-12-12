@@ -6,7 +6,7 @@ using OpenAI.Chat;
 
 namespace HrAssistant.Infrastructure.Llm;
 
-internal sealed class JudgeClient(ChatClient? chatClient, string model) : IJudgeClient
+internal sealed class JudgeClient(ChatClient? chatClient, string model, TimeSpan timeout) : IJudgeClient
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerOptions.Strict)
     {
@@ -26,16 +26,18 @@ internal sealed class JudgeClient(ChatClient? chatClient, string model) : IJudge
         cancellationToken.ThrowIfCancellationRequested();
         if (chatClient is null)
         {
-            throw new AgentException("Для оценки настройте AnalyticsAgent:OpenAIApiKey в конфигурации API.");
+            throw new AgentException("Для оценки настройте AnalyticsAgent:OpenAIApiKey.");
         }
 
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        deadline.CancelAfter(timeout);
         ChatCompletion completion;
         try
         {
             completion = await chatClient.CompleteChatAsync(
                 [ChatMessage.CreateSystemMessage(instructions), ChatMessage.CreateUserMessage(input)],
                 new ChatCompletionOptions { ResponseFormat = VerdictFormat },
-                cancellationToken);
+                deadline.Token);
         }
         catch (OperationCanceledException)
         {

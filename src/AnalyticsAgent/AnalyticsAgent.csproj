@@ -18,6 +18,8 @@
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="../../semantic_layer.yaml" LogicalName="semantic_layer.yaml" />
+    <EmbeddedResource Include="Features/Evaluations/References/typical_queries_open.json"
+                      LogicalName="typical_queries_open.json" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Microsoft.Extensions.DependencyInjection" />

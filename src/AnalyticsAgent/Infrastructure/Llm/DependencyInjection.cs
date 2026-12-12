@@ -12,14 +12,13 @@ internal static class DependencyInjection
     internal static IServiceCollection AddLlmClient(this IServiceCollection services, string sectionName)
     {
         services.AddOptions<LlmClientConfig>().BindConfiguration(sectionName);
-        services.AddOptions<JudgeConfig>().BindConfiguration("Evaluations");
         services.TryAddSingleton(provider =>
         {
             var llmConfig = provider.GetRequiredService<IOptions<LlmClientConfig>>().Value;
             return new SdkOpenAIClient(llmConfig.OpenAIApiKey);
         });
 
-        services.AddSingleton<ILlmClient>(provider =>
+        return services.AddSingleton<ILlmClient>(provider =>
         {
             var llmConfig = provider.GetRequiredService<IOptions<LlmClientConfig>>().Value;
             var model = string.IsNullOrWhiteSpace(llmConfig.Model)
@@ -27,14 +26,18 @@ internal static class DependencyInjection
                 : llmConfig.Model.Trim();
             return new LlmClient(GetChatClient(provider, model), model, llmConfig.MaxOutputTokens);
         });
+    }
 
+    internal static IServiceCollection AddJudgeClient(this IServiceCollection services)
+    {
+        services.AddOptions<JudgeConfig>().BindConfiguration("Evaluations");
         return services.AddSingleton<IJudgeClient>(provider =>
         {
-            var judgeModel = provider.GetRequiredService<IOptions<JudgeConfig>>().Value.JudgeModel;
-            var model = string.IsNullOrWhiteSpace(judgeModel)
+            var config = provider.GetRequiredService<IOptions<JudgeConfig>>().Value;
+            var model = string.IsNullOrWhiteSpace(config.JudgeModel)
                 ? provider.GetRequiredService<ILlmClient>().Model
-                : judgeModel.Trim();
-            return new JudgeClient(GetChatClient(provider, model), model);
+                : config.JudgeModel.Trim();
+            return new JudgeClient(GetChatClient(provider, model), model, TimeSpan.FromSeconds(config.JudgeTimeoutSeconds));
         });
     }
 
