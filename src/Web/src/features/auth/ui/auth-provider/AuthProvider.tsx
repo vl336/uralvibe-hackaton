@@ -187,16 +187,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         name: payload.name.trim(),
       });
 
-      try {
-        await login({ email: normalizedEmail, password: payload.password });
-        return { autoLoggedIn: true };
-      } catch {
-        clearSession();
-        await logoutRequest().catch(() => undefined);
-        return { autoLoggedIn: false };
-      }
+      return { autoLoggedIn: false };
     },
-    [clearSession, login],
+    [],
   );
 
   const logout = useCallback(async () => {

@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Navigate, Route, Routes, useSearchParams } from 'react-router';
 import { useAuth } from '@/features/auth';
 import { ResultExport } from '@/features/export-result';
+import { ConfirmEmailPage } from '@/pages/confirm-email';
 import { ForgotPasswordPage } from '@/pages/forgot-password';
 import { HomePage } from '@/pages/home';
 import { LoginPage } from '@/pages/login';
@@ -104,6 +105,10 @@ export function AppRouter() {
           element={
             <ResetPasswordPage loginHref={loginHref} forgotPasswordHref={forgotPasswordHref} />
           }
+        />
+        <Route
+          path="/confirm-email"
+          element={<ConfirmEmailPage loginHref={loginHref} />}
         />
         <Route
           path="/workspace"

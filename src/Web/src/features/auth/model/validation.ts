@@ -187,6 +187,10 @@ export function mapAuthApiError(error: unknown): AuthFormErrors {
         return { form: 'Сессия истекла. Войдите снова.' };
       case 'INVALID_OR_EXPIRED_RESET_TOKEN':
         return { form: 'Ссылка для сброса пароля недействительна или устарела.' };
+      case 'EMAIL_NOT_CONFIRMED':
+        return { form: 'Подтвердите почту, перейдя по ссылке из письма.' };
+      case 'INVALID_OR_EXPIRED_CONFIRMATION_TOKEN':
+        return { form: 'Ссылка для подтверждения почты недействительна или устарела.' };
     }
 
     if (error.status === 403) {
@@ -207,4 +211,8 @@ export function mapAuthApiError(error: unknown): AuthFormErrors {
   }
 
   return { form: 'Произошла непредвиденная ошибка. Попробуйте ещё раз.' };
+}
+
+export function hasAuthErrorCode(error: unknown, code: string): boolean {
+  return error instanceof ApiError && error.code === code;
 }

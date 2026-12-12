@@ -204,7 +204,8 @@ public sealed class PasswordResetTests
             DisplayName = "Анна Иванова",
             Role = "user",
             Status = "active",
-            CreatedAt = DateTimeOffset.UtcNow
+            CreatedAt = DateTimeOffset.UtcNow,
+            EmailConfirmedAt = DateTimeOffset.UtcNow
         };
         user.PasswordHash = hasher.HashPassword(user, password);
         db.UserAccounts.Add(user);
@@ -240,6 +241,13 @@ public sealed class PasswordResetTests
             Sent.Enqueue(new SentPasswordResetEmail(recipientEmail, recipientName, resetToken, expiresInMinutes));
             return Task.CompletedTask;
         }
+
+        public Task SendEmailConfirmationAsync(
+            string recipientEmail,
+            string recipientName,
+            string confirmationToken,
+            int expiresInHours,
+            CancellationToken cancellationToken) => Task.CompletedTask;
     }
 
     private sealed class MutableTimeProvider(DateTimeOffset initialUtcNow) : TimeProvider
