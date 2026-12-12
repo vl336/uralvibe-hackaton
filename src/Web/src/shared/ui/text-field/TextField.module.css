@@ -1,0 +1,53 @@
+.field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-inline-size: 0;
+  gap: 7px;
+}
+
+.label {
+  color: var(--text-primary);
+  font: 500 14px var(--font-ui);
+  overflow-wrap: anywhere;
+}
+
+.control {
+  display: flex;
+  align-items: center;
+  min-block-size: 52px;
+  padding-inline: 15px;
+  gap: 12px;
+  background: var(--surface-card);
+  border: 1px solid var(--border-control);
+  border-radius: 8px;
+}
+
+.control:has(.input:focus-visible) {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
+}
+
+.control:has(.input[aria-invalid='true']) {
+  border-color: var(--accent-primary);
+}
+
+.control[data-disabled] { opacity: 0.55; }
+
+.icon { flex: none; }
+
+.input {
+  flex: 1 1 0;
+  align-self: stretch;
+  min-inline-size: 0;
+  padding: 0;
+  color: var(--text-primary);
+  background: transparent;
+  border: 0;
+  outline: 0;
+  font: 400 15px var(--font-ui);
+}
+
+.input::placeholder {
+  color: var(--text-secondary);
+  opacity: 1;
+}

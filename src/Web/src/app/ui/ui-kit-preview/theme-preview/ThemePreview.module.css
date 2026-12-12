@@ -1,0 +1,37 @@
+.theme h2 {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-weight: 400;
+}
+
+.theme {
+  display: grid;
+  align-content: start;
+  min-inline-size: 0;
+  gap: 24px;
+  padding: clamp(12px, 2vw, 24px);
+  background: var(--surface-page);
+  border: 1px solid var(--border-default);
+  border-radius: 8px;
+}
+
+.form,
+.filters {
+  display: grid;
+  justify-items: start;
+  inline-size: 100%;
+  gap: 14px;
+}
+
+.form { max-inline-size: 510px; }
+.form > :is(div, label),
+.filters > div { inline-size: 100%; }
+.filters > div { max-inline-size: 272px; }
+.secondary { inline-size: 180px; }
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}

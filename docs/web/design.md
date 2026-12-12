@@ -1,6 +1,7 @@
 # Дизайн и переиспользование компонентов
 
 ## Источник визуальной правды
+- [Спецификация компонентов и план переноса из Figma](figma-component-spec.md).
 - [Файл Metron](https://www.figma.com/design/aqqrptxsUZVfCT1wUxCSTO/Untitled), [библиотека компонентов](https://www.figma.com/design/aqqrptxsUZVfCT1wUxCSTO/Untitled?node-id=13-300), [Data Visualization](https://www.figma.com/design/aqqrptxsUZVfCT1wUxCSTO/Untitled?node-id=60-3621).
 - Читать точные ссылки на актуальные фреймы через Figma MCP по `docs/web/figma-mcp.md`. Архивные концепты не использовать.
 - Брать из Figma: component instances, variants, variables/modes, typography, spacing, radius, stroke, effects, Auto Layout, размеры, иконки и исходные изображения. Не копировать весь экран как картинку.

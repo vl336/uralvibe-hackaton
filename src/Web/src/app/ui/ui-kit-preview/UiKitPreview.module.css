@@ -1,0 +1,19 @@
+.page {
+  max-inline-size: 1240px;
+  margin-inline: auto;
+  padding: clamp(12px, 3vw, 32px);
+}
+
+.page h1 {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-weight: 400;
+}
+
+.page h1 { margin-block-end: 20px; }
+
+.themes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 350px), 1fr));
+  gap: 20px;
+}
