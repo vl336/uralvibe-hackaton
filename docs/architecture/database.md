@@ -1,13 +1,13 @@
 # База данных
 
 ## 1. Владение и типы
-App DB — PostgreSQL, EF Core migrations, чтение/запись только API; HR DB — внешняя схема ЕВРАЗ, read-only Agent. Между БД нет FK. UUID для App IDs, HR `ou_id` integer; `timestamptz` UTC, `jsonb` для изменяемых схем результата/конфигураций. Никаких паролей в открытом виде; Identity password hash, refresh token hash. FK/unique/indexes ниже — проектная схема, не готовая миграция.
+App DB работает на PostgreSQL. API читает и записывает данные через EF Core, схему меняет Evolve. Между App DB и HR DB нет внешних ключей. Идентификаторы приложения имеют тип UUID, HR `ou_id` имеет целочисленный тип. [Миграция V1](../../src/Infrastructure/Data/Migrations/V1__identity_access.sql) создаёт таблицы `user_accounts` и `refresh_sessions`. Остальные строки таблицы описывают будущие этапы.
 
 ## 2. Application DB
 | Таблица (владелец) | Поля (NN по умолчанию) | Ограничения/индексы |
 |---|---|---|
-| users (Identity) | id uuid PK, email, normalized_email, password_hash, name, status, created_at | unique normalized_email; при ASP.NET Identity согласовать mapping, не дублировать пользователей |
-| refresh_tokens (Identity) | id, user_id FK, token_hash, expires_at, revoked_at?, created_at | unique token_hash; index user_id; rotation |
+| user_accounts (Identity) | id uuid PK, email, display_name, password_hash, role, status, created_at | unique `lower(email)`, состояние `active/disabled`, роль `user/admin` |
+| refresh_sessions (Identity) | id, user_id FK, token_hash, expires_at, revoked_at?, replaced_by_session_id?, created_at | unique token_hash; index `(user_id,expires_at)`; rotation and replay revocation |
 | roles (Access) | id, code, name | unique code |
 | permissions (Access) | id, code | unique code |
 | user_roles (Access) | id, user_id FK, role_id FK, all_orgs bool | unique(user_id,role_id); all_orgs только явный grant |

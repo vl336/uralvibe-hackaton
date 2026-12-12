@@ -1,0 +1,151 @@
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
+using HrAssistant.Features.IdentityAccess.Commands;
+using HrAssistant.Features.IdentityAccess.Configs;
+using HrAssistant.Features.IdentityAccess.DTOs.Requests;
+using HrAssistant.Features.IdentityAccess.DTOs.Responses;
+using HrAssistant.Features.IdentityAccess.Queries;
+using MediatR;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Options;
+
+namespace HrAssistant.Features.IdentityAccess.Controllers;
+
+[ApiController]
+[ResponseCache(Location = ResponseCacheLocation.None, NoStore = true)]
+[Route("api/auth")]
+public sealed class AuthController(
+    IMediator mediator,
+    IOptions<IdentityConfig> configOptions) : ControllerBase
+{
+    private const string RefreshCookieName = "__Host-hr_refresh";
+
+    [AllowAnonymous]
+    [EnableRateLimiting("identity")]
+    [HttpPost("register")]
+    [ProducesResponseType<RegisterResponse>(StatusCodes.Status201Created)]
+    public async Task<IActionResult> Register(
+        [FromBody] RegisterRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (!HasTrustedOrigin())
+        {
+            return OriginNotAllowed();
+        }
+
+        var command = new RegisterCommand(request.Email ?? "", request.Password ?? "", request.Name ?? "");
+        var userId = await mediator.Send(command, cancellationToken);
+        if (userId is null)
+        {
+            return Problem(statusCode: StatusCodes.Status409Conflict,
+                title: "Учётная запись с таким адресом уже существует.",
+                extensions: new Dictionary<string, object?> { ["code"] = "EMAIL_ALREADY_REGISTERED" });
+        }
+
+        return StatusCode(StatusCodes.Status201Created, new RegisterResponse(userId.Value));
+    }
+
+    [AllowAnonymous]
+    [EnableRateLimiting("identity")]
+    [HttpPost("login")]
+    [ProducesResponseType<TokenResponse>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Login([FromBody] LoginRequest request, CancellationToken cancellationToken)
+    {
+        if (!HasTrustedOrigin())
+        {
+            return OriginNotAllowed();
+        }
+
+        var tokens = await mediator.Send(new LoginCommand(request.Email ?? "", request.Password ?? ""), cancellationToken);
+        if (tokens is null)
+        {
+            return Problem(statusCode: StatusCodes.Status401Unauthorized, title: "Неверный адрес или пароль.",
+                extensions: new Dictionary<string, object?> { ["code"] = "INVALID_CREDENTIALS" });
+        }
+
+        Response.Cookies.Append(RefreshCookieName, tokens.RefreshToken, RefreshCookieOptions(tokens.RefreshExpiresAt));
+        return Ok(new TokenResponse(tokens.AccessToken, tokens.ExpiresIn));
+    }
+
+    [AllowAnonymous]
+    [HttpPost("refresh")]
+    [ProducesResponseType<TokenResponse>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Refresh(CancellationToken cancellationToken)
+    {
+        if (!HasTrustedOrigin())
+        {
+            return OriginNotAllowed();
+        }
+
+        var tokens = await mediator.Send(new RefreshSessionCommand(Request.Cookies[RefreshCookieName]), cancellationToken);
+        if (tokens is null)
+        {
+            Response.Cookies.Delete(RefreshCookieName, RefreshCookieOptions());
+            return Problem(statusCode: StatusCodes.Status401Unauthorized, title: "Сессия истекла или была отозвана.",
+                extensions: new Dictionary<string, object?> { ["code"] = "INVALID_REFRESH_SESSION" });
+        }
+
+        Response.Cookies.Append(RefreshCookieName, tokens.RefreshToken, RefreshCookieOptions(tokens.RefreshExpiresAt));
+        return Ok(new TokenResponse(tokens.AccessToken, tokens.ExpiresIn));
+    }
+
+    [AllowAnonymous]
+    [HttpPost("logout")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> Logout(CancellationToken cancellationToken)
+    {
+        if (!HasTrustedOrigin())
+        {
+            return OriginNotAllowed();
+        }
+
+        await mediator.Send(new LogoutCommand(Request.Cookies[RefreshCookieName]), cancellationToken);
+        Response.Cookies.Delete(RefreshCookieName, RefreshCookieOptions());
+        return NoContent();
+    }
+
+    [Authorize]
+    [HttpGet("~/api/users/me")]
+    [ProducesResponseType<CurrentUserResponse>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Me(CancellationToken cancellationToken)
+    {
+        if (!Guid.TryParse(User.FindFirstValue(JwtRegisteredClaimNames.Sub), out var userId))
+        {
+            return Unauthorized();
+        }
+
+        var currentUser = await mediator.Send(new GetCurrentUserQuery(userId), cancellationToken);
+        return currentUser is null
+            ? Unauthorized()
+            : Ok(new CurrentUserResponse(currentUser.Id, currentUser.Email, currentUser.Name, currentUser.Role));
+    }
+
+    private bool HasTrustedOrigin()
+    {
+        if (!Request.Headers.TryGetValue("Origin", out var originHeader)
+            || !Uri.TryCreate(originHeader.ToString(), UriKind.Absolute, out var origin))
+        {
+            return false;
+        }
+
+        var normalizedOrigin = origin.GetLeftPart(UriPartial.Authority).TrimEnd('/');
+        return configOptions.Value.AllowedOrigins.Any(allowedOrigin =>
+            string.Equals(allowedOrigin.TrimEnd('/'), normalizedOrigin, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private ObjectResult OriginNotAllowed() =>
+        Problem(statusCode: StatusCodes.Status403Forbidden, title: "Origin этого запроса не разрешён.",
+            extensions: new Dictionary<string, object?> { ["code"] = "ORIGIN_NOT_ALLOWED" });
+
+    private static CookieOptions RefreshCookieOptions(DateTimeOffset? expiresAt = null) => new()
+    {
+        HttpOnly = true,
+        Secure = true,
+        SameSite = SameSiteMode.Strict,
+        Path = "/",
+        Expires = expiresAt,
+        IsEssential = true
+    };
+}

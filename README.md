@@ -8,10 +8,24 @@ API, .NET 10 SDK:
 
 ```sh
 dotnet build HrAssistant.slnx
-dotnet run --project src/Api
+dotnet dev-certs https --trust
 ```
 
-Профиль запуска слушает `http://localhost:5050`. Для аналитики задайте в User Secrets проекта API или переменных окружения `AnalyticsAgent__OpenAIApiKey` и `AnalyticsAgent__DatabaseConnectionString`. Связь между API и библиотекой агента работает через DI в одном процессе.
+Профиль запуска слушает `https://localhost:7050` и `http://localhost:5050`. Вход с refresh-cookie выполняется через HTTPS. Маршрут аналитики закрыт до подключения проверки прав на данные в агенте.
+
+Для входа и сессий задайте локально отдельную App DB, ключ JWT и origin Web-приложения. Команды сохраняют значения в User Secrets:
+
+```sh
+dotnet user-secrets set "ConnectionStrings:ApplicationDatabase" "<PostgreSQL connection string>" --project src/Api
+dotnet user-secrets set "Identity:SigningKey" "<at least 32 cryptographically random bytes>" --project src/Api
+dotnet user-secrets set "Identity:AllowedOrigins:0" "https://localhost:7050" --project src/Api
+```
+
+Укажите в `Identity:AllowedOrigins` HTTPS origin клиента. В примере указан origin API для локальной работы с ним. Маршруты входа и обновления используют cookie `__Host-hr_refresh` с `Secure`. Перед вызовом маршрутов авторизации примените [миграцию App DB](src/Infrastructure/Data/Migrations/V1__identity_access.sql) через Evolve. Она создаёт учётные записи и refresh-сессии. Новые аккаунты получают роль `user`.
+
+```sh
+dotnet run --project src/Api
+```
 
 Фронтенд, Node.js 24 и pnpm:
 

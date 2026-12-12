@@ -1,5 +1,15 @@
 # Security — блокирующие инварианты
 
+## Вход и сессии
+
+API поддерживает вход по email и паролю, короткоживущий JWT и refresh-сессии. Refresh-токен передаётся по HTTPS в cookie `__Host-hr_refresh` с `HttpOnly`, `Secure` и `SameSite=Strict`. В App DB хранится SHA-256 хеш токена. При обновлении выдаётся новая сессия. Повторное предъявление отозванного токена до истечения его срока отзывает активные сессии аккаунта. Маршруты с cookie принимают только настроенные HTTPS origin. JWT содержит `sub` и `jti`. Статус и роль аккаунта сервер читает из App DB.
+
+Регистрация присваивает аккаунту роль `user`. При проверке JWT сервер читает актуальную роль из `user_accounts` и использует её для проверок ASP.NET. `GET /api/users/me` возвращает одну роль. Администрирование ролей, разрешения на источники и области подразделений относятся к FR‑02.
+
+Для запуска требуются внешние конфигурации `ConnectionStrings__ApplicationDatabase`, `Identity__SigningKey` (не менее 32 случайных байт) и `Identity__AllowedOrigins__0` (HTTPS origin клиента). Миграция выполняется отдельным шагом Evolve. Вход и регистрация ограничены до 20 запросов на IP за 15 минут. За reverse proxy необходимо настроить доверенные forwarded headers.
+
+Маршрут `/api/analytics-agent/chat` требует JWT и остаётся закрытым до проверки сохранённых разрешений при выполнении запросов к HR-данным.
+
 ## Trust boundaries
 Browser untrusted. API authenticates user and computes effective grants per role assignment. Never accept userId/roles/grants from message payload; JWT signature/issuer/audience/expiry validation and current account status. Agent reachable only private network + service authentication. Authenticated API is only allowed caller. LLM untrusted; tool schema excludes access context. HR DB read-only restricted account, no superuser/owner/BYPASSRLS, no unrestricted base table grants.
 
