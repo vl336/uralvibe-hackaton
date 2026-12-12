@@ -35,6 +35,12 @@ if ($server.LANGFUSE_INIT_PROJECT_ID -notin $projects.data.id) {
     throw 'Проект Langfuse не найден. Проверьте настройки существующей базы.'
 }
 
+try {
+    & (Join-Path $PSScriptRoot 'Initialize-LangfusePricing.ps1') -BaseUrl $server.NEXTAUTH_URL -Headers $headers
+} catch {
+    Write-Warning "Не удалось настроить тариф DeepSeek для Langfuse. Проверьте Project Settings → Models. $($_.Exception.Message)"
+}
+
 $env:Langfuse__BaseUrl = $server.NEXTAUTH_URL
 $env:Langfuse__ProjectId = $server.LANGFUSE_INIT_PROJECT_ID
 $env:Langfuse__SecretKey = $server.LANGFUSE_INIT_PROJECT_SECRET_KEY
