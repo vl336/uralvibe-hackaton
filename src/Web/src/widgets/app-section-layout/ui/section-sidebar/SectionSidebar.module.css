@@ -11,6 +11,7 @@
 }
 
 .sidebar::before { opacity: calc(var(--appearance-paper-grain) * 0.48); }
+.sidebar:has(.link[aria-expanded='true']) { z-index: 4; }
 .brand { align-self: flex-start; margin-inline-start: 12px; color: inherit; font: 400 36px/1.26 var(--font-heading); text-decoration: none; }
 .brand::after { display: block; content: ''; block-size: 2px; inline-size: 95px; margin-block-start: 2px; background: var(--accent-primary); }
 .toggle {
@@ -42,6 +43,8 @@
 .sidebar[data-expanded='false'] .brand { margin-inline-start: 0; align-self: center; font-size: 30px; }
 .sidebar[data-expanded='false'] .brand::after { inline-size: 26px; }
 .sidebar[data-expanded='false'] .shortMark { display: inline; }
+.sidebar[data-expanded='false'] .toggle { position: relative; inset: auto; margin-block-start: 7px; }
+.sidebar[data-expanded='false'] .navigation { margin-block-start: 12px; }
 .sidebar[data-expanded='false'] .link { inline-size: 42px; justify-content: center; }
 .sidebar[data-expanded='false'] .arrow { rotate: 180deg; }
 
@@ -52,6 +55,7 @@
   .sidebar[data-expanded] .wordmark { display: inline; }
   .sidebar[data-expanded] .shortMark { display: none; }
   .navigation { display: flex; flex-wrap: wrap; justify-content: end; gap: 2px; margin-block-start: 0; }
+  .sidebar[data-expanded='false'] .navigation { margin-block-start: 0; }
   .link { inline-size: 36px; justify-content: center; }
   .sidebar[data-expanded='false'] .link { inline-size: 36px; }
   .link span, .role, .toggle { display: none; }

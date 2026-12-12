@@ -5,6 +5,14 @@
   background: var(--surface-page);
 }
 
+.workArea {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-inline-size: 0;
+  min-block-size: 0;
+}
+
 .workspace {
   --parameters-width: min(248px, 18vw);
   --chat-width: clamp(270px, 24vw, 336px);
@@ -31,6 +39,18 @@
 .chat[hidden], .parameters[hidden] { display: none; }
 .workspace[data-parameters='false'] .result { grid-column-start: 1; }
 .workspace[data-chat='false'] :is(.result, .toolbar) { grid-column-end: -1; }
+.emptyResult {
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 18px;
+  color: var(--text-secondary);
+  background: var(--surface-card);
+  border: 1px solid var(--border-card);
+  border-radius: 8px;
+  font-size: 14px;
+  text-align: center;
+}
 
 .dialog {
   inline-size: min(440px, calc(100vw - 24px));

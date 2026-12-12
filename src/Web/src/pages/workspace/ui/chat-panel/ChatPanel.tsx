@@ -10,13 +10,14 @@ import styles from './ChatPanel.module.css';
 type Props = {
   title: string;
   white: boolean;
+  hasResult: boolean;
   messages: readonly Message[];
   onSend: (text: string) => void;
   onReset: () => void;
   onClose: () => void;
 };
 
-export function ChatPanel({ title, white, messages, onSend, onReset, onClose }: Props) {
+export function ChatPanel({ title, white, hasResult, messages, onSend, onReset, onClose }: Props) {
   const log = useRef<HTMLDivElement>(null);
   const previousCount = useRef(messages.length);
 
@@ -47,7 +48,7 @@ export function ChatPanel({ title, white, messages, onSend, onReset, onClose }: 
             <p>{message.text}</p>
           </article>
         ))}
-        <div className={styles.updated}><img alt="" src={check} />SQL обновлён</div>
+        {hasResult && <div className={styles.updated}><img alt="" src={check} />SQL обновлён</div>}
       </div>
       <ChatComposer white={white} onSend={onSend} />
     </aside>

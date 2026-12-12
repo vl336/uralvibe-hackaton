@@ -12,7 +12,7 @@ import styles from './SectionSidebar.module.css';
 
 const items = [
   { section: 'workspace', title: 'Главная', icon: home, pathname: '/workspace' },
-  { section: 'dialogs', title: 'Диалоги', icon: message, pathname: '/workspace', hash: '#workspace-chat' },
+  { section: 'dialogs', title: 'Диалоги', icon: message, pathname: '/workspace', hash: '#workspace-dialogs' },
   { section: 'reports', title: 'Отчёты', icon: report, pathname: '/reports' },
   { section: 'settings', title: 'Настройки', icon: settings, pathname: '/settings' },
 ] as const;
@@ -23,10 +23,9 @@ type Props = {
   section: 'workspace' | 'reports' | 'settings';
   white: boolean;
   role: string;
-  chat?: {
+  dialogs?: {
     open: boolean;
-    onToggle: () => void;
-    buttonRef: Ref<HTMLButtonElement>;
+    linkRef: Ref<HTMLAnchorElement>;
   };
 };
 
@@ -38,7 +37,7 @@ function readExpanded() {
   }
 }
 
-export function SectionSidebar({ section, white, role, chat }: Props) {
+export function SectionSidebar({ section, white, role, dialogs }: Props) {
   const [expanded, setExpanded] = useState(readExpanded);
   const navigationId = useId();
   const search = white ? '?theme=white' : '';
@@ -70,32 +69,19 @@ export function SectionSidebar({ section, white, role, chat }: Props) {
       </button>
       <nav className={styles.navigation} id={navigationId} aria-label="Навигация Metron">
         {items.map((item) => {
-          const content = <><img src={item.icon} alt="" /><span>{item.title}</span></>;
-          if (item.section === 'dialogs' && chat) {
-            return (
-              <button
-                key={item.section}
-                ref={chat.buttonRef}
-                className={styles.link}
-                type="button"
-                aria-label={item.title}
-                aria-controls="workspace-chat"
-                aria-expanded={chat.open}
-                onClick={chat.onToggle}
-              >
-                {content}
-              </button>
-            );
-          }
+          const historyControl = item.section === 'dialogs' ? dialogs : undefined;
           return (
             <Link
               key={item.section}
+              ref={historyControl?.linkRef}
               className={styles.link}
-              to={{ pathname: item.pathname, search, hash: 'hash' in item ? item.hash : undefined }}
+              to={{ pathname: item.pathname, search, hash: !historyControl?.open && 'hash' in item ? item.hash : undefined }}
               aria-label={item.title}
+              aria-expanded={historyControl?.open}
+              aria-controls={historyControl?.open ? 'workspace-dialogs' : undefined}
               aria-current={item.section === section ? 'page' : undefined}
             >
-              {content}
+              <img src={item.icon} alt="" /><span>{item.title}</span>
             </Link>
           );
         })}

@@ -1,3 +1,4 @@
+import type { Ref } from 'react';
 import { ActionMenu } from '@/shared/ui/action-menu/ActionMenu';
 import { Button } from '@/shared/ui/button/Button';
 import { AccountControls } from '@/widgets/app-section-layout';
@@ -9,6 +10,9 @@ type Props = {
   title: string;
   saved: boolean;
   white: boolean;
+  hasResult: boolean;
+  onOpenChat?: () => void;
+  chatButtonRef: Ref<HTMLButtonElement>;
   onSave: () => void;
   onShare: () => void;
   onExport: (format: 'csv' | 'sql') => void;
@@ -17,25 +21,37 @@ type Props = {
   onNotifications: () => void;
 };
 
-export function WorkspaceHeader({ title, saved, white, onSave, onShare, onExport, onTheme, onProfile, onNotifications }: Props) {
+export function WorkspaceHeader({
+  title, saved, white, hasResult, onOpenChat, chatButtonRef,
+  onSave, onShare, onExport, onTheme, onProfile, onNotifications,
+}: Props) {
   return (
     <header className={styles.header}>
       <div className={styles.identity}>
         <h1>{title}</h1>
-        <span>{saved ? 'Сохранён' : 'Не сохранён'} · Демоданные</span>
+        <span>{hasResult && (saved ? 'Сохранён · ' : 'Не сохранён · ')}Демоданные</span>
       </div>
       <div className={styles.actions}>
-        <Button variant="secondary" size="compact" className={styles.save} onClick={onSave}>
-          {saved ? 'Сохранить изменения' : 'Сохранить отчёт'}
-        </Button>
-        <Button variant="secondary" size="compact" className={styles.share} aria-label="Поделиться отчётом" onClick={onShare}>
-          <img alt="" src={share} />
-        </Button>
-        <ActionMenu label="Экспорт результата" triggerContent={<>Экспорт <img alt="" src={chevron} /></>} items={[
-          { id: 'xlsx', label: 'Excel', hint: 'Требуется сервер', disabled: true, onSelect: () => undefined },
-          { id: 'csv', label: 'CSV', onSelect: () => onExport('csv') },
-          { id: 'sql', label: 'SQL', onSelect: () => onExport('sql') },
-        ]} />
+        {onOpenChat && (
+          <Button ref={chatButtonRef} variant="secondary" size="compact" aria-controls="workspace-chat" aria-expanded={false} onClick={onOpenChat}>
+            Открыть чат
+          </Button>
+        )}
+        {hasResult && (
+          <>
+            <Button variant="secondary" size="compact" className={styles.save} onClick={onSave}>
+              {saved ? 'Сохранить изменения' : 'Сохранить отчёт'}
+            </Button>
+            <Button variant="secondary" size="compact" className={styles.share} aria-label="Поделиться отчётом" onClick={onShare}>
+              <img alt="" src={share} />
+            </Button>
+            <ActionMenu label="Экспорт результата" triggerContent={<>Экспорт <img alt="" src={chevron} /></>} items={[
+              { id: 'xlsx', label: 'Excel', hint: 'Требуется сервер', disabled: true, onSelect: () => undefined },
+              { id: 'csv', label: 'CSV', onSelect: () => onExport('csv') },
+              { id: 'sql', label: 'SQL', onSelect: () => onExport('sql') },
+            ]} />
+          </>
+        )}
         <AccountControls
           white={white}
           onNotifications={onNotifications}

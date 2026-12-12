@@ -5,8 +5,10 @@ import grain from '@/shared/styles/page-grain.module.css';
 import { Button } from '@/shared/ui/button/Button';
 import { TextField } from '@/shared/ui/text-field/TextField';
 import { SectionSidebar } from '@/widgets/app-section-layout';
-import { allColumns, demoMessages, departments, reportSql, reportTitle, type ColumnId, type Message } from '../../model/demo-report';
+import { allColumns, departments, reportSql, reportTitle, type ColumnId } from '../../model/demo-report';
+import { useWorkspaceConversations } from '../../model/use-workspace-conversations';
 import { ChatPanel } from '../chat-panel/ChatPanel';
+import { ConversationHistory } from '../conversation-history/ConversationHistory';
 import { ReportParameters } from '../report-parameters/ReportParameters';
 import { ReportResult, type ReportView } from '../report-result/ReportResult';
 import { ReportToolbar } from '../report-toolbar/ReportToolbar';
@@ -15,7 +17,7 @@ import styles from './WorkspacePage.module.css';
 
 export function WorkspacePage() {
   const [params, setParams] = useSearchParams();
-  const { hash } = useLocation();
+  const { hash, pathname, search } = useLocation();
   const navigate = useNavigate();
   const white = params.get('theme') === 'white';
   const settingsHref = white ? '/settings?theme=white' : '/settings';
@@ -26,10 +28,14 @@ export function WorkspacePage() {
   const [view, setView] = useState<ReportView>('table');
   const [parametersOpen, setParametersOpen] = useState(true);
   const [chatOpen, setChatOpen] = useState(true);
-  const [messages, setMessages] = useState<readonly Message[]>(demoMessages);
+  const { conversations, active, selectConversation, createConversation, sendMessage, resetConversation } = useWorkspaceConversations();
+  const conversationTitle = active.hasResult ? title : active.title;
+  const historyOpen = hash === '#workspace-dialogs';
   const [notice, setNotice] = useState('');
   const saveDialog = useRef<HTMLDialogElement>(null);
-  const chatToggle = useRef<HTMLButtonElement>(null);
+  const historyLink = useRef<HTMLAnchorElement>(null);
+  const chatOpenButton = useRef<HTMLButtonElement>(null);
+  const chatRegion = useRef<HTMLDivElement>(null);
   const shareAfterSave = useRef(false);
   const rows = departments.filter((row) => department === '' || row.name === department);
 
@@ -65,13 +71,19 @@ export function WorkspacePage() {
     void copy(window.location.href, 'Ссылка на пример отчёта скопирована.');
   }
 
-  function toggleChat() {
-    setChatOpen((open) => !open);
+  function closeHistory(restoreFocus: boolean) {
+    void navigate({ pathname, search }, { replace: true });
+    if (restoreFocus) historyLink.current?.focus({ preventScroll: true });
+  }
+
+  function openChat() {
+    setChatOpen(true);
+    requestAnimationFrame(() => chatRegion.current?.querySelector('textarea')?.focus());
   }
 
   function closeChat() {
     setChatOpen(false);
-    chatToggle.current?.focus();
+    requestAnimationFrame(() => chatOpenButton.current?.focus());
   }
 
   function exportFile(format: 'csv' | 'sql') {
@@ -89,42 +101,68 @@ export function WorkspacePage() {
         section="workspace"
         white={white}
         role="HR-аналитик"
-        chat={{ open: chatOpen, onToggle: toggleChat, buttonRef: chatToggle }}
+        dialogs={{ open: historyOpen, linkRef: historyLink }}
       />
-      <main className={styles.workspace} data-parameters={parametersOpen} data-chat={chatOpen}>
-        <div className={styles.header}>
-          <WorkspaceHeader title={title} saved={saved} white={white}
-            onSave={() => openSave(false)}
-            onShare={() => saved ? shareDemo() : openSave(true)}
-            onExport={exportFile}
-            onTheme={toggleTheme}
-            onProfile={() => void navigate(settingsHref)}
-            onNotifications={() => setNotice('Новых уведомлений в демоверсии нет.')}
+      <div className={styles.workArea}>
+        <main className={styles.workspace} data-parameters={active.hasResult && parametersOpen} data-chat={chatOpen}>
+          <div className={styles.header}>
+            <WorkspaceHeader title={conversationTitle} saved={saved} white={white}
+              hasResult={active.hasResult} onOpenChat={chatOpen ? undefined : openChat} chatButtonRef={chatOpenButton}
+              onSave={() => openSave(false)}
+              onShare={() => saved ? shareDemo() : openSave(true)}
+              onExport={exportFile}
+              onTheme={toggleTheme}
+              onProfile={() => void navigate(settingsHref)}
+              onNotifications={() => setNotice('Новых уведомлений в демоверсии нет.')}
+            />
+          </div>
+          {active.hasResult && (
+            <>
+              <div className={styles.toolbar}>
+                <ReportToolbar parametersOpen={parametersOpen} view={view}
+                  onToggleParameters={() => setParametersOpen((open) => !open)}
+                  onView={setView} onRefresh={() => setNotice('Демоданные актуальны.')} />
+              </div>
+              <div className={styles.parameters} hidden={!parametersOpen}>
+                <ReportParameters department={department} visibleColumns={visibleColumns}
+                  onDepartment={setDepartment} onColumns={setVisibleColumns} />
+              </div>
+            </>
+          )}
+          <div className={styles.result} id="workspace-report">
+            {active.hasResult ? (
+              <ReportResult view={view} rows={rows} visibleColumns={visibleColumns}
+                onCopySql={() => void copy(reportSql, 'SQL скопирован.')} />
+            ) : (
+              <p className={styles.emptyResult}>
+                {active.messages.length === 0 ? 'Задайте вопрос в чате.' : 'В этом диалоге пока нет отчёта.'}
+              </p>
+            )}
+          </div>
+          <div className={styles.chat} ref={chatRegion} hidden={!chatOpen}>
+            <ChatPanel key={active.id} title={conversationTitle} white={white}
+              hasResult={active.hasResult} messages={active.messages} onClose={closeChat}
+              onReset={resetConversation} onSend={sendMessage} />
+          </div>
+        </main>
+        {historyOpen && (
+          <ConversationHistory
+            conversations={conversations}
+            activeId={active.id}
+            onClose={() => closeHistory(true)}
+            onCreate={() => {
+              createConversation();
+              closeHistory(false);
+              openChat();
+            }}
+            onSelect={(id) => {
+              selectConversation(id);
+              closeHistory(false);
+              openChat();
+            }}
           />
-        </div>
-        <div className={styles.toolbar}>
-          <ReportToolbar parametersOpen={parametersOpen} view={view}
-            onToggleParameters={() => setParametersOpen((open) => !open)}
-            onView={setView} onRefresh={() => setNotice('Демоданные актуальны.')} />
-        </div>
-        <div className={styles.parameters} hidden={!parametersOpen}>
-          <ReportParameters department={department} visibleColumns={visibleColumns}
-            onDepartment={setDepartment} onColumns={setVisibleColumns} />
-        </div>
-        <div className={styles.result} id="workspace-report">
-          <ReportResult view={view} rows={rows} visibleColumns={visibleColumns}
-            onCopySql={() => void copy(reportSql, 'SQL скопирован.')} />
-        </div>
-        <div className={styles.chat} hidden={!chatOpen}>
-          <ChatPanel title={title} white={white} messages={messages} onClose={closeChat}
-            onReset={() => setMessages(demoMessages)}
-            onSend={(text) => setMessages((previous) => [
-              ...previous,
-              { role: 'user', text },
-              { role: 'assistant', text: 'Это демоверсия. Можно изменить выборку в параметрах отчёта.' },
-            ])} />
-        </div>
-      </main>
+        )}
+      </div>
       <dialog ref={saveDialog} className={styles.dialog} aria-labelledby="save-report-title"
         onClose={() => { shareAfterSave.current = false; }}>
         <form onSubmit={(event) => {
