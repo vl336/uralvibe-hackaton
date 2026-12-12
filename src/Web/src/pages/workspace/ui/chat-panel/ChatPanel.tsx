@@ -1,7 +1,6 @@
 import { useEffect, useRef } from 'react';
 import type { ChatMessage } from '@/entities/analytics';
 import { ActionMenu } from '@/shared/ui/action-menu/ActionMenu';
-import { Button } from '@/shared/ui/button/Button';
 import { IconButton } from '@/shared/ui/icon-button/IconButton';
 import { MarkdownText } from '@/shared/ui/markdown-text/MarkdownText';
 import check from '../../assets/check.svg';
@@ -93,16 +92,19 @@ export function ChatPanel({
             <p style={{ whiteSpace: 'pre-wrap' }}>
               {streamingAnswer || (activeTool ? `Выполняю инструмент: ${activeTool}…` : 'Анализирую запрос…')}
             </p>
-            <Button variant="secondary" size="compact" onClick={onCancel}>
-              Остановить
-            </Button>
           </article>
         )}
         {!isStreaming && hasSql && (
           <div className={styles.updated}><img alt="" src={check} />SQL готов</div>
         )}
       </div>
-      <ChatComposer white={white} disabled={isStreaming || loadingHistory} onSend={onSend} />
+      <ChatComposer
+        white={white}
+        disabled={loadingHistory}
+        isStreaming={isStreaming}
+        onSend={onSend}
+        onCancel={onCancel}
+      />
     </aside>
   );
 }

@@ -35,4 +35,5 @@
 .actions .voice { inline-size: 44px; block-size: 40px; padding: 0; border-radius: 5px; }
 .actions .voice[aria-pressed='true'] { background: var(--surface-selected); }
 .actions [aria-disabled='true'] { cursor: default; }
+.stopMark { inline-size: 13px; block-size: 13px; border-radius: 2px; background: var(--accent-on-primary); }
 .error { grid-column: 1 / -1; font-size: 12px; overflow-wrap: anywhere; }
