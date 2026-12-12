@@ -7,6 +7,7 @@ import {
   type ReactNode,
 } from 'react';
 import { getCurrentUser, type User } from '@/entities/user';
+import { ApiError } from '@/shared/api';
 import {
   loginRequest,
   logoutRequest,
@@ -72,6 +73,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             expiresAt: Date.now() + next.expiresIn * 1000,
           };
           scheduleRefresh(next.expiresIn, epoch);
+          try {
+            const currentUser = await getCurrentUser(next.accessToken);
+            if (epoch === sessionEpochRef.current) {
+              setUser(currentUser);
+            }
+          } catch (err) {
+            if (err instanceof ApiError && (err.status === 401 || err.status === 403)
+              && epoch === sessionEpochRef.current) {
+              clearSession();
+            }
+          }
         } catch {
           if (epoch === sessionEpochRef.current) {
             clearSession();
@@ -138,7 +150,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (epoch !== sessionEpochRef.current) {
         return null;
       }
-      return applyTokens(next, epoch);
+      const token = applyTokens(next, epoch);
+      try {
+        const currentUser = await getCurrentUser(next.accessToken);
+        if (epoch === sessionEpochRef.current) {
+          setUser(currentUser);
+        }
+      } catch (err) {
+        if (err instanceof ApiError && (err.status === 401 || err.status === 403)
+          && epoch === sessionEpochRef.current) {
+          clearSession();
+          return null;
+        }
+      }
+      return token;
     } catch {
       if (epoch === sessionEpochRef.current) {
         clearSession();

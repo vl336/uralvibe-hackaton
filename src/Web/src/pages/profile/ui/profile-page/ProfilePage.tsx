@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router';
+import { formatUserRole } from '@/entities/user';
 import { useAuth } from '@/features/auth';
 import { AppSectionLayout } from '@/widgets/app-section-layout';
-import { demoProfile } from '../../model/demo-profile';
+import { AccessAdminPanel } from '../access-admin-panel/AccessAdminPanel';
 import { AccessSummary } from '../access-summary/AccessSummary';
 import { ProfileAppearance } from '../profile-appearance/ProfileAppearance';
 import { ProfileDetails } from '../profile-details/ProfileDetails';
@@ -11,7 +12,7 @@ import styles from './ProfilePage.module.css';
 
 export function ProfilePage() {
   const [params, setParams] = useSearchParams();
-  const { logout } = useAuth();
+  const { user, logout } = useAuth();
   const [notice, setNotice] = useState('');
   const theme = params.get('theme') === 'white' ? 'white' : 'paper';
 
@@ -30,12 +31,12 @@ export function ProfilePage() {
   return (
     <AppSectionLayout
       section="settings"
-      breadcrumb={'Настройки  /  Личный кабинет'}
+      breadcrumb={'Настройки\u00a0 / \u00a0Личный кабинет'}
       white={theme === 'white'}
-      role={demoProfile.role}
+      role={user ? formatUserRole(user.role) : ''}
       notice={notice}
       onDismissNotice={() => setNotice('')}
-      onNotifications={() => setNotice('В демоверсии нет уведомлений.')}
+      onNotifications={() => setNotice('Уведомлений пока нет.')}
       onSignOut={signOut}
     >
       <div className={styles.title}>
@@ -43,9 +44,16 @@ export function ProfilePage() {
         <p>Ваш профиль, доступ к данным и настройки рабочего пространства.</p>
       </div>
       <div className={styles.cards}>
-        <ProfileDetails onUnavailable={() => setNotice('Изменение профиля недоступно в демоверсии.')} />
-        <ProfileAppearance theme={theme} onTheme={changeTheme} />
-        <AccessSummary />
+        {user && (
+          <>
+            <ProfileDetails user={user} onUnavailable={() => setNotice('Изменение профиля пока недоступно.')} />
+            <ProfileAppearance theme={theme} onTheme={changeTheme} />
+            <AccessSummary user={user} />
+            {user.permissions.includes('access.roles.manage') && (
+              <AccessAdminPanel onNotice={setNotice} />
+            )}
+          </>
+        )}
         <ProfileSession onSignOut={signOut} />
       </div>
     </AppSectionLayout>
