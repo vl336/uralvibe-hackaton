@@ -49,7 +49,7 @@ var webOrigins = builder.Configuration.GetSection("Identity:AllowedOrigins").Get
 builder.Services.AddCors(options => options.AddPolicy("IdentityWeb", policy =>
     policy.WithOrigins(webOrigins).AllowAnyHeader().AllowAnyMethod().AllowCredentials()));
 builder.Services.AddIdentityAccess();
-builder.Services.AddApiFeatures(applicationDb);
+builder.Services.AddApiFeatures(applicationDb, builder.Configuration.GetConnectionString("Redis"));
 builder.Services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ValidationBehavior<,>));
 
 var app = builder.Build();

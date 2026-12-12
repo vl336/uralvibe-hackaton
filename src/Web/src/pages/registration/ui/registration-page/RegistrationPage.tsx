@@ -4,6 +4,7 @@ import {
   mapAuthApiError,
   removeFieldError,
   useAuth,
+  useResendConfirmation,
   validateRegisterInput,
   type AuthFieldName,
   type AuthFormErrors,
@@ -27,6 +28,9 @@ export function RegistrationPage({
   const navigate = useNavigate();
   const [errors, setErrors] = useState<AuthFormErrors>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [pendingEmail, setPendingEmail] = useState<string | null>(null);
+  const { isResending, resendNotice, resendError, resend, resetResendState } =
+    useResendConfirmation();
 
   function clearFieldError(field: AuthFieldName) {
     setErrors((prev) => removeFieldError(prev, field));
@@ -62,16 +66,58 @@ export function RegistrationPage({
       if (result.autoLoggedIn) {
         navigate(successHref, { replace: true });
       } else {
-        navigate(loginHref, {
-          replace: true,
-          state: { notice: 'Аккаунт создан. Войдите с указанными данными.' },
-        });
+        setPendingEmail(email.trim());
+        resetResendState();
       }
     } catch (error) {
       setErrors(mapAuthApiError(error));
     } finally {
       setIsSubmitting(false);
     }
+  }
+
+  async function handleResend(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!pendingEmail) return;
+    setErrors({});
+    await resend(pendingEmail);
+  }
+
+  if (pendingEmail) {
+    const displayedError = resendError?.form ?? errors.form;
+    return (
+      <AuthLayout
+        title="Подтвердите почту"
+        onSubmit={handleResend}
+        fields={
+          <p className={styles.notice} role="status">
+            Мы отправили письмо со ссылкой для подтверждения на{' '}
+            <strong>{pendingEmail}</strong>. Перейдите по ссылке из письма, чтобы
+            активировать вход.
+          </p>
+        }
+        footer={
+          <>
+            <span>Уже подтвердили почту?</span>
+            <TextLink href={loginHref}>Войти</TextLink>
+          </>
+        }
+      >
+        <Button type="submit" fullWidth disabled={isResending}>
+          {isResending ? 'Отправка…' : 'Отправить письмо повторно'}
+        </Button>
+        {displayedError && (
+          <p className={styles.message} role="alert">
+            {displayedError}
+          </p>
+        )}
+        {!displayedError && resendNotice && (
+          <p className={styles.notice} role="status">
+            {resendNotice}
+          </p>
+        )}
+      </AuthLayout>
+    );
   }
 
   return (

@@ -21,9 +21,20 @@ internal static class ToolConfigurator
             .Where(item => item.Value["dictionary_entity"] is not null || item.Value["derived_from"] is not null)
             .Select(item => item.Key);
 
+        var typical = services.GetRequiredService<TypicalAnalyticsTools>();
+        registry.Register("get_workforce",
+            "Численность, доля категории, возраст, ССЧ, динамика и топ участков. Для доли фильтр PersonnelCategory задаёт числитель. Monthly — снимки по месяцам, YearEnds — на конец каждого года. На текущую дату start/end=null.", typical.Workforce);
+        registry.Register("get_movements",
+            "Приёмы, увольнения, переводы, повышенные сотрудники или причины увольнений с долями за период.", typical.Movements);
+        registry.Register("get_turnover",
+            "Текучесть, добровольные увольнения и ССЧ за период. whole_company=true только если пользователь указал всю компанию.", typical.Turnover);
+        registry.Register("get_compensation",
+            "Средний оклад или месячный фонд окладов на дату (as_of=null — последний снимок), в том числе по грейдам.", typical.Compensation);
+        registry.Register("get_vacancies",
+            "Число открытых сейчас, число закрытых, сроки и источники закрытия вакансий за период.", typical.Vacancies);
         registry.Register(
             "get_sql_instructions",
-            "Получить правила SQLite и индекс каталога. Вызови вместе с нужными схемами и метриками в первом раунде.",
+            "Открыть полный каталог для нестандартного вопроса: правила SQLite, таблицы и метрики.",
             semantics.GetSqlInstructions);
         registry.Register(
             "get_table_schema",

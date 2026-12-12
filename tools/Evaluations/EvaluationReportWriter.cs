@@ -23,7 +23,7 @@ internal static class EvaluationReportWriter
             results = report.Results.Select(item => new
             {
                 item.Id, item.Category, item.Intent, item.Difficulty, item.Status, item.Reason,
-                item.DurationMs, item.AgentModel, item.ExecutedSqlCount
+                item.DurationMs, item.AnswerDurationMs, item.Usage, item.AgentModel, item.ExecutedSqlCount
             }),
             report.Total, report.Passed, report.Failed, report.Errors, report.Accuracy
         }, json);

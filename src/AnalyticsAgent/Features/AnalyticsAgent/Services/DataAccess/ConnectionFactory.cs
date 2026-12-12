@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using HrAssistant.Features.AnalyticsAgent.Configs;
+using HrAssistant.Features.Common.Contracts;
 using HrAssistant.Features.Common.Exceptions;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Options;
@@ -7,15 +8,25 @@ using SQLitePCL;
 
 namespace HrAssistant.Features.AnalyticsAgent.Services.DataAccess;
 
-internal sealed class ConnectionFactory(IOptions<DatabaseConfig> configOptions)
+internal sealed class ConnectionFactory(IOptions<DatabaseConfig> configOptions) : IAnalyticsDataVersion
 {
     private readonly DatabaseConfig config = configOptions.Value;
+    private static readonly string DatabasePath = Path.Combine(AppContext.BaseDirectory, "Data", "hr_synthetic.sqlite");
     private static readonly string ConnectionString = new SqliteConnectionStringBuilder
     {
-        DataSource = Path.Combine(AppContext.BaseDirectory, "Data", "hr_synthetic.sqlite"),
+        DataSource = DatabasePath,
         Mode = SqliteOpenMode.ReadOnly,
         Pooling = false
     }.ToString();
+
+    string? IAnalyticsDataVersion.Current
+    {
+        get
+        {
+            var file = new FileInfo(DatabasePath);
+            return file.Exists ? $"{config.SourceId}:{file.Length}:{file.LastWriteTimeUtc.Ticks}" : null;
+        }
+    }
 
     public SqliteConnection Open(CancellationToken cancellationToken)
     {

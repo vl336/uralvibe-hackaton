@@ -10,12 +10,14 @@ import message from '../../assets/message.svg';
 import settings from '../../assets/settings.svg';
 import togglePaper from '../../assets/toggle-paper.svg';
 import toggleWhite from '../../assets/toggle-white.svg';
+import usage from '../../assets/usage.svg';
 import styles from './SectionSidebar.module.css';
 
 const items = [
   { section: 'workspace', title: 'Главная', icon: home, pathname: '/' },
   { section: 'dialogs', title: 'Диалоги', icon: message, pathname: '/dialogs' },
   { section: 'reports', title: 'Отчёты', icon: report, pathname: '/reports' },
+  { section: 'usage', title: 'Статистика', icon: usage, pathname: '/usage' },
   { section: 'access', title: 'Роли и доступы', icon: lock, pathname: '/access' },
   { section: 'settings', title: 'Настройки', icon: settings, pathname: '/settings' },
 ] as const;
@@ -41,7 +43,10 @@ export function SectionSidebar({ section, white, role }: Props) {
   const [expanded, setExpanded] = useState(readExpanded);
   const navigationId = useId();
   const search = white ? '?theme=white' : '';
-  const visibleItems = items.filter((item) => item.section !== 'access' || user?.role === 'ADMIN');
+  const visibleItems = items.filter((item) => (
+    (item.section !== 'access' || user?.role === 'ADMIN')
+    && (item.section !== 'usage' || user?.canViewUsage)
+  ));
 
   function toggleExpanded() {
     setExpanded(!expanded);

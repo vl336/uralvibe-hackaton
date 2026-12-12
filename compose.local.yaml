@@ -21,9 +21,7 @@ x-langfuse: &langfuse
     minio:
       condition: service_healthy
   environment: &langfuse-env
-    HOSTNAME: 0.0.0.0
     NEXTAUTH_URL: ${Langfuse__BaseUrl:?Run tools/Initialize-Local.ps1}
-    NEXTAUTH_SECRET: ${LANGFUSE_NEXTAUTH_SECRET:?}
     DATABASE_URL: postgresql://langfuse:${LANGFUSE_POSTGRES_PASSWORD:?}@langfuse-postgres:5432/langfuse
     SALT: ${LANGFUSE_SALT:?}
     ENCRYPTION_KEY: ${LANGFUSE_ENCRYPTION_KEY:?}
@@ -62,6 +60,13 @@ services:
       - "127.0.0.1:5433:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
+    networks: [application]
+
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
     networks: [application]
 
   langfuse-postgres:
@@ -105,7 +110,7 @@ services:
 
   minio:
     profiles: [langfuse]
-    image: cgr.dev/chainguard/minio
+    image: minio/minio@sha256:14cea493d9a34af32f524e538b8346cf79f3321eff8e708c1e2960462bd8936e
     entrypoint: ["/bin/sh", "-ec"]
     command: ["mkdir -p /data/langfuse && exec minio server /data"]
     environment:
@@ -116,31 +121,32 @@ services:
     ports:
       - "127.0.0.1:9090:9000"
     healthcheck:
-      test: ["CMD", "mc", "ready", "local"]
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:9000/minio/health/ready"]
       interval: 3s
       timeout: 3s
       retries: 15
 
   langfuse-worker:
     <<: *langfuse
-    image: langfuse/langfuse-worker:4
+    image: docker.langfuse.com/langfuse/langfuse-worker:4
     depends_on:
       <<: *langfuse-dependencies
       langfuse:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3030/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      test: ["CMD", "node", "-e", "fetch('http://langfuse-worker:3030/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
       interval: 5s
       timeout: 5s
       retries: 20
 
   langfuse:
     <<: *langfuse
-    image: langfuse/langfuse:4
+    image: docker.langfuse.com/langfuse/langfuse:4
     ports:
       - "127.0.0.1:3000:3000"
     environment:
       <<: *langfuse-env
+      NEXTAUTH_SECRET: ${LANGFUSE_NEXTAUTH_SECRET:?}
       AUTH_DISABLE_SIGNUP: "true"
       LANGFUSE_S3_MEDIA_UPLOAD_ENDPOINT: http://localhost:9090
       LANGFUSE_S3_MEDIA_UPLOAD_INTERNAL_ENDPOINT: http://minio:9000
@@ -154,7 +160,7 @@ services:
       LANGFUSE_INIT_USER_PASSWORD: ${LANGFUSE_USER_PASSWORD:?}
       LANGFUSE_INIT_USER_NAME: Metron
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/public/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      test: ["CMD", "node", "-e", "fetch('http://langfuse:3000/api/public/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
       interval: 5s
       timeout: 5s
       start_period: 60s

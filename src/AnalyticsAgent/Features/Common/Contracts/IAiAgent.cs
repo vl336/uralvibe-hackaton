@@ -17,4 +17,13 @@ public interface IAiAgent
         string question,
         IReadOnlyList<ConversationTurn> history,
         CancellationToken cancellationToken);
+
+    internal IAsyncEnumerable<AgentStreamEvent> StreamAsync(
+        string question,
+        IReadOnlyList<ConversationTurn> history,
+        bool allowMetricQueries,
+        CancellationToken cancellationToken) =>
+        allowMetricQueries
+            ? StreamAsync(question, history, cancellationToken)
+            : throw new NotSupportedException("Агент не поддерживает запрет расчёта показателей.");
 }

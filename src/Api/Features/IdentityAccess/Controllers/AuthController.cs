@@ -60,16 +60,23 @@ public sealed class AuthController(
             return OriginNotAllowed();
         }
 
-        var tokens = await mediator.Send(new LoginCommand(request.Email ?? "", request.Password ?? ""), cancellationToken);
-        if (tokens is null)
+        var result = await mediator.Send(new LoginCommand(request.Email ?? "", request.Password ?? ""), cancellationToken);
+        if (result.Status == LoginStatus.EmailNotConfirmed)
+        {
+            return ProblemWithCode(StatusCodes.Status403Forbidden,
+                "Подтвердите почту, перейдя по ссылке из письма.",
+                "EMAIL_NOT_CONFIRMED");
+        }
+
+        if (result.Status != LoginStatus.Success || result.Tokens is null)
         {
             return ProblemWithCode(StatusCodes.Status401Unauthorized,
                 "Неверный адрес или пароль.",
                 "INVALID_CREDENTIALS");
         }
 
-        Response.Cookies.Append(RefreshCookieName, tokens.RefreshToken, RefreshCookieOptions(tokens.RefreshExpiresAt));
-        return Ok(new TokenResponse(tokens.AccessToken, tokens.ExpiresIn));
+        Response.Cookies.Append(RefreshCookieName, result.Tokens.RefreshToken, RefreshCookieOptions(result.Tokens.RefreshExpiresAt));
+        return Ok(new TokenResponse(result.Tokens.AccessToken, result.Tokens.ExpiresIn));
     }
 
     [AllowAnonymous]
@@ -108,6 +115,89 @@ public sealed class AuthController(
         await mediator.Send(new LogoutCommand(Request.Cookies[RefreshCookieName]), cancellationToken);
         Response.Cookies.Delete(RefreshCookieName, RefreshCookieOptions());
         return NoContent();
+    }
+
+    [AllowAnonymous]
+    [EnableRateLimiting("password-reset")]
+    [HttpPost("forgot-password")]
+    [ProducesResponseType(StatusCodes.Status202Accepted)]
+    public async Task<IActionResult> ForgotPassword(
+        [FromBody] ForgotPasswordRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (!HasTrustedOrigin())
+        {
+            return OriginNotAllowed();
+        }
+
+        await mediator.Send(new ForgotPasswordCommand(request.Email ?? ""), cancellationToken);
+        return Accepted();
+    }
+
+    [AllowAnonymous]
+    [EnableRateLimiting("password-reset")]
+    [HttpPost("reset-password")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> ResetPassword(
+        [FromBody] ResetPasswordRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (!HasTrustedOrigin())
+        {
+            return OriginNotAllowed();
+        }
+
+        var reset = await mediator.Send(
+            new ResetPasswordCommand(request.Token ?? "", request.NewPassword ?? ""), cancellationToken);
+        if (!reset)
+        {
+            return ProblemWithCode(StatusCodes.Status400BadRequest,
+                "Ссылка для сброса пароля недействительна или устарела.",
+                "INVALID_OR_EXPIRED_RESET_TOKEN");
+        }
+
+        return NoContent();
+    }
+
+    [AllowAnonymous]
+    [EnableRateLimiting("identity")]
+    [HttpPost("confirm-email")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> ConfirmEmail(
+        [FromBody] ConfirmEmailRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (!HasTrustedOrigin())
+        {
+            return OriginNotAllowed();
+        }
+
+        var confirmed = await mediator.Send(new ConfirmEmailCommand(request.Token ?? ""), cancellationToken);
+        if (!confirmed)
+        {
+            return ProblemWithCode(StatusCodes.Status400BadRequest,
+                "Ссылка для подтверждения почты недействительна или устарела.",
+                "INVALID_OR_EXPIRED_CONFIRMATION_TOKEN");
+        }
+
+        return NoContent();
+    }
+
+    [AllowAnonymous]
+    [EnableRateLimiting("password-reset")]
+    [HttpPost("resend-confirmation")]
+    [ProducesResponseType(StatusCodes.Status202Accepted)]
+    public async Task<IActionResult> ResendConfirmation(
+        [FromBody] ResendConfirmationRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (!HasTrustedOrigin())
+        {
+            return OriginNotAllowed();
+        }
+
+        await mediator.Send(new ResendEmailConfirmationCommand(request.Email ?? ""), cancellationToken);
+        return Accepted();
     }
 
     [Authorize]
@@ -167,7 +257,8 @@ public sealed class AuthController(
             currentUser.Id, currentUser.Email, currentUser.Name, currentUser.Role,
             currentUser.Permissions, currentUser.Access.AllOrganizations,
             currentUser.Access.Organizations.Select(scope =>
-                new OrganizationScopeResponse(scope.OrganizationUnitId, scope.IncludeChildren)).ToArray()));
+                new OrganizationScopeResponse(scope.OrganizationUnitId, scope.IncludeChildren)).ToArray(),
+            currentUser.CanViewUsage));
 
     private bool HasTrustedOrigin()
     {

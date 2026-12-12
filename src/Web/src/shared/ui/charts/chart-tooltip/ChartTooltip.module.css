@@ -1,0 +1,55 @@
+.tooltip {
+  max-inline-size: 280px;
+  padding: 10px 12px;
+  border: 1px solid var(--chart-border);
+  border-radius: var(--chart-radius);
+  background: var(--chart-surface);
+  color: var(--chart-text);
+  font-size: var(--chart-label-size);
+  box-shadow: var(--shadow-menu);
+}
+
+.heading {
+  margin: 0 0 6px;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.list {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  line-height: 1.35;
+}
+
+.swatch {
+  inline-size: 10px;
+  block-size: 10px;
+  border-radius: 2px;
+}
+
+.name {
+  color: var(--chart-muted);
+  overflow-wrap: anywhere;
+}
+
+.value {
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.share {
+  color: var(--chart-muted);
+  font-weight: 400;
+}

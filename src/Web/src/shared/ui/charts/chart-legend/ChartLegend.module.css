@@ -1,0 +1,68 @@
+.seriesList {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 18px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--chart-label-size);
+  color: var(--chart-text);
+}
+
+.seriesItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  line-height: 1.35;
+}
+
+.donutList {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  margin: 0;
+  padding: 2px 4px 2px 0;
+  list-style: none;
+  max-block-size: 248px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  font-size: var(--chart-label-size);
+}
+
+.donutItem {
+  display: grid;
+  grid-template-columns: 10px minmax(72px, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+  line-height: 1.35;
+}
+
+.swatch {
+  inline-size: 10px;
+  block-size: 10px;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
+.donutName {
+  color: var(--chart-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.donutValue {
+  color: var(--chart-text);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.donutShare {
+  color: var(--chart-muted);
+  font-variant-numeric: tabular-nums;
+  min-inline-size: 44px;
+  text-align: end;
+  white-space: nowrap;
+}

@@ -24,21 +24,23 @@ internal sealed class QueryBreakdown(MetricSource source, QueryParameters parame
 
     public string Scope(AnalyticsAccess access)
     {
-        if (access.AllOrganizations)
-        {
-            return "1";
-        }
+        if (access.Organizations.Any(x => x.IncludeChildren)) JoinOrganization();
+        return ScopePredicate(access, source.Organization, "org");
+    }
+
+    public static string ScopePredicate(AnalyticsAccess access, string organization, string path)
+    {
+        if (access.AllOrganizations) return "1";
 
         var direct = string.Join(",", access.Organizations.Select(x => x.OrganizationUnitId));
         var included = string.Join(",", access.Organizations.Where(x => x.IncludeChildren).Select(x => x.OrganizationUnitId));
-        var exact = $"{source.Organization} IN ({direct})";
+        var exact = $"{organization} IN ({direct})";
         if (included.Length == 0)
         {
             return exact;
         }
 
-        JoinOrganization();
-        return $"({exact} OR org.shop_ou_id IN ({included}) OR org.ent_ou_id IN ({included}) OR org.div_ou_id IN ({included}))";
+        return $"({exact} OR {path}.shop_ou_id IN ({included}) OR {path}.ent_ou_id IN ({included}) OR {path}.div_ou_id IN ({included}))";
     }
 
     public string Filter(AnalyticsFilter filter)

@@ -1,9 +1,11 @@
 import { useState, type FormEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import {
+  hasAuthErrorCode,
   mapAuthApiError,
   removeFieldError,
   useAuth,
+  useResendConfirmation,
   validateLoginInput,
   type AuthFieldName,
   type AuthFormErrors,
@@ -21,9 +23,11 @@ type LoginLocationState = {
 
 export function LoginPage({
   registrationHref,
+  forgotPasswordHref,
   successHref,
 }: {
   registrationHref: string;
+  forgotPasswordHref: string;
   successHref: string;
 }) {
   const { login } = useAuth();
@@ -32,9 +36,16 @@ export function LoginPage({
   const locationState = location.state as LoginLocationState | null;
   const [errors, setErrors] = useState<AuthFormErrors>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [unconfirmedEmail, setUnconfirmedEmail] = useState<string | null>(null);
+  const { isResending, resendNotice, resendError, resend, resetResendState } =
+    useResendConfirmation();
 
   function clearFieldError(field: AuthFieldName) {
     setErrors((prev) => removeFieldError(prev, field));
+    if (field === 'email') {
+      setUnconfirmedEmail(null);
+      resetResendState();
+    }
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -52,15 +63,25 @@ export function LoginPage({
     }
 
     setErrors({});
+    setUnconfirmedEmail(null);
+    resetResendState();
     setIsSubmitting(true);
     try {
       await login({ email, password });
       navigate(successHref, { replace: true });
     } catch (error) {
+      if (hasAuthErrorCode(error, 'EMAIL_NOT_CONFIRMED')) {
+        setUnconfirmedEmail(email.trim());
+      }
       setErrors(mapAuthApiError(error));
     } finally {
       setIsSubmitting(false);
     }
+  }
+
+  async function handleResendConfirmation() {
+    if (!unconfirmedEmail) return;
+    await resend(unconfirmedEmail);
   }
 
   return (
@@ -94,6 +115,9 @@ export function LoginPage({
             passwordToggle
             required
           />
+          <div className={styles.forgotRow}>
+            <TextLink href={forgotPasswordHref}>Забыли пароль?</TextLink>
+          </div>
         </>
       }
       footer={
@@ -106,9 +130,25 @@ export function LoginPage({
       <Button type="submit" fullWidth disabled={isSubmitting}>
         {isSubmitting ? 'Вход…' : 'Войти'}
       </Button>
-      {errors.form && (
+      {(resendError?.form ?? errors.form) && (
         <p className={styles.message} role="alert">
-          {errors.form}
+          {resendError?.form ?? errors.form}
+        </p>
+      )}
+      {unconfirmedEmail && (
+        <Button
+          type="button"
+          variant="secondary"
+          fullWidth
+          disabled={isResending}
+          onClick={handleResendConfirmation}
+        >
+          {isResending ? 'Отправка…' : 'Отправить письмо повторно'}
+        </Button>
+      )}
+      {resendNotice && (
+        <p className={styles.notice} role="status">
+          {resendNotice}
         </p>
       )}
       {!errors.form && locationState?.notice && (

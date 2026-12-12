@@ -13,3 +13,9 @@
   text-align: center;
   overflow-wrap: anywhere;
 }
+
+.forgotRow {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: -6px;
+}

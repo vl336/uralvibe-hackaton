@@ -25,12 +25,14 @@ public static class DependencyInjection
         services.AddHostedService<LangfuseTracing>();
 
         services.AddSingleton<ConnectionFactory>();
+        services.AddSingleton<IAnalyticsDataVersion>(provider => provider.GetRequiredService<ConnectionFactory>());
         services.AddSingleton<SemanticCatalog>();
         services.AddSingleton<SqlQueryResultReader>();
         services.AddSingleton<SqlQueryExecutor>();
         services.AddScoped<IAnalyticsQueryRunner, AnalyticsQueryRunner>();
         services.AddSingleton<SemanticTools>();
         services.AddSingleton<QueryAnalyticsTool>();
+        services.AddSingleton<TypicalAnalyticsTools>();
         services.AddSingleton<ToolRegistry>(ToolConfigurator.CreateRegistry);
         services.AddSingleton(provider =>
         {

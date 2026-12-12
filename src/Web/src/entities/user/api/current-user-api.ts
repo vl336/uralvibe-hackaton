@@ -12,6 +12,7 @@ const currentUserSchema = z.object({
   email: z.string().email(),
   name: z.string().min(1),
   role: z.string().min(1),
+  canViewUsage: z.boolean().default(false),
   permissions: z.array(z.string()).optional(),
   allOrganizations: z.boolean().optional(),
   organizationScopes: organizationScopesSchema.optional(),
@@ -61,6 +62,7 @@ function toUser(dto: z.infer<typeof currentUserSchema>): User {
     email: dto.email,
     name: dto.name,
     role: dto.role,
+    canViewUsage: dto.canViewUsage,
     access: permissions && allOrganizations !== undefined && organizationScopes
       ? { permissions, allOrganizations, organizationScopes }
       : undefined,

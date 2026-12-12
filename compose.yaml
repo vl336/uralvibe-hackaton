@@ -19,23 +19,57 @@ services:
         max-size: 10m
         max-file: "5"
 
+  answer-cache:
+    image: redis:7-alpine
+    command: ["redis-server", "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru", "--save", "", "--appendonly", "no"]
+    networks: [cache]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 2s
+      retries: 5
+    restart: unless-stopped
+    logging: *default-logging
+
   api:
     image: cr.yandex/crp5ukhktlta2pea27an/metron-api:${IMAGE_TAG:?Set IMAGE_TAG in .env}
+    depends_on:
+      answer-cache:
+        condition: service_started
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       ASPNETCORE_HTTP_PORTS: "8080"
+      ConnectionStrings__Redis: ${ConnectionStrings__Redis:-answer-cache:6379,abortConnect=false,connectTimeout=500,asyncTimeout=500}
+      AnalyticsAgent__AnswerCache__Lifetime: ${AnalyticsAgent__AnswerCache__Lifetime:-01:00:00}
       ConnectionStrings__Application: ${ConnectionStrings__Application:?Set the runtime connection string in .env}
       AnalyticsAgent__BaseUrl: ${AnalyticsAgent__BaseUrl:-https://ai.api.cloud.yandex.net/v1}
       AnalyticsAgent__Model: ${AnalyticsAgent__Model:?Set AnalyticsAgent__Model in .env}
       AnalyticsAgent__OpenAIApiKey: ${AnalyticsAgent__OpenAIApiKey:-}
+      AnalyticsAgent__Pricing__Unit: ${AnalyticsAgent__Pricing__Unit:-}
+      AnalyticsAgent__Pricing__PerCall: ${AnalyticsAgent__Pricing__PerCall:-}
+      AnalyticsAgent__Pricing__InputPerMillion: ${AnalyticsAgent__Pricing__InputPerMillion:-}
+      AnalyticsAgent__Pricing__CachedInputPerMillion: ${AnalyticsAgent__Pricing__CachedInputPerMillion:-}
+      AnalyticsAgent__Pricing__OutputPerMillion: ${AnalyticsAgent__Pricing__OutputPerMillion:-}
+      AnalyticsAgent__Pricing__LimitPerQuestion: ${AnalyticsAgent__Pricing__LimitPerQuestion:-}
+      Usage__Judge__Enabled: ${Usage__Judge__Enabled:-true}
+      Usage__Judge__MaxCallsPerDay: ${Usage__Judge__MaxCallsPerDay:-200}
       Speech__ApiKey: ${Speech__ApiKey:-}
       Speech__FolderId: ${Speech__FolderId:-}
       Identity__SigningKey: ${Identity__SigningKey:-}
       Identity__AllowedOrigins__0: https://${PUBLIC_HOST:?Set PUBLIC_HOST in .env}
+      Smtp__Enabled: ${Smtp__Enabled:-false}
+      Smtp__Host: ${Smtp__Host:-}
+      Smtp__Port: ${Smtp__Port:-587}
+      Smtp__SecurityMode: ${Smtp__SecurityMode:-StartTls}
+      Smtp__Username: ${Smtp__Username:-}
+      Smtp__Password: ${Smtp__Password:-}
+      Smtp__FromAddress: ${Smtp__FromAddress:-}
+      Smtp__FromName: ${Smtp__FromName:-Metron}
+      Smtp__FrontendBaseUrl: ${Smtp__FrontendBaseUrl:-https://${PUBLIC_HOST:?Set PUBLIC_HOST in .env}}
       ForwardedHeaders__KnownProxies__0: ${CADDY_IP:-172.30.240.10}
     volumes:
       - ./yandex-postgresql-ca.pem:/etc/metron/postgresql-ca.pem:ro
-    networks: [edge]
+    networks: [edge, cache]
     healthcheck:
       test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:8080/api/health/ready"]
       interval: 10s
@@ -74,6 +108,8 @@ services:
     logging: *default-logging
 
 networks:
+  cache:
+    internal: true
   edge:
     driver: bridge
     ipam:

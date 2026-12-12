@@ -3,12 +3,16 @@ import { Navigate, Route, Routes, useLocation, useSearchParams } from 'react-rou
 import { useAuth } from '@/features/auth';
 import { ResultExport } from '@/features/export-result';
 import { AccessPage } from '@/pages/access';
+import { ConfirmEmailPage } from '@/pages/confirm-email';
 import { DialogsPage } from '@/pages/dialogs';
+import { ForgotPasswordPage } from '@/pages/forgot-password';
 import { HomePage } from '@/pages/home';
 import { LoginPage } from '@/pages/login';
 import { ProfilePage } from '@/pages/profile';
 import { RegistrationPage } from '@/pages/registration';
 import { ReportsPage } from '@/pages/reports';
+import { ResetPasswordPage } from '@/pages/reset-password';
+import { UsagePage } from '@/pages/usage';
 import { WorkspacePage } from '@/pages/workspace';
 
 function SessionLoading() {
@@ -65,6 +69,7 @@ export function AppRouter() {
   const homeHref = `/${themeSearch}`;
   const loginHref = `/login${themeSearch}`;
   const registrationHref = `/registration${themeSearch}`;
+  const forgotPasswordHref = `/forgot-password${themeSearch}`;
 
   return (
     <div data-theme={theme}>
@@ -81,7 +86,11 @@ export function AppRouter() {
           path="/login"
           element={
             <GuestOnlyRoute homeHref={homeHref}>
-              <LoginPage registrationHref={registrationHref} successHref={homeHref} />
+              <LoginPage
+                registrationHref={registrationHref}
+                forgotPasswordHref={forgotPasswordHref}
+                successHref={homeHref}
+              />
             </GuestOnlyRoute>
           }
         />
@@ -92,6 +101,24 @@ export function AppRouter() {
               <RegistrationPage loginHref={loginHref} successHref={homeHref} />
             </GuestOnlyRoute>
           }
+        />
+        <Route
+          path="/forgot-password"
+          element={
+            <GuestOnlyRoute homeHref={homeHref}>
+              <ForgotPasswordPage loginHref={loginHref} />
+            </GuestOnlyRoute>
+          }
+        />
+        <Route
+          path="/reset-password"
+          element={
+            <ResetPasswordPage loginHref={loginHref} forgotPasswordHref={forgotPasswordHref} />
+          }
+        />
+        <Route
+          path="/confirm-email"
+          element={<ConfirmEmailPage loginHref={loginHref} />}
         />
         <Route
           path="/workspace"
@@ -114,6 +141,7 @@ export function AppRouter() {
         <Route path="/settings" element={<ProtectedRoute loginHref={loginHref}><ProfilePage /></ProtectedRoute>} />
         <Route path="/access" element={<ProtectedRoute loginHref={loginHref} adminOnly><AccessPage /></ProtectedRoute>} />
         <Route path="/reports" element={<ProtectedRoute loginHref={loginHref}><ReportsPage /></ProtectedRoute>} />
+        <Route path="/usage" element={<ProtectedRoute loginHref={loginHref}><UsagePage /></ProtectedRoute>} />
         <Route path="/export" element={<main><ResultExport /></main>} />
         <Route path="*" element={<Navigate to={homeHref} replace />} />
       </Routes>

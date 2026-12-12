@@ -39,6 +39,7 @@ internal sealed class AccountAuthenticationEvents(
             [
                 new Claim(JwtRegisteredClaimNames.Sub, userId.ToString()),
                 new Claim(ClaimTypes.Role, profile.Role),
+                new Claim(IdentityPolicies.ViewUsage, profile.CanViewUsage.ToString()),
                 .. profile.Permissions.Select(permission => new Claim(IdentityPolicies.PermissionClaim, permission))
             ],
             JwtBearerDefaults.AuthenticationScheme,

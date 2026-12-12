@@ -3,6 +3,7 @@ export type User = {
   email: string;
   name: string;
   role: string;
+  canViewUsage: boolean;
   access?: {
     permissions: readonly string[];
     allOrganizations: boolean;

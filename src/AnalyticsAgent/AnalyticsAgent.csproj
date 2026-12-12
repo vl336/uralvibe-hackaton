@@ -18,6 +18,7 @@
     <PackageReference Include="YamlDotNet" Version="18.1.1" />
   </ItemGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="Api.Tests" />
     <EmbeddedResource Include="../../semantic_layer.yaml" LogicalName="semantic_layer.yaml" />
     <None Include="../../data/hr_synthetic.sqlite" Link="Data/hr_synthetic.sqlite"
           CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />

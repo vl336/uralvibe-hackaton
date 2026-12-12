@@ -42,6 +42,10 @@ jobs:
           pnpm install --frozen-lockfile
           pnpm build
 
+      - name: Test release and rollback without a Docker daemon
+        shell: bash
+        run: bash tests/deploy/release-smoke.sh
+
       - name: Validate Compose without a daemon
         shell: bash
         run: |

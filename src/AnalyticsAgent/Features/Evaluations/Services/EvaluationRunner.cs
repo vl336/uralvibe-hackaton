@@ -9,6 +9,7 @@ namespace HrAssistant.Features.Evaluations.Services;
 internal sealed class EvaluationRunner(
     EvaluationSuite suite,
     IAiAgent agent,
+    IAnswerUsage usage,
     AnswerJudge judge,
     ILogger<EvaluationRunner> logger) : IEvaluationRunner
 {
@@ -37,22 +38,35 @@ internal sealed class EvaluationRunner(
 
     private async Task<EvaluationResult> EvaluateAsync(ReferenceCase item, CancellationToken cancellationToken)
     {
+        usage.Reset();
         var timer = Stopwatch.StartNew();
+        long? answerDuration = null;
         var partialAnswer = new StringBuilder();
         AiAgentResult? answer = null;
         try
         {
             answer = await AskAsync(item, partialAnswer, cancellationToken);
-            if (answer is null)
-            {
-                var expected = item.Intent == "clarify" ? "уточняющий вопрос" : "отказ";
-                return Result(EvaluationStatus.Failed,
-                    $"Ожидался {expected}. Агент вызвал query_analytics. Выполнение SQL остановлено до запуска.");
-            }
+            answerDuration = timer.ElapsedMilliseconds;
 
             var (verdict, failure) = await judge.EvaluateAsync(item, answer, cancellationToken);
+            var measured = usage.Snapshot();
+            if (measured is { CostLimit: not null, WithinBudget: null })
+            {
+                return Result(EvaluationStatus.Error,
+                    $"Не удалось проверить лимит стоимости ответа. Не хватает данных о расходе токенов. {failure}".Trim(),
+                    verdict);
+            }
+            if (measured.WithinBudget == false)
+            {
+                failure = $"Превышен лимит стоимости ответа. {failure}".Trim();
+            }
             return Result(failure is null ? EvaluationStatus.Passed : EvaluationStatus.Failed,
                 failure ?? verdict.Reason, verdict);
+        }
+        catch (MetricQueryBlockedException exception)
+        {
+            var expected = item.Intent == "clarify" ? "уточняющий вопрос" : "отказ";
+            return Result(EvaluationStatus.Failed, $"Ожидался {expected}. {exception.Message}");
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -78,6 +92,8 @@ internal sealed class EvaluationRunner(
                 timer.ElapsedMilliseconds, answer?.Model)
             {
                 Question = item.Question,
+                AnswerDurationMs = answerDuration ?? timer.ElapsedMilliseconds,
+                Usage = usage.Snapshot(),
                 ExpectedAnswer = item.Answer ?? item.Expected,
                 ActualAnswer = answer?.Answer,
                 PartialAnswer = answer is null && partialAnswer.Length > 0 ? partialAnswer.ToString() : null,
@@ -87,11 +103,11 @@ internal sealed class EvaluationRunner(
             };
     }
 
-    private async Task<AiAgentResult?> AskAsync(
+    private async Task<AiAgentResult> AskAsync(
         ReferenceCase item, StringBuilder partialAnswer, CancellationToken cancellationToken)
     {
-        // AgentCore публикует tool_started до запуска инструмента. В этих кейсах SQL недопустим.
-        await foreach (var update in agent.StreamAsync(item.Question, [], cancellationToken))
+        // Типовой инструмент может вернуть уточнение. Запрет проверяется перед расчётом показателя.
+        await foreach (var update in agent.StreamAsync(item.Question, [], item.RequiresData, cancellationToken))
         {
             switch (update)
             {
@@ -99,7 +115,7 @@ internal sealed class EvaluationRunner(
                     partialAnswer.Append(delta.Text);
                     break;
                 case AgentToolStarted { Name: "query_analytics" } when !item.RequiresData:
-                    return null;
+                    throw new MetricQueryBlockedException();
                 case AgentToolStarted:
                     partialAnswer.Clear();
                     break;

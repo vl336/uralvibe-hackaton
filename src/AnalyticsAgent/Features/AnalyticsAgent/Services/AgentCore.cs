@@ -34,9 +34,16 @@ internal sealed class AgentCore(
         throw new AgentException("Поток агента завершился без результата.", 502);
     }
 
+    public IAsyncEnumerable<AgentStreamEvent> StreamAsync(
+        string question,
+        IReadOnlyList<ConversationTurn> history,
+        CancellationToken cancellationToken) =>
+        StreamAsync(question, history, allowMetricQueries: true, cancellationToken);
+
     public async IAsyncEnumerable<AgentStreamEvent> StreamAsync(
         string question,
         IReadOnlyList<ConversationTurn> history,
+        bool allowMetricQueries,
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -50,14 +57,14 @@ internal sealed class AgentCore(
         using var trace = traces.StartAgent(question.Trim(), cancellationToken);
         var traceContext = trace?.Context ?? default;
 
-        var context = new ToolExecutionContext(access);
+        var context = new ToolExecutionContext(access, allowMetricQueries);
         var conversation = new AgentConversation(question, history);
         var dataSets = new List<QueryDataSet>();
         var toolCallCount = 0;
 
         for (var round = 0; round <= config.MaxToolRounds; round++)
         {
-            var tools = toolRegistry.GetDefinitions(context);
+            var tools = toolRegistry.GetDefinitions(context, includeCatalogDetails: round > 0);
             LlmTurn? turn = null;
             await foreach (var update in llmClient.StreamAsync(conversation.GetMessages(), tools, traceContext, timeout.Token))
             {
@@ -107,6 +114,13 @@ internal sealed class AgentCore(
                 if (result.DataSet is { } dataSet)
                 {
                     dataSets.Add(dataSet with { Name = $"Результат {dataSets.Count + 1}" });
+                    if (round == 0 && toolMessage.ToolCalls.Count == 1 && result.DirectAnswer is { } answer)
+                    {
+                        trace?.Complete(answer);
+                        yield return new AgentTextDelta(answer, round);
+                        yield return Complete(answer, false, dataSets, context);
+                        yield break;
+                    }
                 }
             }
         }

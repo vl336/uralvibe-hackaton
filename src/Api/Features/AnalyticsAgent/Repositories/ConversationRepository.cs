@@ -5,6 +5,7 @@ using HrAssistant.Data.Entities;
 using HrAssistant.Features.AnalyticsAgent.DTOs.Responses;
 using HrAssistant.Features.Common.Contracts;
 using HrAssistant.Features.Common.Exceptions;
+using HrAssistant.Features.Common.Helpers;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
@@ -13,6 +14,7 @@ namespace HrAssistant.Features.AnalyticsAgent.Repositories;
 internal sealed class ConversationRepository(
     HrAssistantDbContext db,
     ICurrentUserContext currentUser,
+    IAnswerUsage usage,
     IAnalyticsAccessProvider access)
 {
     private const int HistoryLimit = 10;
@@ -119,14 +121,54 @@ internal sealed class ConversationRepository(
         return created;
     }
 
-    public async Task<AnalyticsRun> StartRunAsync(Conversation conversation, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<ConversationTurn>> CacheContextAsync(
+        Conversation conversation, string question, IReadOnlyList<ConversationTurn> history, CancellationToken token)
+    {
+        // Повтор после уточнения должен сохранить сам вопрос агента в ключе.
+        var last = conversation.Entries.MaxBy(entry => entry.Position);
+        if (history.Count == 0 || last is null || last.NeedsClarification)
+        {
+            return history;
+        }
+
+        // Если повторы сдвинули окно истории, восстанавливаем контекст перед первым из них.
+        var end = last.Position;
+        var normalized = QuestionNormalizer.Normalize(question);
+        while (history.Count > 0)
+        {
+            var count = history.Count;
+            while (count > 0 && QuestionNormalizer.Normalize(history[count - 1].Question) == normalized)
+            {
+                count--;
+            }
+
+            if (count == history.Count) return history;
+            if (end <= HistoryLimit) return history.Take(count).ToArray();
+
+            end -= history.Count - count;
+            var previous = await db.ConversationEntries
+                .Where(entry => entry.ConversationId == conversation.Id && entry.Position <= end)
+                .OrderByDescending(entry => entry.Position).Take(HistoryLimit)
+                .Select(entry => new ConversationTurn(entry.Question, entry.Answer))
+                .ToListAsync(token);
+            previous.Reverse();
+            history = previous;
+        }
+
+        return history;
+    }
+
+    public async Task<AnalyticsRun> StartRunAsync(
+        Conversation conversation, DateTimeOffset startedAt, string? typicalId, string topic, CancellationToken cancellationToken)
     {
         var run = new AnalyticsRun
         {
             Id = $"run_{Guid.NewGuid():N}",
             ConversationId = conversation.Id,
             Status = "running",
-            StartedAt = DateTimeOffset.UtcNow
+            Topic = topic,
+            StartedAt = startedAt,
+            TypicalQuestionId = typicalId
         };
         db.AnalyticsRuns.Add(run);
         try
@@ -142,13 +184,38 @@ internal sealed class ConversationRepository(
         return run;
     }
 
+    public ModelUsage Finish(AnalyticsRun run)
+    {
+        var measured = usage.Snapshot();
+        run.FinishedAt = DateTimeOffset.UtcNow;
+        run.DurationMs = Math.Max(0, (long)(run.FinishedAt.Value - run.StartedAt).TotalMilliseconds);
+        run.LlmCalls = measured.LlmCalls;
+        run.InputTokens = measured.InputTokens;
+        run.OutputTokens = measured.OutputTokens;
+        run.Cost = measured.Cost;
+        run.CostUnit = measured.CostUnit;
+        run.CostLimit = measured.CostLimit;
+        return measured;
+    }
+
     public Task FinishUnsuccessfulRunAsync(
-        string runId, string status, string? error, CancellationToken cancellationToken) =>
-        db.AnalyticsRuns.Where(run => run.Id == runId && run.Status == "running")
+        AnalyticsRun run, string status, string? error, CancellationToken cancellationToken)
+    {
+        Finish(run);
+        // При откате сохранения ответа в трекере могут остаться его сущности.
+        return db.AnalyticsRuns.Where(stored => stored.Id == run.Id && stored.Status == "running")
             .ExecuteUpdateAsync(setters => setters
-                .SetProperty(run => run.Status, status)
-                .SetProperty(run => run.ErrorMessage, error)
-                .SetProperty(run => run.FinishedAt, DateTimeOffset.UtcNow), cancellationToken);
+                .SetProperty(r => r.Status, status)
+                .SetProperty(r => r.ErrorMessage, error)
+                .SetProperty(r => r.FinishedAt, run.FinishedAt)
+                .SetProperty(r => r.DurationMs, run.DurationMs)
+                .SetProperty(r => r.LlmCalls, run.LlmCalls)
+                .SetProperty(r => r.InputTokens, run.InputTokens)
+                .SetProperty(r => r.OutputTokens, run.OutputTokens)
+                .SetProperty(r => r.Cost, run.Cost)
+                .SetProperty(r => r.CostUnit, run.CostUnit)
+                .SetProperty(r => r.CostLimit, run.CostLimit), cancellationToken);
+    }
 
     public async Task AppendAsync(Conversation conversation, ConversationEntry entry, CancellationToken cancellationToken)
     {

@@ -17,7 +17,7 @@ internal sealed class QueryAnalyticsTool(SqlQueryExecutor executor)
         CancellationToken cancellationToken)
     {
         var plan = new AnalyticsPlan(metric_id, group_by, filters, start_date, end_date, top);
-        var result = await executor.ExecuteAsync(plan, context.Access, cancellationToken);
+        var result = await executor.ExecuteAsync(plan, context, cancellationToken);
         if (result.DataSet is not { } dataSet)
         {
             return ToolExecutionResult.Failure(result.Error ?? "Запрос не вернул набор данных.");

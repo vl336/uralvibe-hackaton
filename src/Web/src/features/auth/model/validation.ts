@@ -1,6 +1,13 @@
 import { ApiError } from '@/shared/api';
 
-export type AuthFieldName = 'name' | 'email' | 'password' | 'passwordConfirmation' | 'consent';
+export type AuthFieldName =
+  | 'name'
+  | 'email'
+  | 'password'
+  | 'newPassword'
+  | 'passwordConfirmation'
+  | 'consent'
+  | 'token';
 
 export type AuthFormErrors = {
   form?: string;
@@ -93,6 +100,47 @@ export function validateRegisterInput(input: {
   return Object.keys(fields).length > 0 ? { fields } : null;
 }
 
+export function validateForgotPasswordInput(input: {
+  email: string;
+}): AuthFormErrors | null {
+  const fields: Partial<Record<AuthFieldName, string>> = {};
+  const email = input.email.trim();
+
+  if (!email) {
+    fields.email = 'Укажите почту.';
+  } else if (email.length > 320) {
+    fields.email = 'Почта должна содержать не более 320 символов.';
+  } else if (!EMAIL_PATTERN.test(email)) {
+    fields.email = 'Укажите корректный адрес почты.';
+  }
+
+  return Object.keys(fields).length > 0 ? { fields } : null;
+}
+
+export function validateResetPasswordInput(input: {
+  token: string;
+  newPassword: string;
+  passwordConfirmation: string;
+}): AuthFormErrors | null {
+  if (!input.token.trim()) {
+    return { form: 'Ссылка для сброса пароля недействительна или отсутствует.' };
+  }
+
+  const fields: Partial<Record<AuthFieldName, string>> = {};
+
+  if (input.newPassword.trim().length === 0) {
+    fields.newPassword = 'Укажите новый пароль.';
+  } else if (input.newPassword.length < 12 || input.newPassword.length > 128) {
+    fields.newPassword = 'Пароль должен содержать от 12 до 128 символов.';
+  }
+
+  if (input.newPassword !== input.passwordConfirmation) {
+    fields.passwordConfirmation = 'Пароли должны совпадать.';
+  }
+
+  return Object.keys(fields).length > 0 ? { fields } : null;
+}
+
 export function mapAuthApiError(error: unknown): AuthFormErrors {
   if (error instanceof ApiError) {
     if (error.errors) {
@@ -106,6 +154,10 @@ export function mapAuthApiError(error: unknown): AuthFormErrors {
         const key = rawKey.toLowerCase();
         if (key === 'email' || key === 'password' || key === 'name') {
           fields[key] = message;
+        } else if (key === 'newpassword') {
+          fields.newPassword = message;
+        } else if (key === 'token') {
+          fields.token = message;
         } else {
           extraMessages.push(message);
         }
@@ -133,6 +185,12 @@ export function mapAuthApiError(error: unknown): AuthFormErrors {
       case 'UNAUTHENTICATED':
       case 'INVALID_REFRESH_SESSION':
         return { form: 'Сессия истекла. Войдите снова.' };
+      case 'INVALID_OR_EXPIRED_RESET_TOKEN':
+        return { form: 'Ссылка для сброса пароля недействительна или устарела.' };
+      case 'EMAIL_NOT_CONFIRMED':
+        return { form: 'Подтвердите почту, перейдя по ссылке из письма.' };
+      case 'INVALID_OR_EXPIRED_CONFIRMATION_TOKEN':
+        return { form: 'Ссылка для подтверждения почты недействительна или устарела.' };
     }
 
     if (error.status === 403) {
@@ -153,4 +211,8 @@ export function mapAuthApiError(error: unknown): AuthFormErrors {
   }
 
   return { form: 'Произошла непредвиденная ошибка. Попробуйте ещё раз.' };
+}
+
+export function hasAuthErrorCode(error: unknown, code: string): boolean {
+  return error instanceof ApiError && error.code === code;
 }
