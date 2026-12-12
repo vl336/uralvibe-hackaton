@@ -97,9 +97,10 @@ internal static class DependencyInjection
         services.AddScoped<IPasswordHasher<UserAccount>, PasswordHasher<UserAccount>>();
         services.AddScoped<TokenIssuer>();
         services.AddScoped<IEmailSender, MailKitEmailSender>();
-        services.AddSingleton<PasswordResetEmailQueue>();
-        services.AddSingleton<IPasswordResetEmailQueue>(provider => provider.GetRequiredService<PasswordResetEmailQueue>());
-        services.AddHostedService<PasswordResetEmailWorker>();
+        services.AddSingleton<EmailDispatchQueue>();
+        services.AddSingleton<IPasswordResetEmailQueue>(provider => provider.GetRequiredService<EmailDispatchQueue>());
+        services.AddSingleton<IEmailConfirmationQueue>(provider => provider.GetRequiredService<EmailDispatchQueue>());
+        services.AddHostedService<EmailDispatchWorker>();
         return services;
     }
 }

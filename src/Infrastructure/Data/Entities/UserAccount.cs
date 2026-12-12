@@ -12,4 +12,5 @@ public sealed class UserAccount
     public string Role { get; set; } = UserRole;
     public string Status { get; set; } = "active";
     public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset? EmailConfirmedAt { get; set; }
 }
