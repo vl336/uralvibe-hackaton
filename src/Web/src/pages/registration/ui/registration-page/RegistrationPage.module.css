@@ -1,0 +1,9 @@
+.consent {
+  gap: 12px;
+  line-height: 17px;
+}
+
+.consent u {
+  text-decoration-thickness: from-font;
+  text-underline-position: from-font;
+}

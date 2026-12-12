@@ -1,4 +1,6 @@
 import { lazy, Suspense } from 'react';
+import { BrowserRouter } from 'react-router';
+import { AppRouter } from '../../routes/router';
 
 const UiKitPreview = import.meta.env.DEV
   && new URLSearchParams(window.location.search).has('ui-kit')
@@ -15,8 +17,8 @@ export function App() {
   }
 
   return (
-    <main>
-      <h1>Metron</h1>
-    </main>
+    <BrowserRouter>
+      <AppRouter />
+    </BrowserRouter>
   );
 }
