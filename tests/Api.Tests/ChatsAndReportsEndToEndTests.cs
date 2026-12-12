@@ -13,7 +13,6 @@ using HrAssistant.Features.IdentityAccess.Configs;
 using HrAssistant.Features.Reports.Contracts;
 using HrAssistant.Features.Reports.DTOs.Requests;
 using HrAssistant.Features.Reports.DTOs.Responses;
-using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.Sqlite;
@@ -41,8 +40,8 @@ public sealed partial class ChatsAndReportsEndToEndTests : IAsyncLifetime
         await sqliteConnection.OpenAsync();
         factory = new TestWebApplicationFactory(sqliteConnection);
 
-        // Приложение стартует на SQLite. Для фильтра локального режима указываем подключение после старта.
-        factory.Services.GetRequiredService<IConfiguration>()["ConnectionStrings:Application"] = "test";
+        // В Development подключение указываем после старта, чтобы Evolve не запускал миграции PostgreSQL на SQLite.
+        factory.Services.GetRequiredService<IConfiguration>()["ConnectionStrings:Application"] = sqliteConnection.ConnectionString;
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<HrAssistantDbContext>();
         await db.Database.EnsureCreatedAsync();
@@ -249,15 +248,53 @@ public sealed partial class ChatsAndReportsEndToEndTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Production_BlocksAnalytics()
+    public async Task Production_AllowsHrAndRevokesAccessForTheSameTokenAfterRoleChange()
     {
         await using var production = new TestWebApplicationFactory(sqliteConnection, "Production");
-        using var productionClient = production.CreateClient();
-        productionClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", IssueJwt(userAId));
-        using var reportResponse = await productionClient.GetAsync("/api/reports/rpt_private");
-        Assert.Equal(HttpStatusCode.Forbidden, reportResponse.StatusCode);
-        using var chatResponse = await productionClient.PostAsJsonAsync("/api/analytics-agent/chat", new { question = "Тест" });
-        Assert.Equal(HttpStatusCode.Forbidden, chatResponse.StatusCode);
+        using var client = production.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", IssueJwt(userAId));
+        var result = await CompleteChartAsync(client);
+        var conversation = $"/api/analytics-agent/conversations/{result.GetProperty("conversationId").GetGuid()}";
+        var report = $"/api/reports/{result.GetProperty("reportId").GetString()}";
+
+        using var history = await client.GetAsync(conversation);
+        using var snapshot = await client.GetAsync(report);
+        Assert.Equal(HttpStatusCode.OK, history.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, snapshot.StatusCode);
+
+        await SetAccessRoleAsync(userAId, "MEMBER");
+        await AssertWorkspaceDeniedAsync(client, conversation, report, HttpStatusCode.Forbidden);
+        using var anonymous = production.CreateClient();
+        await AssertWorkspaceDeniedAsync(anonymous, conversation, report, HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
+    public async Task Production_RequiresValidSubjectAndDatabaseBeforeLookingUpTheProfile()
+    {
+        await using var emptyDatabase = new SqliteConnection("DataSource=:memory:");
+        await using var production = new TestWebApplicationFactory(emptyDatabase, "Production");
+        production.Services.GetRequiredService<IConfiguration>()["ConnectionStrings:Application"] = "";
+        using var client = production.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", IssueJwt(Guid.Empty));
+        using var invalidSubject = await client.GetAsync("/api/analytics-agent/conversations");
+        Assert.Equal(HttpStatusCode.Unauthorized, invalidSubject.StatusCode);
+
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", IssueJwt(userAId));
+        await AssertWorkspaceDeniedAsync(client, "/api/analytics-agent/conversations", "/api/reports/rpt_private",
+            HttpStatusCode.ServiceUnavailable);
+    }
+
+    private static async Task AssertWorkspaceDeniedAsync(
+        HttpClient client, string conversation, string report, HttpStatusCode expected)
+    {
+        using var chat = await client.PostAsJsonAsync("/api/analytics-agent/chat", new { question = "Численность" });
+        using var history = await client.GetAsync(conversation);
+        using var snapshot = await client.GetAsync(report);
+        using var refresh = await client.PostAsync($"{report}/refresh", null);
+        Assert.Equal(expected, chat.StatusCode);
+        Assert.Equal(expected, history.StatusCode);
+        Assert.Equal(expected, snapshot.StatusCode);
+        Assert.Equal(expected, refresh.StatusCode);
     }
 
     [Fact]
@@ -410,7 +447,7 @@ public sealed partial class ChatsAndReportsEndToEndTests : IAsyncLifetime
             {
                 config.AddInMemoryCollection(new Dictionary<string, string?>
                 {
-                    ["ConnectionStrings:Application"] = string.Empty,
+                    ["ConnectionStrings:Application"] = environment == "Development" ? "" : connection.ConnectionString,
                     ["Identity:Issuer"] = "metron-test",
                     ["Identity:Audience"] = "metron-test",
                     ["Identity:SigningKey"] = TestSigningKey,
@@ -425,7 +462,6 @@ public sealed partial class ChatsAndReportsEndToEndTests : IAsyncLifetime
                 services.RemoveAll<HrAssistantDbContext>();
                 services.AddDbContext<HrAssistantDbContext>(options => options.UseSqlite(connection));
 
-                services.AddSingleton<IStartupFilter, LoopbackTestRequests>();
                 services.RemoveAll<IAiAgent>();
                 services.AddSingleton<IAiAgent>(FakeAgent);
 
@@ -433,19 +469,6 @@ public sealed partial class ChatsAndReportsEndToEndTests : IAsyncLifetime
                 services.AddSingleton<IAnalyticsQueryRunner>(FakeQueryRunner);
             });
         }
-    }
-
-    private sealed class LoopbackTestRequests : IStartupFilter
-    {
-        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
-        {
-            app.Use(async (context, proceed) =>
-            {
-                context.Connection.RemoteIpAddress = IPAddress.Loopback;
-                await proceed(context);
-            });
-            next(app);
-        };
     }
 
     private sealed class FakeAiAgent : IAiAgent

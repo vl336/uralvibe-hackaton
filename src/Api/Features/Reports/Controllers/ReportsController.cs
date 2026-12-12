@@ -1,4 +1,3 @@
-using HrAssistant.Api.Features.Common.Services;
 using HrAssistant.Features.IdentityAccess.Constants;
 using HrAssistant.Features.Reports.Commands;
 using HrAssistant.Features.Reports.DTOs.Requests;
@@ -13,9 +12,9 @@ namespace HrAssistant.Features.Reports.Controllers;
 
 [ApiController]
 [Authorize(Policy = IdentityPolicies.Analytics)]
-[ServiceFilter<LocalWorkspace>]
 [ResponseCache(Location = ResponseCacheLocation.None, NoStore = true)]
 [Route("api/reports")]
+[ProducesResponseType(StatusCodes.Status401Unauthorized)]
 [ProducesResponseType(StatusCodes.Status403Forbidden)]
 [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable)]
 public sealed class ReportsController(ISender sender) : ControllerBase
