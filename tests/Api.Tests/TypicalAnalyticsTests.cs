@@ -13,7 +13,7 @@ using Xunit;
 
 namespace Api.Tests;
 
-public sealed class TypicalAnalyticsTests
+public sealed partial class TypicalAnalyticsTests
 {
     // Only the provider is scripted. Native JSON binding, agent, access checks, SQLite and rendering are real.
     public static IEnumerable<object[]> Questions() => new EvaluationSuite().Select([]).Select(c => new object[] { c.Id });

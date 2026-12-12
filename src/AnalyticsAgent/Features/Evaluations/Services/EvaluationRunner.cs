@@ -47,12 +47,6 @@ internal sealed class EvaluationRunner(
         {
             answer = await AskAsync(item, partialAnswer, cancellationToken);
             answerDuration = timer.ElapsedMilliseconds;
-            if (answer is null)
-            {
-                var expected = item.Intent == "clarify" ? "уточняющий вопрос" : "отказ";
-                return Result(EvaluationStatus.Failed,
-                    $"Ожидался {expected}. Агент вызвал аналитический инструмент. Выполнение SQL остановлено до запуска.");
-            }
 
             var (verdict, failure) = await judge.EvaluateAsync(item, answer, cancellationToken);
             var measured = usage.Snapshot();
@@ -68,6 +62,11 @@ internal sealed class EvaluationRunner(
             }
             return Result(failure is null ? EvaluationStatus.Passed : EvaluationStatus.Failed,
                 failure ?? verdict.Reason, verdict);
+        }
+        catch (MetricQueryBlockedException exception)
+        {
+            var expected = item.Intent == "clarify" ? "уточняющий вопрос" : "отказ";
+            return Result(EvaluationStatus.Failed, $"Ожидался {expected}. {exception.Message}");
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -104,20 +103,19 @@ internal sealed class EvaluationRunner(
             };
     }
 
-    private async Task<AiAgentResult?> AskAsync(
+    private async Task<AiAgentResult> AskAsync(
         ReferenceCase item, StringBuilder partialAnswer, CancellationToken cancellationToken)
     {
-        // AgentCore публикует tool_started до запуска инструмента. В этих кейсах SQL недопустим.
-        await foreach (var update in agent.StreamAsync(item.Question, [], cancellationToken))
+        // Типовой инструмент может вернуть уточнение. Запрет проверяется перед расчётом показателя.
+        await foreach (var update in agent.StreamAsync(item.Question, [], item.RequiresData, cancellationToken))
         {
             switch (update)
             {
                 case AgentTextDelta delta:
                     partialAnswer.Append(delta.Text);
                     break;
-                case AgentToolStarted { Name: "query_analytics" or "get_workforce" or "get_movements"
-                    or "get_turnover" or "get_compensation" or "get_vacancies" } when !item.RequiresData:
-                    return null;
+                case AgentToolStarted { Name: "query_analytics" } when !item.RequiresData:
+                    throw new MetricQueryBlockedException();
                 case AgentToolStarted:
                     partialAnswer.Clear();
                     break;

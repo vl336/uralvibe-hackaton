@@ -19,10 +19,15 @@ internal sealed class SqlQueryExecutor(
     IOptions<DatabaseConfig> configOptions,
     ILogger<SqlQueryExecutor> logger)
 {
+    public Task<SqlQueryResult> ExecuteAsync(
+        AnalyticsPlan plan, ToolExecutionContext context, CancellationToken cancellationToken) =>
+        ExecuteAsync(plan, context.Access, cancellationToken, context.AllowMetricQueries);
+
     public async Task<SqlQueryResult> ExecuteAsync(
         AnalyticsPlan plan,
         AnalyticsAccess access,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool allowMetricQueries = true)
     {
         try
         {
@@ -36,6 +41,11 @@ internal sealed class SqlQueryExecutor(
             using var connection = connectionFactory.Open(cancellationToken);
             if (plan.ResolveOrganization && await IsAmbiguousAsync(plan, access, schema, connection, cancellationToken))
                 return new SqlQueryResult(null, null, Clarification: "Какое предприятие и подразделение вы имеете в виду?");
+            if (!allowMetricQueries)
+            {
+                throw new MetricQueryBlockedException();
+            }
+
             using var command = connection.CreateCommand();
             var parameters = new QueryParameters(command);
             command.CommandText = new AggregateQueryBuilder(plan, access, parameters).Build(configOptions.Value.MaxRows);

@@ -34,9 +34,16 @@ internal sealed class AgentCore(
         throw new AgentException("Поток агента завершился без результата.", 502);
     }
 
+    public IAsyncEnumerable<AgentStreamEvent> StreamAsync(
+        string question,
+        IReadOnlyList<ConversationTurn> history,
+        CancellationToken cancellationToken) =>
+        StreamAsync(question, history, allowMetricQueries: true, cancellationToken);
+
     public async IAsyncEnumerable<AgentStreamEvent> StreamAsync(
         string question,
         IReadOnlyList<ConversationTurn> history,
+        bool allowMetricQueries,
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -50,7 +57,7 @@ internal sealed class AgentCore(
         using var trace = traces.StartAgent(question.Trim(), cancellationToken);
         var traceContext = trace?.Context ?? default;
 
-        var context = new ToolExecutionContext(access);
+        var context = new ToolExecutionContext(access, allowMetricQueries);
         var conversation = new AgentConversation(question, history);
         var dataSets = new List<QueryDataSet>();
         var toolCallCount = 0;
