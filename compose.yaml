@@ -45,6 +45,7 @@ services:
       AnalyticsAgent__Pricing__Unit: ${AnalyticsAgent__Pricing__Unit:-}
       AnalyticsAgent__Pricing__PerCall: ${AnalyticsAgent__Pricing__PerCall:-}
       AnalyticsAgent__Pricing__InputPerMillion: ${AnalyticsAgent__Pricing__InputPerMillion:-}
+      AnalyticsAgent__Pricing__CachedInputPerMillion: ${AnalyticsAgent__Pricing__CachedInputPerMillion:-}
       AnalyticsAgent__Pricing__OutputPerMillion: ${AnalyticsAgent__Pricing__OutputPerMillion:-}
       AnalyticsAgent__Pricing__LimitPerQuestion: ${AnalyticsAgent__Pricing__LimitPerQuestion:-}
       Usage__Judge__Enabled: ${Usage__Judge__Enabled:-true}

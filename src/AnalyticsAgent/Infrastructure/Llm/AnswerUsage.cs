@@ -12,10 +12,12 @@ internal sealed class AnswerUsage(IOptions<PricingConfig> options) : IAnswerUsag
     private int calls;
     private int measured;
     private int input;
+    private int cachedInput;
     private int output;
-    private bool ChargesForTokens => prices.InputPerMillion > 0m || prices.OutputPerMillion > 0m;
+    private bool ChargesForTokens =>
+        prices.InputPerMillion > 0m || prices.CachedInputPerMillion > 0m || prices.OutputPerMillion > 0m;
 
-    public void Reset() => calls = measured = input = output = 0;
+    public void Reset() => calls = measured = input = cachedInput = output = 0;
 
     public void StartCall()
     {
@@ -38,8 +40,13 @@ internal sealed class AnswerUsage(IOptions<PricingConfig> options) : IAnswerUsag
             measured++;
         }
         input += current.InputTokenCount - (previous?.InputTokenCount ?? 0);
+        cachedInput += CachedTokens(current) - CachedTokens(previous);
         output += current.OutputTokenCount - (previous?.OutputTokenCount ?? 0);
     }
+
+    private static int CachedTokens(ChatTokenUsage? usage) =>
+        usage?.InputTokenDetails?.CachedTokenCount is int cached && cached >= 0 && cached <= usage.InputTokenCount
+            ? cached : 0;
 
     public ModelUsage Snapshot() => new(
         calls, measured == calls ? input : null, measured == calls ? output : null,
@@ -54,7 +61,8 @@ internal sealed class AnswerUsage(IOptions<PricingConfig> options) : IAnswerUsag
 
         // Не выдаём неполную сумму за стоимость всех раундов.
         if (measured != calls) return null;
-        return fixedCost.GetValueOrDefault()
-            + (input * prices.InputPerMillion + output * prices.OutputPerMillion) / 1_000_000m;
+        var cachedRate = prices.CachedInputPerMillion ?? prices.InputPerMillion;
+        var inputCost = (input - cachedInput) * prices.InputPerMillion + cachedInput * cachedRate;
+        return fixedCost.GetValueOrDefault() + (inputCost + output * prices.OutputPerMillion) / 1_000_000m;
     }
 }
