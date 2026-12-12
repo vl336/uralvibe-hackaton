@@ -10,4 +10,12 @@ public sealed class AnalyticsRun
     public string? ErrorMessage { get; set; }
     public DateTimeOffset StartedAt { get; set; }
     public DateTimeOffset? FinishedAt { get; set; }
+    public int? LlmCalls { get; set; }
+    public int? InputTokens { get; set; }
+    public int? OutputTokens { get; set; }
+    public decimal? Cost { get; set; }
+    public string? CostUnit { get; set; }
+    public decimal? CostLimit { get; set; }
+    public long? DurationMs { get; set; }
+    public string? TypicalQuestionId { get; set; }
 }

@@ -127,6 +127,8 @@ public sealed class HrAssistantDbContext(DbContextOptions<HrAssistantDbContext> 
         modelBuilder.Entity<AnalyticsRun>(entity =>
         {
             entity.ToTable("analytics_runs", "public");
+            entity.Property(run => run.CostUnit).HasMaxLength(24);
+            entity.Property(run => run.TypicalQuestionId).HasMaxLength(64);
             entity.HasKey(run => run.Id);
             entity.HasIndex(run => new { run.ConversationId, run.StartedAt }, "ix_analytics_runs_conversation");
             entity.HasOne<Conversation>().WithMany().HasForeignKey(run => run.ConversationId)

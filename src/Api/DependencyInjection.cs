@@ -2,6 +2,7 @@ using HrAssistant.Api.Features.Common.Interfaces;
 using HrAssistant.Api.Features.Common.Services;
 using HrAssistant.Data.Contexts;
 using HrAssistant.Features.AnalyticsAgent;
+using HrAssistant.Features.Evaluations;
 using HrAssistant.Features.Reports;
 using HrAssistant.Features.Speech;
 using Microsoft.EntityFrameworkCore;
@@ -21,6 +22,7 @@ internal static class DependencyInjection
         services.AddDbContext<HrAssistantDbContext>(options =>
             options.UseNpgsql(applicationDb).UseSnakeCaseNamingConvention());
         services.AddAgentChat();
+        services.AddTypicalQuestions();
         services.AddReports();
         services.AddSpeech();
         return services.AddAnalyticsAgent("AnalyticsAgent", "Langfuse");

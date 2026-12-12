@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using HrAssistant.Api.Features.Common.Contracts;
+using HrAssistant.Features.Common.Contracts;
 
 namespace HrAssistant.Features.AnalyticsAgent.DTOs.Responses;
 
@@ -15,6 +16,9 @@ internal sealed record CompletedResponse(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? RunId = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ReportId = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? PrimaryDataSetId = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ChartSpec? ChartSpec = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ChartSpec? ChartSpec = null,
+    ModelUsage? Usage = null,
+    long? DurationMs = null,
+    string? TypicalQuestionId = null);
 
 internal sealed record ChartResponse(string Id, ChartSpec ChartSpec, ChartData Data);

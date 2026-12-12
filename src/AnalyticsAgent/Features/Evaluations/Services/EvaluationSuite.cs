@@ -1,11 +1,14 @@
 using System.Text.Json;
+using HrAssistant.Features.Common.Contracts;
+using HrAssistant.Features.Common.Helpers;
 using HrAssistant.Features.Evaluations.Models;
 
 namespace HrAssistant.Features.Evaluations.Services;
 
-internal sealed class EvaluationSuite
+internal sealed class EvaluationSuite : ITypicalQuestions
 {
     private readonly ReferenceCase[] cases;
+    private readonly Dictionary<string, string> idsByQuestion = new(StringComparer.Ordinal);
 
     public EvaluationSuite()
     {
@@ -25,8 +28,11 @@ internal sealed class EvaluationSuite
             {
                 throw new InvalidDataException($"Некорректный эталон для вопроса {item.Id}.");
             }
+            idsByQuestion.TryAdd(QuestionNormalizer.Normalize(item.Question), item.Id);
         }
     }
+
+    public string? FindId(string question) => idsByQuestion.GetValueOrDefault(QuestionNormalizer.Normalize(question));
 
     private static bool HasReference(ReferenceCase item) => item.Intent switch
     {
