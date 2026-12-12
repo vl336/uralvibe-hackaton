@@ -47,7 +47,7 @@ internal sealed class EvaluationRunner(
             {
                 var expected = item.Intent == "clarify" ? "уточняющий вопрос" : "отказ";
                 return Result(EvaluationStatus.Failed,
-                    $"Ожидался {expected}. Агент вызвал query_analytics. Выполнение SQL остановлено до запуска.");
+                    $"Ожидался {expected}. Агент вызвал аналитический инструмент. Выполнение SQL остановлено до запуска.");
             }
 
             var (verdict, failure) = await judge.EvaluateAsync(item, answer, cancellationToken);
@@ -98,7 +98,8 @@ internal sealed class EvaluationRunner(
                 case AgentTextDelta delta:
                     partialAnswer.Append(delta.Text);
                     break;
-                case AgentToolStarted { Name: "query_analytics" } when !item.RequiresData:
+                case AgentToolStarted { Name: "query_analytics" or "get_workforce" or "get_movements"
+                    or "get_turnover" or "get_compensation" or "get_vacancies" } when !item.RequiresData:
                     return null;
                 case AgentToolStarted:
                     partialAnswer.Clear();

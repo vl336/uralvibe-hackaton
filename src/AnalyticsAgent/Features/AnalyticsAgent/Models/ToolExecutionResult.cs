@@ -8,7 +8,8 @@ internal sealed record ToolExecutionResult(
     QueryDataSet? DataSet = null,
     string? Clarification = null,
     bool Succeeded = true,
-    object? AnswerPayload = null)
+    object? AnswerPayload = null,
+    string? DirectAnswer = null)
 {
     public static ToolExecutionResult Failure(string message) =>
         new(new { error = message }, Succeeded: false);
@@ -19,4 +20,5 @@ internal sealed record ToolRunResult(
     ToolChatMessage AnswerMessage,
     QueryDataSet? DataSet,
     string? Clarification,
-    bool Succeeded);
+    bool Succeeded,
+    string? DirectAnswer);

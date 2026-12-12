@@ -29,6 +29,10 @@ internal static class AnalyticsPlanValidator
             throw new SqlValidationException("Проверьте поля группировки, фильтры и число строк.");
         }
 
+        if (plan.ShareCategory is not null && (plan.Metric != "headcount_share"
+            || !plan.GroupBy.SequenceEqual(["personnel_category"]) || plan.ShareCategory.Length is 0 or > 160))
+            throw new SqlValidationException("Целевая категория допускается только при расчёте доли по категориям.");
+
         if (!IsDate(plan.StartDate) || !IsDate(plan.EndDate)
             || plan.EndDate is not null && string.CompareOrdinal(plan.StartDate, plan.EndDate) > 0)
         {

@@ -45,9 +45,9 @@ internal sealed class ToolRegistry
         }
     }
 
-    public IReadOnlyList<ChatTool> GetDefinitions(ToolExecutionContext context) =>
+    public IReadOnlyList<ChatTool> GetDefinitions(ToolExecutionContext context, bool includeCatalogDetails) =>
         toolsByName.Values
-            .Where(tool => tool.IsAvailable(context))
+            .Where(tool => tool.IsAvailable(context) && (includeCatalogDetails || !tool.CatalogDetails))
             .Select(tool => tool.Definition)
             .ToArray();
 

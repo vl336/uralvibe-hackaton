@@ -1,0 +1,123 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using HrAssistant.Features.AnalyticsAgent.Helpers;
+using HrAssistant.Features.AnalyticsAgent.Models;
+using HrAssistant.Features.AnalyticsAgent.Services;
+using HrAssistant.Features.AnalyticsAgent.Services.DataAccess;
+
+namespace HrAssistant.Features.AnalyticsAgent.Tools;
+
+internal sealed class TypicalAnalyticsTools(SqlQueryExecutor executor, SemanticCatalog catalog)
+{
+    public Task<ToolExecutionResult> Workforce(WorkforceMeasure measure, WorkforceBreakdown breakdown,
+        TypicalFilter[] filters, DateOnly? start, DateOnly? end, int? top, TypicalPresentation presentation,
+        ToolExecutionContext context, CancellationToken token)
+    {
+        string[] groups = breakdown switch
+        {
+            WorkforceBreakdown.Total => [],
+            WorkforceBreakdown.Monthly => ["report_date"],
+            WorkforceBreakdown.YearEnds => ["year"],
+            WorkforceBreakdown.Grade => ["grade"],
+            WorkforceBreakdown.PersonnelCategory => ["personnel_category"],
+            WorkforceBreakdown.Units => ["enterprise", "shop", "organization_unit"],
+            _ => throw new ArgumentException("Неизвестный разрез.", "arguments")
+        };
+        if (breakdown is WorkforceBreakdown.Monthly or WorkforceBreakdown.YearEnds
+            || measure == WorkforceMeasure.AverageMonthlyHeadcount)
+        {
+            if (start is null || end is null) return ClarifyPeriod();
+        }
+        else if (start.HasValue && end.HasValue && start != end)
+        {
+            return Failure("Для среза укажите одну дату, для динамики выберите Monthly или YearEnds.");
+        }
+
+        if (measure == WorkforceMeasure.HeadcountShare && breakdown != WorkforceBreakdown.PersonnelCategory)
+            return Failure("Для доли категории выберите разбивку PersonnelCategory.");
+        if (measure == WorkforceMeasure.AverageMonthlyHeadcount && breakdown is WorkforceBreakdown.Monthly or WorkforceBreakdown.YearEnds)
+            return Failure("Для ряда снимков выберите Headcount.");
+        return Run(Key(measure), groups, filters, start, end, top, presentation, context, token,
+            units: breakdown == WorkforceBreakdown.Units);
+    }
+
+    public Task<ToolExecutionResult> Movements(MovementMeasure measure, TypicalFilter[] filters,
+        DateOnly? start, DateOnly? end, TypicalPresentation presentation, ToolExecutionContext context, CancellationToken token) =>
+        start is null || end is null ? ClarifyPeriod() :
+        Run(Key(measure), measure == MovementMeasure.TerminationReasonShare ? ["termination_reason"] : [],
+            filters, start, end, null, presentation, context, token);
+
+    public Task<ToolExecutionResult> Turnover(TypicalFilter[] filters, bool whole_company,
+        DateOnly? start, DateOnly? end, TypicalPresentation presentation, ToolExecutionContext context, CancellationToken token)
+    {
+        var scoped = filters?.Any(f => f?.Field is TypicalFilterField.Division or TypicalFilterField.Enterprise
+            or TypicalFilterField.Shop or TypicalFilterField.Unit) == true;
+        if (start is null || end is null || !scoped && !whole_company)
+            return Task.FromResult(RequestClarificationTool.Execute("За какой период и по какому подразделению или предприятию рассчитать текучесть? Можно выбрать всю компанию."));
+        if (scoped && whole_company) return Failure("Выберите либо организационный фильтр, либо всю компанию.");
+        return Run("turnover_rate", [], filters, start, end, null, presentation, context, token);
+    }
+
+    public Task<ToolExecutionResult> Compensation(PayMeasure measure, TypicalFilter[] filters, DateOnly? as_of,
+        bool by_grade, TypicalPresentation presentation, ToolExecutionContext context, CancellationToken token) =>
+        Run(Key(measure), by_grade ? ["grade"] : [], filters, null, as_of, null, presentation, context, token);
+
+    public Task<ToolExecutionResult> Vacancies(VacancyMeasure measure, TypicalFilter[] filters, bool by_enterprise,
+        DateOnly? start, DateOnly? end, TypicalPresentation presentation, ToolExecutionContext context, CancellationToken token)
+    {
+        if (measure == VacancyMeasure.OpenVacancyCount && (start.HasValue || end.HasValue))
+            return Failure("OpenVacancyCount показывает текущие открытые вакансии.");
+        if (measure != VacancyMeasure.OpenVacancyCount && (start is null || end is null)) return ClarifyPeriod();
+        string[] groups = measure == VacancyMeasure.ClosedVacancySourceShare ? ["vacancy_source"] : [];
+        if (by_enterprise && groups.Length > 0) return Failure("Для разреза сразу по предприятию и источнику используйте общий инструмент.");
+        return Run(Key(measure), by_enterprise ? ["enterprise"] : groups, filters, start, end, null, presentation, context, token);
+    }
+
+    private async Task<ToolExecutionResult> Run(string metric, string[] groups, TypicalFilter[]? filters,
+        DateOnly? start, DateOnly? end, int? top, TypicalPresentation presentation, ToolExecutionContext context,
+        CancellationToken token, bool units = false)
+    {
+        if (!Enum.IsDefined(presentation)) return ToolExecutionResult.Failure("Неизвестный формат ответа.");
+        if (filters is null || filters.Length > 12 || filters.Any(f => f is null || !Enum.IsDefined(f.Field)
+            || string.IsNullOrWhiteSpace(f.Value) || f.Value.Length > 160))
+            return ToolExecutionResult.Failure("Проверьте фильтры типового запроса.");
+
+        var conditions = new List<AnalyticsFilter>();
+        string? shareCategory = null;
+        foreach (var filter in filters)
+        {
+            var value = filter.Value.Trim();
+            if (filter.Field == TypicalFilterField.Enterprise && catalog.Dimensions.TryGetValue("enterprise", out var enterprise)
+                && enterprise["aliases"] is JsonObject aliases)
+                value = aliases.FirstOrDefault(a => a.Key.Equals(value, StringComparison.OrdinalIgnoreCase)
+                    || a.Value is JsonArray terms && terms.GetValues<string>().Contains(value, StringComparer.OrdinalIgnoreCase)).Key ?? value;
+
+            if (metric == "headcount_share" && filter.Field == TypicalFilterField.PersonnelCategory)
+            {
+                if (shareCategory is not null || !catalog.Tables.TryGetValue("d_cat", out var categories)
+                    || categories["dictionary"]?["values"]?[value]?.GetValue<string>() is not { } label)
+                    return ToolExecutionResult.Failure("Укажите один известный код категории для доли.");
+                shareCategory = label;
+            }
+            else conditions.Add(new(Key(filter.Field), value));
+        }
+        if (units) conditions.Add(new("organization_level", "4"));
+        var plan = new AnalyticsPlan(metric, groups, conditions.ToArray(), Iso(start), Iso(end), top)
+        {
+            ShareCategory = shareCategory, ResolveOrganization = true
+        };
+        var result = await executor.ExecuteAsync(plan, context.Access, token);
+        if (result.Clarification is { } clarification) return RequestClarificationTool.Execute(clarification);
+        if (result.DataSet is not { } data) return ToolExecutionResult.Failure(result.Error ?? "Нет результата запроса.");
+        context.ExecutedSql.Add(data.Sql);
+        return new ToolExecutionResult(new { dataSetId = data.DataSetId, data }, data,
+            DirectAnswer: TypicalAnswer.Format(plan, data, presentation));
+    }
+
+    private static string Key<T>(T value) where T : struct, Enum =>
+        Enum.IsDefined(value) ? JsonNamingPolicy.SnakeCaseLower.ConvertName(value.ToString()) : throw new ArgumentException("Неизвестный показатель.", "arguments");
+    private static string? Iso(DateOnly? date) => date?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+    private static Task<ToolExecutionResult> Failure(string error) => Task.FromResult(ToolExecutionResult.Failure(error));
+    private static Task<ToolExecutionResult> ClarifyPeriod() =>
+        Task.FromResult(RequestClarificationTool.Execute("За какой период нужен расчёт?"));
+}

@@ -35,11 +35,13 @@ internal sealed class AggregateQueryBuilder(AnalyticsPlan plan, AnalyticsAccess 
         var date = showDate && !plan.GroupBy.Contains("report_date") ? ", as_of AS report_date" : "";
         var value = metric == "average_monthly_headcount" ? "ROUND(value, 1)" : "value";
         var alias = details.Contains("share_pct", StringComparison.Ordinal) ? "quantity" : metric;
-        return $"""
+        var result = $"""
             SELECT {Prefix()}{value} AS {alias}{date}{details}, MIN(population) OVER () AS __minimum
             FROM ({grouped}) AS groups_result
-            ORDER BY {order} LIMIT {limit}
             """;
+        if (plan.ShareCategory is not null)
+            result = $"SELECT * FROM ({result}) WHERE personnel_category = {parameters.Bind(plan.ShareCategory)}";
+        return $"{result} ORDER BY {(plan.ShareCategory is null ? order : "personnel_category")} LIMIT {limit}";
     }
 
     private string Aggregate(string metric, string[] dimensions)
