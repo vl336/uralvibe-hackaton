@@ -2,6 +2,7 @@ using HrAssistant.Features.Common.Contracts;
 using HrAssistant.Features.Common.Exceptions;
 using HrAssistant.Infrastructure.Llm.Configs;
 using Microsoft.Extensions.Options;
+using OpenAI.Chat;
 
 namespace HrAssistant.Infrastructure.Llm;
 
@@ -12,12 +13,13 @@ internal sealed class AnswerUsage(IOptions<PricingConfig> options) : IAnswerUsag
     private int measured;
     private int input;
     private int output;
+    private bool ChargesForTokens => prices.InputPerMillion > 0m || prices.OutputPerMillion > 0m;
 
     public void Reset() => calls = measured = input = output = 0;
 
     public void StartCall()
     {
-        if (prices.LimitPerQuestion is { } limit)
+        if (prices.LimitPerQuestion is { } limit && (ChargesForTokens || prices.PerCall > 0m))
         {
             var spent = Cost();
             if (spent is null || spent >= limit || spent + prices.PerCall.GetValueOrDefault() > limit)
@@ -28,11 +30,15 @@ internal sealed class AnswerUsage(IOptions<PricingConfig> options) : IAnswerUsag
         calls++;
     }
 
-    public void RecordTokens(int inputTokens, int outputTokens)
+    public void RecordTokens(ChatTokenUsage current, ChatTokenUsage? previous)
     {
-        measured++;
-        input += inputTokens;
-        output += outputTokens;
+        // Сводки одного потока накопительные. Следующая заменяет предыдущую.
+        if (previous is null)
+        {
+            measured++;
+        }
+        input += current.InputTokenCount - (previous?.InputTokenCount ?? 0);
+        output += current.OutputTokenCount - (previous?.OutputTokenCount ?? 0);
     }
 
     public ModelUsage Snapshot() => new(
@@ -44,6 +50,7 @@ internal sealed class AnswerUsage(IOptions<PricingConfig> options) : IAnswerUsag
         if (calls == 0) return 0;
         var fixedCost = prices.PerCall * calls;
         if (!prices.InputPerMillion.HasValue) return fixedCost;
+        if (!ChargesForTokens) return fixedCost.GetValueOrDefault();
 
         // Не выдаём неполную сумму за стоимость всех раундов.
         if (measured != calls) return null;

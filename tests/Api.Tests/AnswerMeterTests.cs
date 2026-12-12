@@ -67,6 +67,65 @@ public sealed class AnswerMeterTests
         Assert.Equal(0.25m, usage.Cost);
     }
 
+    [Theory]
+    [InlineData(null, "0", 0)]
+    [InlineData("0.25", "1", 75)]
+    public async Task ZeroTokenRatesAllowRetriesWithoutTokenCounts(string? flat, string limit, int cents)
+    {
+        await using var mock = await StartModel(false, retryFirst: true);
+        await using var app = BuildServices(mock.Urls.Single(), "0", "0", flat, limit);
+        await using var scope = app.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<IAiAgent>().AskAsync("Численность?", CancellationToken.None);
+        var usage = scope.ServiceProvider.GetRequiredService<IAnswerUsage>().Snapshot();
+        Assert.Equal(3, usage.LlmCalls);
+        Assert.Null(usage.InputTokens);
+        Assert.Null(usage.OutputTokens);
+        Assert.Equal(cents / 100m, usage.Cost);
+        Assert.True(usage.WithinBudget);
+    }
+
+    [Fact]
+    public async Task StreamFailurePreservesTheLatestCumulativeTokenCounts()
+    {
+        const string summary = """
+            {"id":"chatcmpl-demo","object":"chat.completion.chunk","created":1,"model":"test","choices":[],
+            "usage":{"prompt_tokens":120,"completion_tokens":30,"total_tokens":150}}
+            """;
+        var extra = "data: " + summary.ReplaceLineEndings("") + "\n\ndata: invalid-json\n\n";
+        await using var mock = await StartModel(true, extraEvents: extra);
+        await using var app = BuildServices(mock.Urls.Single(), "2", "4", null);
+        await using var scope = app.CreateAsyncScope();
+        var agent = scope.ServiceProvider.GetRequiredService<IAiAgent>();
+        await Assert.ThrowsAsync<AgentException>(() => agent.AskAsync("Численность?", CancellationToken.None));
+        var usage = scope.ServiceProvider.GetRequiredService<IAnswerUsage>().Snapshot();
+        Assert.Equal(1, usage.LlmCalls);
+        Assert.Equal(120, usage.InputTokens);
+        Assert.Equal(30, usage.OutputTokens);
+        Assert.Equal(0.00036m, usage.Cost);
+    }
+
+    [Theory]
+    [InlineData(null, EvaluationStatus.Passed)]
+    [InlineData("1", EvaluationStatus.Error)]
+    public async Task UnknownFinalCostRequiresVerificationOnlyWithABudget(string? limit, EvaluationStatus status)
+    {
+        await using var mock = await StartModel(true, omitFinalUsage: true);
+        await using var app = BuildServices(mock.Urls.Single(), "2", "4", null, limit);
+        await using var scope = app.CreateAsyncScope();
+        var runner = scope.ServiceProvider.GetRequiredService<IEvaluationRunner>();
+        var report = await runner.RunAsync(["Q30"], CancellationToken.None);
+        var result = Assert.Single(report.Results);
+        Assert.Equal(status, result.Status);
+        Assert.True(result.JudgeVerdict?.MeaningMatches);
+        Assert.Equal(2, result.Usage?.LlmCalls);
+        Assert.Null(result.Usage?.Cost);
+        Assert.Null(result.Usage?.WithinBudget);
+        if (limit is not null)
+        {
+            Assert.Contains("Не удалось проверить лимит", result.Reason);
+        }
+    }
+
     [Fact]
     public async Task NormalizedReferenceQuestionMapsToItsIdWithoutModelCalls()
     {
@@ -92,12 +151,22 @@ public sealed class AnswerMeterTests
         var services = new ServiceCollection();
         services.AddSingleton<IConfiguration>(config);
         services.AddLogging();
-        services.AddAnalyticsAgent("AnalyticsAgent", "Langfuse").AddTypicalQuestions();
+        services.AddAnalyticsAgent("AnalyticsAgent", "Langfuse").AddTypicalQuestions().AddEvaluations();
+        services.AddSingleton<IJudgeClient>(new PassingJudge());
         services.AddSingleton<IAnalyticsAccessProvider>(new FixedAnalyticsAccess(AnalyticsAccess.Company));
         return services.BuildServiceProvider(validateScopes: true);
     }
 
-    private static async Task<WebApplication> StartModel(bool includeUsage, bool retryFirst = false)
+    private sealed class PassingJudge : IJudgeClient
+    {
+        public string Model => "test";
+
+        public Task<JudgeVerdict> JudgeAsync(string instructions, string input, CancellationToken cancellationToken) =>
+            Task.FromResult(new JudgeVerdict(true, true, "Ответ принят.", []));
+    }
+
+    private static async Task<WebApplication> StartModel(
+        bool includeUsage, bool retryFirst = false, bool omitFinalUsage = false, string extraEvents = "")
     {
         var builder = WebApplication.CreateSlimBuilder();
         builder.WebHost.UseUrls("http://127.0.0.1:0");
@@ -124,10 +193,11 @@ public sealed class AnswerMeterTests
             {
                 id = "chatcmpl-demo", @object = "chat.completion.chunk", created = 1, model = "test",
                 choices = new[] { new { index = 0, delta, finish_reason = first ? "tool_calls" : "stop" } },
-                usage = includeUsage ? new { prompt_tokens = 100, completion_tokens = 25, total_tokens = 125 } : null
+                usage = includeUsage && (first || !omitFinalUsage)
+                    ? new { prompt_tokens = 100, completion_tokens = 25, total_tokens = 125 } : null
             });
             http.Response.ContentType = "text/event-stream";
-            await http.Response.WriteAsync($"data: {chunk}\n\ndata: [DONE]\n\n");
+            await http.Response.WriteAsync($"data: {chunk}\n\n{extraEvents}data: [DONE]\n\n");
         });
         await app.StartAsync();
         return app;

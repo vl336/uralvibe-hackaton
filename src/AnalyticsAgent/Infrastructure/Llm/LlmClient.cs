@@ -57,7 +57,11 @@ internal sealed class LlmClient(ChatClient? chatClient, string model, int maxOut
         {
             var update = stream.Current;
             finishReason = update.FinishReason ?? finishReason;
-            tokens = update.Usage ?? tokens;
+            if (update.Usage is { } current)
+            {
+                meter.RecordTokens(current, tokens);
+                tokens = current;
+            }
 
             foreach (var toolCall in update.ToolCallUpdates)
             {
@@ -82,7 +86,6 @@ internal sealed class LlmClient(ChatClient? chatClient, string model, int maxOut
 
         if (tokens is not null)
         {
-            meter.RecordTokens(tokens.InputTokenCount, tokens.OutputTokenCount);
             trace?.SetTag("gen_ai.usage.input_tokens", tokens.InputTokenCount);
             trace?.SetTag("gen_ai.usage.output_tokens", tokens.OutputTokenCount);
         }

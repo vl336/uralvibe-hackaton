@@ -55,7 +55,14 @@ internal sealed class EvaluationRunner(
             }
 
             var (verdict, failure) = await judge.EvaluateAsync(item, answer, cancellationToken);
-            if (usage.Snapshot().WithinBudget == false)
+            var measured = usage.Snapshot();
+            if (measured is { CostLimit: not null, WithinBudget: null })
+            {
+                return Result(EvaluationStatus.Error,
+                    $"Не удалось проверить лимит стоимости ответа. Не хватает данных о расходе токенов. {failure}".Trim(),
+                    verdict);
+            }
+            if (measured.WithinBudget == false)
             {
                 failure = $"Превышен лимит стоимости ответа. {failure}".Trim();
             }
