@@ -55,7 +55,7 @@ export function AccountControls({ onNotifications }: Props) {
         }
         items={[
           { id: 'profile', label: 'Личный кабинет', onSelect: openProfile },
-          { id: 'theme', label: white ? 'Тема Paper' : 'Тема White', onSelect: toggleTheme },
+          { id: 'theme', label: 'Тема White', checked: white, onSelect: toggleTheme },
           { id: 'logout', label: 'Выйти', onSelect: () => void logout() },
         ]}
       />
