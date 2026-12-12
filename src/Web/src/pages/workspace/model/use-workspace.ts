@@ -1,14 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
-import {
-  getConversation,
-  streamAnalyticsChat,
-  type AnalyticsChart,
-  type ChatMessage,
-  type CompletedAnalyticsResult,
-} from '@/entities/analytics';
+import type { AnalyticsChart, CompletedAnalyticsResult, ConversationHistory } from '@/entities/analytics';
 import type { Report } from '@/entities/report';
-import { useAuth } from '@/features/auth';
 import { ApiError } from '@/shared/api';
 import type { ChartRow, ChartSpec } from '@/shared/ui/charts';
 import {
@@ -18,6 +11,7 @@ import {
   stripRechartsBlocks,
   type ReportView,
 } from '../lib/export-report';
+import { useWorkspaceChat } from './use-workspace-chat';
 import { useWorkspaceReport } from './use-workspace-report';
 
 export type { ReportView } from '../lib/export-report';
@@ -25,7 +19,6 @@ export type { ReportView } from '../lib/export-report';
 type WorkspaceLocationState = { initialQuestion?: string } | null;
 
 export function useWorkspace() {
-  const { getAccessToken } = useAuth();
   const [params, setParams] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
@@ -37,11 +30,6 @@ export function useWorkspace() {
   const [conversationId, setConversationId] = useState<string>(
     () => urlConversationId || crypto.randomUUID(),
   );
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [isStreaming, setIsStreaming] = useState(false);
-  const [streamingAnswer, setStreamingAnswer] = useState('');
-  const [activeTool, setActiveTool] = useState<string | null>(null);
-  const [loadingHistory, setLoadingHistory] = useState(false);
 
   const [lastResultId, setLastResultId] = useState<string | null>(null);
   const [lastCompletedCharts, setLastCompletedCharts] = useState<AnalyticsChart[]>([]);
@@ -55,8 +43,6 @@ export function useWorkspace() {
   const [visibleColumnsOverride, setVisibleColumnsOverride] = useState<string[] | null>(null);
   const [notice, setNotice] = useState('');
 
-  const streamAbortRef = useRef<AbortController | null>(null);
-  const consumedInitialKeyRef = useRef<string | null>(null);
   const loadedConversationIdRef = useRef<string | null>(null);
 
   const handleReportLoaded = useCallback((loaded: Report) => {
@@ -101,251 +87,71 @@ export function useWorkspace() {
 
   const { loadReportById, clearReport, loadedReportIdRef } = reportState;
 
-  const loadConversationHistory = useCallback(
-    async (targetId: string, signal?: AbortSignal) => {
-      setLoadingHistory(true);
+  const handleHistory = useCallback(async (history: ConversationHistory, signal: AbortSignal) => {
+    loadedConversationIdRef.current = history.conversationId;
+    const lastItem = history.items.at(-1);
+    if (!lastItem) return;
+    setLastResultId(lastItem.resultId);
+    setLastExecutedSql(lastItem.executedSql.join('\n\n'));
+    setLastAnswerText(lastItem.answer);
+    setSuggestedTitle(lastItem.suggestedReportTitle ?? null);
+    const latestReportId = [...history.items].reverse().find((item) => item.reportId)?.reportId;
+    if (latestReportId && !urlReportId && !lastItem.needsClarification) {
+      await loadReportById(latestReportId, signal);
+    }
+  }, [loadReportById, urlReportId]);
+
+  const handleCompleted = useCallback(async (result: CompletedAnalyticsResult, signal: AbortSignal) => {
+    loadedConversationIdRef.current = result.conversationId;
+    setConversationId(result.conversationId);
+    setLastResultId(result.resultId);
+    setLastCompletedCharts(result.charts);
+    setLastExecutedSql(result.executedSql.join('\n\n'));
+    setLastAnswerText(result.answer);
+    if (result.suggestedReportTitle) setSuggestedTitle(result.suggestedReportTitle);
+    if (!result.needsClarification) {
+      if (result.charts.length > 0) setView('chart');
+      else if (result.reportId) setView('table');
+      else if (result.executedSql.length > 0) setView('text');
+    }
+    if (result.reportId) {
       try {
-        const token = await getAccessToken();
-        if (!token) return;
-        const history = await getConversation(targetId, token, { limit: 50, signal });
-        if (signal?.aborted) return;
-        loadedConversationIdRef.current = targetId;
-
-        const restored: ChatMessage[] = [];
-        for (const item of history.items) {
-          restored.push({
-            id: `${item.position}-q`,
-            role: 'user',
-            text: item.question,
-            createdAt: item.createdAt,
-          });
-          restored.push({
-            id: `${item.position}-a`,
-            role: 'assistant',
-            text: stripRechartsBlocks(item.answer),
-            needsClarification: item.needsClarification,
-            resultId: item.resultId,
-            executedSql: item.executedSql,
-            charts: item.charts,
-            suggestedReportTitle: item.suggestedReportTitle,
-            reportId: item.reportId,
-            createdAt: item.createdAt,
-          });
-        }
-        setMessages(restored);
-
-        const lastItem = history.items[history.items.length - 1];
-        if (lastItem) {
-          setLastResultId(lastItem.resultId);
-          setLastExecutedSql(lastItem.executedSql.join('\n\n'));
-          setLastAnswerText(lastItem.answer);
-          setSuggestedTitle(lastItem.suggestedReportTitle ?? null);
-          const latestReportId = [...history.items].reverse().find((item) => item.reportId)?.reportId;
-          if (latestReportId && !urlReportId) {
-            await loadReportById(latestReportId, signal);
-          }
-        }
+        await loadReportById(result.reportId, signal);
       } catch (err) {
-        if (signal?.aborted) return;
-        if (err instanceof ApiError && err.status === 404) {
-          setMessages([]);
-        } else {
-          setNotice(err instanceof ApiError ? err.message : 'Не удалось загрузить историю диалога.');
-        }
-      } finally {
-        if (!signal?.aborted) {
-          setLoadingHistory(false);
+        if (!signal.aborted) {
+          setNotice(err instanceof ApiError ? err.message : 'Не удалось загрузить отчёт.');
         }
       }
-    },
-    [getAccessToken, loadReportById, urlReportId],
-  );
-
-  const sendMessage = useCallback(
-    async (question: string, targetConversationId?: string) => {
-      const trimmed = question.trim();
-      if (!trimmed) return;
-
-      const activeConvId = targetConversationId ?? conversationId;
-      streamAbortRef.current?.abort();
-      const controller = new AbortController();
-      streamAbortRef.current = controller;
-
-      const userMessageId = crypto.randomUUID();
-      setMessages((prev) => [...prev, { id: userMessageId, role: 'user', text: trimmed }]);
-      setIsStreaming(true);
-      setStreamingAnswer('');
-      setActiveTool(null);
-
-      let completedResult: CompletedAnalyticsResult | null = null;
-      try {
-        const token = await getAccessToken();
-        if (!token) {
-          setNotice('Сессия истекла. Выполните вход повторно.');
-          return;
-        }
-        await streamAnalyticsChat(
-          { question: trimmed, conversationId: activeConvId },
-          {
-            accessToken: token,
-            signal: controller.signal,
-            callbacks: {
-              onTextDelta: (text) => setStreamingAnswer((prev) => prev + text),
-              onToolStarted: ({ name }) => setActiveTool(name),
-              onToolCompleted: () => setActiveTool(null),
-              onCompleted: (result) => {
-                completedResult = result;
-                loadedConversationIdRef.current = result.conversationId;
-                setConversationId(result.conversationId);
-                setLastResultId(result.resultId);
-                setLastCompletedCharts(result.charts);
-                setLastExecutedSql(result.executedSql.join('\n\n'));
-                setLastAnswerText(result.answer);
-                if (result.suggestedReportTitle) {
-                  setSuggestedTitle(result.suggestedReportTitle);
-                }
-                if (!result.reportId) {
-                  clearReport();
-                  setVisibleColumnsOverride(null);
-                  setFilterColumn('');
-                  setFilterValue('');
-                }
-                setMessages((prev) => [
-                  ...prev,
-                  {
-                    id: result.resultId,
-                    role: 'assistant',
-                    text: stripRechartsBlocks(result.answer),
-                    needsClarification: result.needsClarification,
-                    resultId: result.resultId,
-                    executedSql: result.executedSql,
-                    charts: result.charts,
-                    suggestedReportTitle: result.suggestedReportTitle,
-                    reportId: result.reportId,
-                  },
-                ]);
-                if (!result.needsClarification) {
-                  if (result.charts.length > 0) setView('chart');
-                  else if (result.reportId) setView('table');
-                  else if (result.executedSql.length > 0) setView('text');
-                }
-              },
-              onError: (err) => {
-                if (err.statusCode === 409) {
-                  setNotice('Диалог был обновлён. История перезагружена.');
-                  void loadConversationHistory(activeConvId);
-                } else {
-                  setNotice(err.message);
-                }
-              },
-            },
-          },
-        );
-
-        const completed = completedResult as CompletedAnalyticsResult | null;
-        if (completed && !controller.signal.aborted) {
-          if (completed.reportId) {
-            try {
-              await loadReportById(completed.reportId, controller.signal);
-            } catch (err) {
-              if (err instanceof ApiError && !controller.signal.aborted) {
-                setNotice(err.message);
-              }
-            }
-          }
-          setParams(
-            (current) => {
-              const next = new URLSearchParams(current);
-              next.set('conversationId', completed.conversationId);
-              if (completed.reportId) next.set('reportId', completed.reportId);
-              else next.delete('reportId');
-              return next;
-            },
-            { replace: true },
-          );
-        }
-      } catch (err) {
-        if (controller.signal.aborted && !completedResult) {
-          setMessages((prev) => prev.filter((m) => m.id !== userMessageId));
-        } else if (!controller.signal.aborted) {
-          setNotice(
-            err instanceof ApiError ? err.message : 'Не удалось получить ответ от аналитического агента.',
-          );
-        }
-      } finally {
-        if (streamAbortRef.current === controller) {
-          streamAbortRef.current = null;
-          setIsStreaming(false);
-          setStreamingAnswer('');
-          setActiveTool(null);
-        }
-      }
-    },
-    [clearReport, conversationId, getAccessToken, loadConversationHistory, loadReportById, setParams],
-  );
-
-  useEffect(() => {
-    const controller = new AbortController();
-    const state = location.state as WorkspaceLocationState;
-    const initialQuestion = state?.initialQuestion?.trim();
-
-    if (initialQuestion && consumedInitialKeyRef.current !== location.key) {
-      consumedInitialKeyRef.current = location.key;
-      const targetId = urlConversationId || conversationId;
-      void sendMessage(initialQuestion, targetId).then(() => {
-        if (!controller.signal.aborted) {
-          navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
-        }
-      });
-      return () => {
-        controller.abort();
-        streamAbortRef.current?.abort();
-        streamAbortRef.current = null;
-        consumedInitialKeyRef.current = null;
-      };
+    } else {
+      clearReport();
+      setVisibleColumnsOverride(null);
+      setFilterColumn('');
+      setFilterValue('');
     }
+    if (signal.aborted) return;
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        next.set('conversationId', result.conversationId);
+        if (result.reportId) next.set('reportId', result.reportId);
+        else next.delete('reportId');
+        return next;
+      },
+      { replace: true },
+    );
+  }, [clearReport, loadReportById, setParams]);
 
-    if (urlConversationId && loadedConversationIdRef.current !== urlConversationId && !streamAbortRef.current) {
-      setConversationId(urlConversationId);
-      void loadConversationHistory(urlConversationId, controller.signal);
-    }
+  const { loadHistory, resetChat, ...chat } = useWorkspaceChat({
+    conversationId,
+    onHistory: handleHistory,
+    onCompleted: handleCompleted,
+    onNotice: setNotice,
+  });
 
-    if (urlReportId && loadedReportIdRef.current !== urlReportId) {
-      void loadReportById(urlReportId, controller.signal)
-        .then(() => {
-          // View synchronization happens via loaded report state if needed
-        })
-        .catch((err) => {
-          if (!controller.signal.aborted && err instanceof ApiError) {
-            setNotice(err.message);
-          }
-        });
-    }
-
-    return () => controller.abort();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [urlConversationId, urlReportId]);
-
-  useEffect(() => () => {
-    streamAbortRef.current?.abort();
-    streamAbortRef.current = null;
-  }, []);
-
-  const cancelStream = useCallback(() => {
-    streamAbortRef.current?.abort();
-    streamAbortRef.current = null;
-    setIsStreaming(false);
-    setStreamingAnswer('');
-    setActiveTool(null);
-  }, []);
-
-  const startNewChat = useCallback(() => {
-    streamAbortRef.current?.abort();
-    streamAbortRef.current = null;
-    const nextId = crypto.randomUUID();
-    loadedConversationIdRef.current = nextId;
+  const resetConversation = useCallback((nextId: string) => {
+    resetChat();
+    loadedConversationIdRef.current = null;
     setConversationId(nextId);
-    setMessages([]);
     clearReport();
     setLastResultId(null);
     setLastCompletedCharts([]);
@@ -355,9 +161,39 @@ export function useWorkspace() {
     setVisibleColumnsOverride(null);
     setFilterColumn('');
     setFilterValue('');
-    setIsStreaming(false);
-    setStreamingAnswer('');
-    setActiveTool(null);
+    setNotice('');
+  }, [clearReport, resetChat]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const state = location.state as WorkspaceLocationState;
+    const initialQuestion = state?.initialQuestion?.trim();
+
+    if (initialQuestion) {
+      void navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
+      void chat.sendMessage(initialQuestion, urlConversationId || conversationId);
+      return chat.cancelStream;
+    }
+
+    if (urlConversationId && loadedConversationIdRef.current !== urlConversationId) {
+      resetConversation(urlConversationId);
+      void loadHistory(urlConversationId, controller.signal);
+    }
+
+    if (urlReportId && loadedReportIdRef.current !== urlReportId) {
+      void loadReportById(urlReportId, controller.signal).catch((err) => {
+        if (!controller.signal.aborted && err instanceof ApiError) setNotice(err.message);
+      });
+    }
+
+    return () => controller.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [urlConversationId, urlReportId]);
+
+  const startNewChat = useCallback(() => {
+    const nextId = crypto.randomUUID();
+    resetConversation(nextId);
+    loadedConversationIdRef.current = nextId;
     setParams(
       (current) => {
         const next = new URLSearchParams();
@@ -367,7 +203,7 @@ export function useWorkspace() {
       },
       { replace: true },
     );
-  }, [clearReport, setParams]);
+  }, [resetConversation, setParams]);
 
   const rawRows: readonly ChartRow[] = useMemo(() => {
     if (reportState.report?.currentSnapshot?.rows) return reportState.report.currentSnapshot.rows;
@@ -429,11 +265,7 @@ export function useWorkspace() {
   return {
     white,
     conversationId,
-    messages,
-    isStreaming,
-    streamingAnswer,
-    activeTool,
-    loadingHistory,
+    ...chat,
     report: reportState.report,
     title,
     saved: reportState.report?.status === 'saved',
@@ -459,8 +291,6 @@ export function useWorkspace() {
     setNotice,
     isSaving: reportState.isSaving,
     isRefreshing: reportState.isRefreshing,
-    sendMessage,
-    cancelStream,
     startNewChat,
     saveReport: (newTitle: string) => reportState.saveReport(newTitle, view, lastResultId),
     refreshCurrentReport: reportState.refreshCurrentReport,

@@ -39,14 +39,20 @@ export function ChatPanel({
   onClose,
 }: Props) {
   const log = useRef<HTMLDivElement>(null);
-  const previousCount = useRef(messages.length);
+  const lastMessage = messages.at(-1);
+  const busy = loadingHistory || isStreaming;
+  const options = !busy && lastMessage?.role === 'assistant' && lastMessage.needsClarification
+    ? lastMessage.clarificationOptions ?? []
+    : [];
+
+  function chooseOption(option: string) {
+    log.current?.focus({ preventScroll: true });
+    onSend(option);
+  }
 
   useEffect(() => {
-    if (log.current && (messages.length > previousCount.current || isStreaming)) {
-      log.current.scrollTop = log.current.scrollHeight;
-    }
-    previousCount.current = messages.length;
-  }, [messages.length, isStreaming, streamingAnswer]);
+    if (log.current) log.current.scrollTop = log.current.scrollHeight;
+  }, [lastMessage, busy, streamingAnswer]);
 
   return (
     <aside className={styles.panel} aria-labelledby="workspace-chat-heading" id="workspace-chat">
@@ -82,6 +88,15 @@ export function ChatPanel({
             ) : (
               <p style={{ whiteSpace: 'pre-wrap' }}>{message.text}</p>
             )}
+            {message === lastMessage && options.length > 0 && (
+              <div className={styles.options} role="group" aria-label="Варианты ответа">
+                {options.map((option) => (
+                  <Button key={option} variant="secondary" size="compact" onClick={() => chooseOption(option)}>
+                    {option}
+                  </Button>
+                ))}
+              </div>
+            )}
           </article>
         ))}
         {isStreaming && (
@@ -102,7 +117,7 @@ export function ChatPanel({
           <div className={styles.updated}><img alt="" src={check} />SQL готов</div>
         )}
       </div>
-      <ChatComposer white={white} disabled={isStreaming} onSend={onSend} />
+      <ChatComposer white={white} disabled={busy} onSend={onSend} />
     </aside>
   );
 }
