@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Navigate, Route, Routes, useSearchParams } from 'react-router';
 import { useAuth } from '@/features/auth';
 import { ResultExport } from '@/features/export-result';
+import { AccessPage } from '@/pages/access';
 import { HomePage } from '@/pages/home';
 import { LoginPage } from '@/pages/login';
 import { ProfilePage } from '@/pages/profile';
@@ -93,6 +94,7 @@ export function AppRouter() {
           }
         />
         <Route path="/settings" element={<ProtectedRoute loginHref={loginHref}><ProfilePage /></ProtectedRoute>} />
+        <Route path="/access" element={<ProtectedRoute loginHref={loginHref}><AccessPage /></ProtectedRoute>} />
         <Route path="/reports" element={<ProtectedRoute loginHref={loginHref}><ReportsPage /></ProtectedRoute>} />
         <Route path="/export" element={<main><ResultExport /></main>} />
         <Route path="*" element={<Navigate to={homeHref} replace />} />

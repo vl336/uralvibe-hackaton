@@ -3,7 +3,6 @@ import { useSearchParams } from 'react-router';
 import { useAuth } from '@/features/auth';
 import { AppSectionLayout } from '@/widgets/app-section-layout';
 import { demoProfile } from '../../model/demo-profile';
-import { AccessSummary } from '../access-summary/AccessSummary';
 import { ProfileAppearance } from '../profile-appearance/ProfileAppearance';
 import { ProfileDetails } from '../profile-details/ProfileDetails';
 import { ProfileSession } from '../profile-session/ProfileSession';
@@ -40,12 +39,11 @@ export function ProfilePage() {
     >
       <div className={styles.title}>
         <h1>Личный кабинет</h1>
-        <p>Ваш профиль, доступ к данным и настройки рабочего пространства.</p>
+        <p>Ваш профиль и настройки рабочего пространства.</p>
       </div>
       <div className={styles.cards}>
         <ProfileDetails onUnavailable={() => setNotice('Изменение профиля недоступно в демоверсии.')} />
         <ProfileAppearance theme={theme} onTheme={changeTheme} />
-        <AccessSummary />
         <ProfileSession onSignOut={signOut} />
       </div>
     </AppSectionLayout>

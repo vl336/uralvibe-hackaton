@@ -1,5 +1,6 @@
 import { useId, useState, type Ref } from 'react';
 import { Link } from 'react-router';
+import lock from '@/shared/assets/icons/lock.svg';
 import report from '@/shared/assets/icons/report.svg';
 import grain from '@/shared/styles/page-grain.module.css';
 import chevron from '../../assets/chevron-left.svg';
@@ -14,13 +15,14 @@ const items = [
   { section: 'workspace', title: 'Главная', icon: home, pathname: '/' },
   { section: 'dialogs', title: 'Диалоги', icon: message, pathname: '/workspace', hash: '#workspace-dialogs' },
   { section: 'reports', title: 'Отчёты', icon: report, pathname: '/reports' },
+  { section: 'access', title: 'Права доступа', icon: lock, pathname: '/access' },
   { section: 'settings', title: 'Настройки', icon: settings, pathname: '/settings' },
 ] as const;
 
 const collapsedKey = 'metron.sidebar-collapsed';
 
 type Props = {
-  section: 'workspace' | 'reports' | 'settings';
+  section: 'workspace' | 'reports' | 'access' | 'settings';
   white: boolean;
   role: string;
   dialogs?: {

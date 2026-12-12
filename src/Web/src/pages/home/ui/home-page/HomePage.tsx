@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
+import { getUserRoleLabel } from '@/entities/user';
 import { useAuth } from '@/features/auth';
 import grain from '@/shared/styles/page-grain.module.css';
 import { AccountControls, SectionSidebar } from '@/widgets/app-section-layout';
@@ -10,13 +11,6 @@ import { RecentQueries } from '../recent-queries/RecentQueries';
 import { TrendCard } from '../trend-card/TrendCard';
 import styles from './HomePage.module.css';
 
-const roleLabels = new Map([
-  ['ADMIN', 'Администратор'],
-  ['HR', 'HR-аналитик'],
-  ['MANAGER', 'Руководитель'],
-  ['MEMBER', 'Участник'],
-]);
-
 export function HomePage() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
@@ -24,7 +18,7 @@ export function HomePage() {
   const [notice, setNotice] = useState('');
   const white = params.get('theme') === 'white';
   const themeSearch = white ? '?theme=white' : '';
-  const role = user ? roleLabels.get(user.role) ?? user.role : '';
+  const role = user ? getUserRoleLabel(user.role) : '';
   const initials = user?.name.trim().split(/\s+/u).slice(0, 2)
     .map((word) => Array.from(word)[0] ?? '').join('').toLocaleUpperCase('ru') ?? '';
 

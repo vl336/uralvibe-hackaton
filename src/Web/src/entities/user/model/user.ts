@@ -3,4 +3,12 @@ export type User = {
   email: string;
   name: string;
   role: string;
+  access?: {
+    permissions: readonly string[];
+    allOrganizations: boolean;
+    organizationScopes: readonly {
+      organizationUnitId: number;
+      includeChildren: boolean;
+    }[];
+  };
 };
