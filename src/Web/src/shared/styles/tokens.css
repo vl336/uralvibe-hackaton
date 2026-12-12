@@ -14,6 +14,8 @@
   --border-card: #E1D7C8;
   --border-control: #C9BFB0;
   --border-prompt: transparent;
+  --appearance-paper-grain: 1;
+  --appearance-smooth-cards: 0;
   /* Legacy data/series-2…6 для существующих макетов главной. */
   --data-series-2: #A9B9A2;
   --data-series-3: #A6B1B6;
@@ -38,4 +40,6 @@
   --border-card: #DFE3E0;
   --border-control: #D9DEDB;
   --border-prompt: var(--border-card);
+  --appearance-paper-grain: 0;
+  --appearance-smooth-cards: 1;
 }

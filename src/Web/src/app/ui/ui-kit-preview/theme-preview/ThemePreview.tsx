@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { QueryComposer } from '@/pages/home/ui/query-composer/QueryComposer';
+import grain from '@/shared/styles/page-grain.module.css';
 import { ActionMenu } from '@/shared/ui/action-menu/ActionMenu';
 import { Button } from '@/shared/ui/button/Button';
 import { Checkbox } from '@/shared/ui/checkbox/Checkbox';
@@ -24,8 +26,9 @@ export function ThemePreview({ theme }: { theme: Theme }) {
   const [action, setAction] = useState('');
 
   return (
-    <section className={styles.theme} data-theme={theme} aria-labelledby={theme}>
+    <section className={`${styles.theme} ${grain.grain}`} data-theme={theme} aria-labelledby={theme}>
       <h2 id={theme}>{theme === 'paper' ? 'Paper' : 'White'}</h2>
+      <QueryComposer onSubmit={setAction} />
       <div className={styles.form}>
         <TextField
           label="Имя и фамилия"

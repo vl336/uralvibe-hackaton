@@ -1,0 +1,65 @@
+.composer {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 76px;
+  padding: 8px 16px 8px 20px;
+  gap: 13px;
+  border-radius: 9px;
+}
+
+.composer::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: var(--surface-card);
+  border: 1px solid var(--border-card);
+  border-radius: inherit;
+  opacity: var(--appearance-smooth-cards);
+  pointer-events: none;
+  content: '';
+}
+
+.paper {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  overflow: clip;
+  opacity: var(--appearance-paper-grain);
+  pointer-events: none;
+}
+
+.paper::before {
+  position: absolute;
+  /* The Figma image exceeds its slot and is clipped by the composer. */
+  inset: -7.37% -0.74% -17.81% -0.73%;
+  background: url('./query-paper.png') center / 100% 100% no-repeat;
+  content: '';
+}
+
+.composer:has(.input:focus-visible) {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
+}
+
+.icon { flex: none; }
+
+.input {
+  flex: 1 1 0;
+  min-inline-size: 0;
+  padding: 0;
+  color: var(--text-primary);
+  background: transparent;
+  border: 0;
+  outline: 0;
+  font: 400 18px var(--font-heading);
+  text-overflow: ellipsis;
+}
+
+.input::placeholder {
+  color: var(--text-secondary);
+  opacity: 1;
+}

@@ -19,7 +19,7 @@
 
 ## Темы, шрифты и ресурсы
 
-Значения считаны через Figma MCP с Workspace Paper и White. Все 12 цветовых переменных в таблице совпадают с [текущим tokens.css](../../src/Web/src/shared/styles/tokens.css), включая наследуемый акцент White. Роли `appearance-*` пока представлены только в макете.
+Значения считаны через Figma MCP с Workspace Paper и White. Все 12 цветовых переменных в таблице совпадают с [текущим tokens.css](../../src/Web/src/shared/styles/tokens.css), включая наследуемый акцент White. CSS хранит доли `appearance-*` как числа от 0 до 1.
 
 | Переменная Figma → CSS | Paper | White |
 | --- | --- | --- |
@@ -110,6 +110,7 @@
 | Select и Checkbox | [Select.tsx](../../src/Web/src/shared/ui/select/Select.tsx), [Checkbox.tsx](../../src/Web/src/shared/ui/checkbox/Checkbox.tsx) | Нативные form controls с оформлением Metron и доступными подписями. |
 | SegmentedControl | [SegmentedControl.tsx](../../src/Web/src/shared/ui/segmented-control/SegmentedControl.tsx) | Радиогруппа, выбор стрелками, перенос сегментов при нехватке ширины. |
 | ActionMenu и TextLink | [ActionMenu.tsx](../../src/Web/src/shared/ui/action-menu/ActionMenu.tsx), [TextLink.tsx](../../src/Web/src/shared/ui/text-link/TextLink.tsx) | Привязанный к кнопке popover, закрытие по Escape и возврат фокуса. TextLink для навигации. |
+| QueryComposer | [QueryComposer.tsx](../../src/Web/src/pages/home/ui/query-composer/QueryComposer.tsx) | Поле запроса высотой 76 px. В Paper использует исходный бумажный контур, в White гладкую поверхность с обводкой и радиусом 9 px. |
 
 | Оригинал Figma | SVG | Размер и место |
 | --- | --- | --- |
@@ -119,7 +120,9 @@
 | [Chevron down](https://www.figma.com/design/aqqrptxsUZVfCT1wUxCSTO/Untitled?node-id=23-969) | [chevron-down.svg](../../src/Web/src/shared/assets/icons/chevron-down.svg) | 20 × 20, выбор фильтра |
 | [Check](https://www.figma.com/design/aqqrptxsUZVfCT1wUxCSTO/Untitled?node-id=16-499) | [check.svg](../../src/Web/src/shared/assets/icons/check.svg) | 24 × 24, отметка в рамке Checkbox 22 × 22 |
 
-На локальном просмотре в Microsoft Edge проверены размеры контролов при 1440 × 960 в Paper и White, размеры загруженных SVG, выбор радиопункта стрелками, Checkbox и показ пароля клавишей Space, меню с Tab и Escape. Ширины от 320 до 1440 px проверены на горизонтальное переполнение страницы и попадание меню в viewport. Экранные коллажи, фактура и вёрстка маршрутов относятся к следующему этапу.
+Для бумажного контура поля запроса используется [слой 13:401](https://www.figma.com/design/aqqrptxsUZVfCT1wUxCSTO/Untitled?node-id=13-401) и его исходный [query-paper.png](../../src/Web/src/pages/home/ui/query-composer/query-paper.png). [Исходная фактура страницы](../../src/Web/src/shared/assets/textures/page-grain.png) повторяется плитками 100 × 100 px с прозрачностью 60% по [узлу 13:309](https://www.figma.com/design/aqqrptxsUZVfCT1wUxCSTO/Untitled?node-id=13-309). [Sparkle](../../src/Web/src/pages/home/ui/query-composer/sparkle.svg) занимает слот 30 × 30 px в обеих темах.
+
+На локальном просмотре в Microsoft Edge проверены размеры контролов при 1440 × 960 в Paper и White, размеры SVG, загрузка обеих текстур и видимость слоёв в нужной теме. Проверены выбор радиопункта стрелками, Checkbox и показ пароля клавишей Space, отправка вопроса по Enter и меню с Tab и Escape. Ширины от 320 до 1440 px проверены на горизонтальное переполнение страницы и попадание меню в viewport. Коллажи, бумажные поверхности других экранов и вёрстка маршрутов относятся к следующим этапам.
 
 ## План реализации
 
