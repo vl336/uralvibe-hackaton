@@ -37,7 +37,7 @@ export function TextField({
         />
         {canTogglePassword && (
           <IconButton
-            icon="eye-off"
+            icon={passwordVisible ? 'eye' : 'eye-off'}
             aria-label="Показать пароль"
             aria-controls={fieldId}
             aria-pressed={passwordVisible}

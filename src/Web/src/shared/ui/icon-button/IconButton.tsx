@@ -6,7 +6,7 @@ type IconButtonProps = Omit<ComponentProps<'button'>, 'children' | 'aria-label'>
   'aria-label': string;
 } & (
   | { icon: 'send' | 'more'; compact?: boolean }
-  | { icon: 'close' | 'eye-off'; compact?: never }
+  | { icon: 'close' | 'eye' | 'eye-off'; compact?: never }
 );
 
 export function IconButton({
@@ -24,7 +24,7 @@ export function IconButton({
       data-icon={icon}
       data-compact={compact || undefined}
     >
-      {icon === 'send' || icon === 'eye-off' ? (
+      {icon === 'send' || icon === 'eye' || icon === 'eye-off' ? (
         <Icon name={icon} />
       ) : (
         <span aria-hidden="true">{icon === 'more' ? '···' : '×'}</span>
