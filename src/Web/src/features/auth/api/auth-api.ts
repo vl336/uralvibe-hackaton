@@ -89,6 +89,19 @@ export async function resetPasswordRequest(
   });
 }
 
+export async function changePasswordRequest(
+  payload: { currentPassword: string; newPassword: string },
+  accessToken: string,
+  signal?: AbortSignal,
+): Promise<void> {
+  await requestVoid('/api/auth/change-password', {
+    method: 'POST',
+    body: payload,
+    accessToken,
+    signal,
+  });
+}
+
 export async function confirmEmailRequest(
   token: string,
   signal?: AbortSignal,

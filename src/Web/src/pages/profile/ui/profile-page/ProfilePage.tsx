@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { getUserInitials, getUserRoleLabel } from '@/entities/user';
 import { useAuth } from '@/features/auth';
@@ -11,6 +12,7 @@ import styles from './ProfilePage.module.css';
 export function ProfilePage() {
   const [params, setParams] = useSearchParams();
   const { user, changeName, logout } = useAuth();
+  const [notice, setNotice] = useState('');
   const theme = params.get('theme') === 'white' ? 'white' : 'paper';
 
   if (!user) return null;
@@ -33,9 +35,11 @@ export function ProfilePage() {
   return (
     <AppSectionLayout
       section="settings"
-      breadcrumb={'Настройки  /  Личный кабинет'}
+      breadcrumb={'Настройки\u00a0 / \u00a0Личный кабинет'}
       white={theme === 'white'}
       role={role}
+      notice={notice}
+      onDismissNotice={() => setNotice('')}
     >
       <div className={styles.title}>
         <h1>Личный кабинет</h1>
@@ -46,7 +50,10 @@ export function ProfilePage() {
           initials={initials} onChangeName={changeName} />
         <ProfileAppearance theme={theme} onTheme={changeTheme} />
         <ProfileAccess user={user} />
-        <ProfileSession onSignOut={signOut} />
+        <ProfileSession
+          onSignOut={signOut}
+          onPasswordChanged={() => setNotice('Пароль успешно изменён.')}
+        />
       </div>
     </AppSectionLayout>
   );
