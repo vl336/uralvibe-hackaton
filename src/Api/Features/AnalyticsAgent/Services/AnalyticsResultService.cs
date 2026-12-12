@@ -47,6 +47,7 @@ internal sealed class AnalyticsResultService(ConversationRepository conversation
                 Id = chartId,
                 ResultId = saved.Id,
                 DataSetId = dataSet.DataSetId,
+                Position = charts.Count,
                 ChartSpec = JsonSerializer.Serialize(spec, JsonSerializerOptions.Web),
                 SourceId = dataSet.SourceId,
                 Sql = dataSet.Sql

@@ -17,3 +17,7 @@ CREATE TABLE public.conversation_entries (
     executed_sql text[] NOT NULL,
     PRIMARY KEY (conversation_id, position)
 );
+
+-- У графиков до появления истории нет исходной позиции в ответе.
+ALTER TABLE public.result_charts
+    ADD COLUMN position integer CHECK (position >= 0);

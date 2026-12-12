@@ -38,9 +38,14 @@ internal sealed class ConversationRepository(HrAssistantDbContext db, LocalWorks
             var conversation = await Owned
                 .Include(c => c.Entries.OrderByDescending(entry => entry.Position).Take(HistoryLimit))
                 .SingleOrDefaultAsync(c => c.Id == id, cancellationToken);
-            if (conversation is not null || await db.Conversations.AnyAsync(c => c.Id == id, cancellationToken))
+            if (conversation is not null)
             {
                 return conversation;
+            }
+
+            if (await db.Conversations.AnyAsync(c => c.Id == id && c.OwnerId != workspace.UserId, cancellationToken))
+            {
+                return null;
             }
         }
 

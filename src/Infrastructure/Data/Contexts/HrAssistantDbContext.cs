@@ -144,6 +144,7 @@ public sealed class HrAssistantDbContext(DbContextOptions<HrAssistantDbContext> 
                 .HasColumnType("jsonb")
                 .HasColumnName("chart_spec");
             entity.Property(e => e.DataSetId).HasColumnName("data_set_id");
+            entity.Property(e => e.Position).HasColumnName("position");
             entity.Property(e => e.ResultId).HasColumnName("result_id");
             entity.Property(e => e.SourceId).HasColumnName("source_id");
             entity.Property(e => e.Sql).HasColumnName("sql");
