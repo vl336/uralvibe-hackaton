@@ -238,6 +238,37 @@ internal sealed class IdentityRepository(HrAssistantDbContext dbContext) : IIden
         return true;
     }
 
+    public async Task<ChangePasswordStatus> ChangePasswordAsync(
+        Guid userId,
+        string? keepTokenHash,
+        DateTimeOffset now,
+        Func<UserAccount, string?> verifyAndHashPassword,
+        CancellationToken cancellationToken)
+    {
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+
+        var account = await dbContext.UserAccounts.AsNoTracking()
+            .SingleOrDefaultAsync(user => user.Id == userId && user.Status == "active", cancellationToken);
+        if (account is null)
+        {
+            return ChangePasswordStatus.UserNotFound;
+        }
+
+        var newPasswordHash = verifyAndHashPassword(account);
+        if (newPasswordHash is null)
+        {
+            return ChangePasswordStatus.InvalidCurrentPassword;
+        }
+
+        await dbContext.UserAccounts
+            .Where(user => user.Id == account.Id)
+            .ExecuteUpdateAsync(update => update.SetProperty(user => user.PasswordHash, newPasswordHash), cancellationToken);
+
+        await RevokeOtherSessionsAsync(account.Id, keepTokenHash, now, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return ChangePasswordStatus.Success;
+    }
+
     public Task<bool> CreateEmailConfirmationTokenAsync(
         Guid userId,
         string tokenHash,
@@ -354,7 +385,17 @@ internal sealed class IdentityRepository(HrAssistantDbContext dbContext) : IIden
     }
 
     private Task RevokeUserSessionsAsync(Guid userId, DateTimeOffset revokedAt, CancellationToken cancellationToken) =>
-        dbContext.RefreshSessions.Where(item => item.UserId == userId && item.RevokedAt == null)
+        RevokeOtherSessionsAsync(userId, keepTokenHash: null, revokedAt, cancellationToken);
+
+    private Task RevokeOtherSessionsAsync(
+        Guid userId,
+        string? keepTokenHash,
+        DateTimeOffset revokedAt,
+        CancellationToken cancellationToken) =>
+        dbContext.RefreshSessions
+            .Where(item => item.UserId == userId
+                && item.RevokedAt == null
+                && (keepTokenHash == null || item.TokenHash != keepTokenHash))
             .ExecuteUpdateAsync(update => update.SetProperty(item => item.RevokedAt, revokedAt), cancellationToken);
 
     private static RefreshSession CreateSession(Guid userId, NewRefreshSession session) => new()
