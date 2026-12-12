@@ -1,15 +1,15 @@
 import { useState } from 'react';
 import { getUserInitials } from '@/entities/user';
+import type { AccessRole, AdminUser } from '@/features/access-admin';
 import { Select } from '@/shared/ui/select/Select';
 import { TextField } from '@/shared/ui/text-field/TextField';
-import type { AdminRole, AdminUser } from '../../api/admin-access-api';
 import usersPaper from '../../assets/users-paper.png';
 import { AccessSection } from '../access-section/AccessSection';
 import styles from './AccessUsers.module.css';
 
 type Props = {
   users: AdminUser[];
-  roles: AdminRole[];
+  roles: AccessRole[];
   selectedId: string | undefined;
   disabled: boolean;
   onSelect: (id: string) => void;

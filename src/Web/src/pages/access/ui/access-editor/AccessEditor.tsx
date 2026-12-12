@@ -1,16 +1,16 @@
 import { useState, type FormEvent } from 'react';
 import { getUserInitials } from '@/entities/user';
+import type { AccessAssignment, AccessRole, AdminUser } from '@/features/access-admin';
 import { Button } from '@/shared/ui/button/Button';
 import { Select } from '@/shared/ui/select/Select';
 import { TextField } from '@/shared/ui/text-field/TextField';
-import type { AccessAssignment, AdminRole, AdminUser } from '../../api/admin-access-api';
 import editorPaper from '../../assets/editor-paper.png';
 import { AccessSection } from '../access-section/AccessSection';
 import styles from './AccessEditor.module.css';
 
 type Props = {
   user: AdminUser;
-  roles: AdminRole[];
+  roles: AccessRole[];
   saving: boolean;
   onSave: (assignment: AccessAssignment) => Promise<void>;
 };

@@ -5,8 +5,12 @@ namespace HrAssistant.Features.IdentityAccess.Models;
 
 internal sealed record AccountProfile(Guid Id, string Email, string Name, string Role, AnalyticsAccess Access)
 {
+    private static readonly string[] CoreUsageSources = ["f_hc_month", "f_assign", "f_move", "f_vacancy"];
+
     public bool CanViewUsage => Role == AccessRoleCatalog.HrRoleCode
-        && Access.IsAllowed && Access.AllOrganizations && Access.Grants.Count == 0;
+        && Access.IsAllowed && Access.AllOrganizations
+        && (Access.Grants.Count == 0
+            || CoreUsageSources.All(source => Access.Grants.Any(grant => grant.SourceKey == source)));
 
     public IReadOnlyList<string> Permissions => Role switch
     {

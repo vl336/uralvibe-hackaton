@@ -44,6 +44,18 @@ export function ProfileAccess({ user }: { user: User }) {
                 ) : 'Доступ к подразделениям не предоставлен'}
               </dd>
             </div>
+            {user.role === 'HR' && (
+              <>
+                <div className={styles.field}>
+                  <dt>Зарплатные показатели</dt>
+                  <dd>Доступ закрыт</dd>
+                </div>
+                <div className={styles.field}>
+                  <dt>Статистика использования</dt>
+                  <dd>{user.canViewUsage ? 'Доступна' : 'Недоступна'}</dd>
+                </div>
+              </>
+            )}
           </>
         )}
       </dl>

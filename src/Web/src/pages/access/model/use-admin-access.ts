@@ -1,10 +1,19 @@
 import { useEffect, useState } from 'react';
+import {
+  getAccessRoles,
+  getAdminUsers,
+  replaceRolePermissions,
+  replaceUserRole,
+  type AccessAssignment,
+  type AccessRole,
+  type AccessRolesCatalog,
+  type AdminUser,
+} from '@/features/access-admin';
 import { useAuth } from '@/features/auth';
-import { loadAdminAccess, saveAccessAssignment, type AccessAssignment } from '../api/admin-access-api';
 
 export function useAdminAccess() {
   const { getAccessToken } = useAuth();
-  const [data, setData] = useState<Awaited<ReturnType<typeof loadAdminAccess>> | null>(null);
+  const [data, setData] = useState<(AccessRolesCatalog & { users: AdminUser[] }) | null>(null);
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
 
@@ -16,8 +25,8 @@ export function useAdminAccess() {
         const token = await getAccessToken();
         if (signal.aborted) return;
         if (!token) throw new Error('Сессия истекла. Выполните вход повторно.');
-        const result = await loadAdminAccess(token, signal);
-        if (!signal.aborted) setData(result);
+        const [users, catalog] = await Promise.all([getAdminUsers(token, signal), getAccessRoles(token, signal)]);
+        if (!signal.aborted) setData({ users, ...catalog });
       } catch {
         if (!signal.aborted) setError('Не удалось загрузить пользователей и роли.');
       }
@@ -35,12 +44,22 @@ export function useAdminAccess() {
   async function save(userId: string, assignment: AccessAssignment) {
     const token = await getAccessToken();
     if (!token) throw new Error('Сессия истекла. Выполните вход повторно.');
-    await saveAccessAssignment(userId, assignment, token);
+    await replaceUserRole(token, userId, assignment);
     setData((current) => current && {
       ...current,
       users: current.users.map((user) => user.id === userId ? { ...user, ...assignment } : user),
     });
   }
 
-  return { data, error, retry, save };
+  async function savePermissions(role: AccessRole, permissions: string[]) {
+    const token = await getAccessToken();
+    if (!token) throw new Error('Сессия истекла. Выполните вход повторно.');
+    await replaceRolePermissions(token, role.code, { permissions, dataGrants: role.dataGrants });
+    setData((current) => current && {
+      ...current,
+      roles: current.roles.map((item) => item.code === role.code ? { ...item, permissions } : item),
+    });
+  }
+
+  return { data, error, retry, save, savePermissions };
 }

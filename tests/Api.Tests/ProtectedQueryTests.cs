@@ -215,6 +215,36 @@ public sealed class ProtectedQueryTests
         var error = await Assert.ThrowsAsync<AgentException>(() => agent.AskAsync("Численность", [], CancellationToken.None));
         Assert.Equal(403, error.StatusCode);
     }
+
+    [Fact]
+    public async Task NonSalaryGrantsAllowHeadcountAndBlockSalaryMetrics()
+    {
+        string[] nonSalaryMetrics =
+        [
+            "headcount", "fte", "average_monthly_headcount", "headcount_share", "average_age", "average_tenure",
+            "hire_count", "termination_count", "voluntary_termination_count", "turnover_rate", "transfer_count",
+            "promoted_employee_count", "open_vacancy_count", "closed_vacancy_count", "average_vacancy_close_days",
+            "termination_reason_share", "closed_vacancy_source_share"
+        ];
+        var hrAccess = AnalyticsAccess.Company with
+        {
+            Grants =
+            [
+                new AnalyticsGrant("f_hc_month", ["hc", "rep_dt", "ou_id"], nonSalaryMetrics),
+                new AnalyticsGrant("f_assign", ["asg_id", "emp_id", "ou_id", "dt_beg", "dt_end", "rate"], nonSalaryMetrics),
+                new AnalyticsGrant("d_org", ["ou_id", "ou_name", "ent_name"], nonSalaryMetrics)
+            ]
+        };
+
+        var headcount = await Run(hrAccess, Plan("headcount"));
+        Assert.Equal(6354, headcount.Rows.Single()["headcount"].GetInt32());
+
+        foreach (var salaryMetric in new[] { "average_salary", "monthly_salary_fund" })
+        {
+            var error = await Assert.ThrowsAsync<AgentException>(() => Run(hrAccess, Plan(salaryMetric)));
+            Assert.Equal(403, error.StatusCode);
+        }
+    }
 }
 
 internal sealed class FixedAnalyticsAccess(AnalyticsAccess access) : IAnalyticsAccessProvider

@@ -1,3 +1,8 @@
+export type OrganizationScope = {
+  organizationUnitId: number;
+  includeChildren: boolean;
+};
+
 export type User = {
   id: string;
   email: string;
@@ -7,9 +12,6 @@ export type User = {
   access?: {
     permissions: readonly string[];
     allOrganizations: boolean;
-    organizationScopes: readonly {
-      organizationUnitId: number;
-      includeChildren: boolean;
-    }[];
+    organizationScopes: readonly OrganizationScope[];
   };
 };

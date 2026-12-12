@@ -1,19 +1,20 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { getUserRoleLabel } from '@/entities/user';
+import type { AccessAssignment } from '@/features/access-admin';
 import { useAuth } from '@/features/auth';
 import { Button } from '@/shared/ui/button/Button';
 import { AppSectionLayout } from '@/widgets/app-section-layout';
-import type { AccessAssignment } from '../../api/admin-access-api';
 import rolesPaper from '../../assets/roles-paper.png';
 import { useAdminAccess } from '../../model/use-admin-access';
 import { AccessEditor } from '../access-editor/AccessEditor';
 import { AccessSection } from '../access-section/AccessSection';
 import { AccessUsers } from '../access-users/AccessUsers';
+import { RolePermissions } from '../role-permissions/RolePermissions';
 import styles from './AccessPage.module.css';
 
 const roleDescriptions = new Map([
-  ['HR', 'Аналитика по всей компании или по назначенным подразделениям.'],
+  ['HR', 'Аналитика по всей компании или по назначенным подразделениям. Зарплатные показатели закрыты.'],
   ['MANAGER', 'Аналитика по назначенным подразделениям. Можно включить дочерние подразделения.'],
   ['ADMIN', 'Управление ролями и назначениями.'],
   ['MEMBER', 'Доступ к личному кабинету.'],
@@ -22,7 +23,7 @@ const roleDescriptions = new Map([
 export function AccessPage() {
   const [params] = useSearchParams();
   const { user } = useAuth();
-  const { data, error, retry, save } = useAdminAccess();
+  const { data, error, retry, save, savePermissions } = useAdminAccess();
   const [selectedId, setSelectedId] = useState('');
   const [saving, setSaving] = useState(false);
   const white = params.get('theme') === 'white';
@@ -66,6 +67,9 @@ export function AccessPage() {
                   <div key={code}><dt>{name}</dt><dd>{roleDescriptions.get(code)}</dd></div>
                 ))}
               </dl>
+              {data.roles.filter(({ code }) => code === 'HR' || code === 'MANAGER').map((role) => (
+                <RolePermissions key={role.code} role={role} available={data.availablePermissions} onSave={savePermissions} />
+              ))}
             </AccessSection>
           </div>
           {selected && <AccessEditor key={selected.id} user={selected} roles={data.roles} saving={saving} onSave={saveSelected} />}

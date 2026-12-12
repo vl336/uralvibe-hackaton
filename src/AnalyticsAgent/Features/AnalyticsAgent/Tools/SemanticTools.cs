@@ -32,7 +32,16 @@ internal sealed class SemanticTools(SemanticCatalog catalog)
         var table = catalog.FindTable(table_name);
         if (table is null)
         {
-            return Unknown("unknown_table", table_name, catalog.Tables.Keys);
+            return Unknown("unknown_table", table_name, AllowedTableNames(context));
+        }
+
+        var physicalName = table.Text("physical_name");
+        var grant = context.Access.Grants.Count == 0
+            ? null
+            : context.Access.Grants.FirstOrDefault(g => g.SourceKey == physicalName);
+        if (context.Access.Grants.Count != 0 && grant is null)
+        {
+            return Unknown("unknown_table", table_name, AllowedTableNames(context));
         }
 
         var visible = table.Project("id", "physical_name", "business_name", "grain", "temporal_columns", "hierarchy_levels");
@@ -41,10 +50,20 @@ internal sealed class SemanticTools(SemanticCatalog catalog)
         {
             columns.Remove(field);
         }
-        if (!context.Access.AllOrganizations && table.Text("physical_name") == "v_org_path")
+        if (grant is not null)
         {
-            columns.Fields("ent_name").Remove("aliases");
-            columns.Fields("div_name").Remove("allowed_values");
+            foreach (var key in columns.Select(c => c.Key).ToArray())
+            {
+                if (!grant.AllowedColumns.Contains(key))
+                {
+                    columns.Remove(key);
+                }
+            }
+        }
+        if (!context.Access.AllOrganizations && physicalName == "v_org_path")
+        {
+            if (columns["ent_name"] is JsonObject entName) entName.Remove("aliases");
+            if (columns["div_name"] is JsonObject divName) divName.Remove("allowed_values");
         }
 
         visible["columns"] = columns;
@@ -64,12 +83,18 @@ internal sealed class SemanticTools(SemanticCatalog catalog)
         [Description("ID показателя из metrics.")] string metric_id,
         ToolExecutionContext context)
     {
-        if (string.IsNullOrWhiteSpace(metric_id) || !catalog.Metrics.TryGetValue(metric_id, out var metric))
+        if (string.IsNullOrWhiteSpace(metric_id)
+            || !catalog.Metrics.TryGetValue(metric_id, out var metric)
+            || !AnalyticsPlanValidator.AllowsMetric(context.Access, metric_id))
         {
-            return Unknown("unknown_metric", metric_id, catalog.Metrics.Keys);
+            return Unknown("unknown_metric", metric_id,
+                catalog.Metrics.Keys.Where(id => AnalyticsPlanValidator.AllowsMetric(context.Access, id)));
         }
 
-        var dependencies = metric.Values("metric_dependencies").Select(id => catalog.Metrics[id]).ToArray();
+        var dependencies = metric.Values("metric_dependencies")
+            .Where(id => AnalyticsPlanValidator.AllowsMetric(context.Access, id) && catalog.Metrics.ContainsKey(id))
+            .Select(id => catalog.Metrics[id])
+            .ToArray();
         return new ToolExecutionResult(new
         {
             metric = MetricDetails(metric),
@@ -109,9 +134,11 @@ internal sealed class SemanticTools(SemanticCatalog catalog)
         var names = new HashSet<string>(StringComparer.Ordinal);
         foreach (var name in table_names)
         {
-            if (catalog.FindTable(name) is not { } table)
+            if (catalog.FindTable(name) is not { } table
+                || (context.Access.Grants.Count != 0
+                    && !context.Access.Grants.Any(g => g.SourceKey == table.Text("physical_name"))))
             {
-                return Unknown("unknown_table", name, catalog.Tables.Keys);
+                return Unknown("unknown_table", name, AllowedTableNames(context));
             }
 
             names.Add(table.Text("physical_name"));
@@ -135,6 +162,11 @@ internal sealed class SemanticTools(SemanticCatalog catalog)
         metric.Project("id", "business_name", "description", "business_semantics", "formula", "unit",
             "source_entities", "dimensions", "aggregation", "additivity", "null_handling", "time_semantics",
             "filters", "constraints", "limitations", "privacy", "required_rule_ids");
+
+    private IEnumerable<string> AllowedTableNames(ToolExecutionContext context) =>
+        context.Access.Grants.Count == 0
+            ? catalog.Tables.Keys
+            : context.Access.Grants.Select(g => g.SourceKey);
 
     private static ToolExecutionResult Unknown(string code, string? input, IEnumerable<string> available) =>
         new(new { error = new { code, input, available } }, Succeeded: false);
