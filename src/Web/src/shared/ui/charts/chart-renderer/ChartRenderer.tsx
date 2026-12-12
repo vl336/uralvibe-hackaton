@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { CartesianChart } from '../cartesian-chart/CartesianChart';
+import { ChartPngExport } from '../chart-png-export/ChartPngExport';
 import { DonutChart } from '../donut-chart/DonutChart';
 import {
   hasNumericData,
@@ -42,6 +43,7 @@ function usePrefersReducedMotion(): boolean {
 
 export function ChartRenderer({ spec, rows, hideTitle = false, donutSummary }: Props) {
   const [donutOverride, setDonutOverride] = useState<DonutOverride>('auto');
+  const chartRef = useRef<HTMLDivElement>(null);
   const prefersReducedMotion = usePrefersReducedMotion();
 
   useEffect(() => {
@@ -133,7 +135,7 @@ export function ChartRenderer({ spec, rows, hideTitle = false, donutSummary }: P
   const showHeader = !hideTitle && Boolean(spec.title || spec.subtitle || canToggleDonutView);
 
   return (
-    <div className={styles.root}>
+    <div className={styles.root} ref={chartRef}>
       {showHeader && (
         <header className={styles.header}>
           <div className={styles.headerRow}>
@@ -145,6 +147,7 @@ export function ChartRenderer({ spec, rows, hideTitle = false, donutSummary }: P
               <button
                 type="button"
                 className={styles.modeToggle}
+                data-png-exclude=""
                 onClick={() =>
                   setDonutOverride(showBarFromDonut ? 'pie' : 'bar')
                 }
@@ -183,6 +186,7 @@ export function ChartRenderer({ spec, rows, hideTitle = false, donutSummary }: P
           prefersReducedMotion={prefersReducedMotion}
         />
       )}
+      <ChartPngExport target={chartRef} title={spec.title} />
     </div>
   );
 }

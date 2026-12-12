@@ -1,4 +1,6 @@
+import { useRef } from 'react';
 import { Cell, Pie, PieChart, ResponsiveContainer } from 'recharts';
+import { ChartPngExport } from '@/shared/ui/charts';
 import type { HeadcountDashboard } from '../../api/headcount';
 import paper from '../../assets/headcount-paper.png';
 import { HomeSurface } from '../home-surface/HomeSurface';
@@ -17,6 +19,7 @@ const shareFormat = new Intl.NumberFormat('ru-RU', { style: 'percent', maximumFr
 const dateFormat = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeZone: 'UTC' });
 
 export function HeadcountCard({ dashboard }: { dashboard: HeadcountDashboard | null }) {
+  const chartRef = useRef<HTMLDivElement>(null);
   const divisions = dashboard?.divisions ?? [];
   const total = divisions.reduce((sum, division) => sum + division.count, 0);
   const visible = divisions.length <= colors.length ? divisions : [
@@ -33,7 +36,7 @@ export function HeadcountCard({ dashboard }: { dashboard: HeadcountDashboard | n
         {dashboard && <p>На {dateFormat.format(new Date(dashboard.reportDate))}</p>}
       </header>
       {dashboard && total > 0 && (
-        <div className={styles.body}>
+        <div className={styles.body} ref={chartRef}>
           <div className={styles.figure}>
             <div className={styles.plot} aria-hidden="true">
               <ResponsiveContainer width="100%" height="100%">
@@ -68,6 +71,7 @@ export function HeadcountCard({ dashboard }: { dashboard: HeadcountDashboard | n
           </ul>
         </div>
       )}
+      {dashboard && total > 0 && <ChartPngExport target={chartRef} title="Структура персонала" />}
     </HomeSurface>
   );
 }

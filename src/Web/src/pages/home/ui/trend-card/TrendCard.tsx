@@ -1,4 +1,6 @@
+import { useRef } from 'react';
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { ChartPngExport } from '@/shared/ui/charts';
 import type { HeadcountDashboard } from '../../api/headcount';
 import paper from '../../assets/dynamics-paper.png';
 import { HomeSurface } from '../home-surface/HomeSurface';
@@ -12,6 +14,7 @@ const changeFormat = new Intl.NumberFormat('ru-RU', {
 });
 
 export function TrendCard({ dashboard }: { dashboard: HeadcountDashboard | null }) {
+  const chartRef = useRef<HTMLDivElement>(null);
   const months = dashboard?.months ?? [];
   const first = months[0];
   const latest = months.at(-1);
@@ -33,7 +36,7 @@ export function TrendCard({ dashboard }: { dashboard: HeadcountDashboard | null 
             <strong>{countFormat.format(latest.count)}</strong>
             {change !== null && <span>{changeFormat.format(change)} за 3 месяца</span>}
           </div>
-          <div className={styles.plot} role="img" aria-label={months.map(({ date, count }) =>
+          <div className={styles.plot} ref={chartRef} role="img" aria-label={months.map(({ date, count }) =>
             `${periodFormat.format(new Date(date))} — ${countFormat.format(count)} чел.`).join(', ')}>
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={months} baseValue="dataMin" margin={{ top: 20, right: 18, bottom: 5, left: 46 }} accessibilityLayer={false}>
@@ -67,6 +70,7 @@ export function TrendCard({ dashboard }: { dashboard: HeadcountDashboard | null 
               </AreaChart>
             </ResponsiveContainer>
           </div>
+          <ChartPngExport target={chartRef} title="Динамика численности" />
         </>
       )}
     </HomeSurface>

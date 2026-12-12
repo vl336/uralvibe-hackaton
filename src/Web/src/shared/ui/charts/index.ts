@@ -1,4 +1,5 @@
 export { ChartRenderer } from './chart-renderer/ChartRenderer';
+export { ChartPngExport } from './chart-png-export/ChartPngExport';
 export {
   chartOrientationSchema,
   chartSeriesSchema,
