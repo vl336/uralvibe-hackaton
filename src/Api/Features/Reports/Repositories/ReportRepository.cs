@@ -5,6 +5,7 @@ using HrAssistant.Api.Features.Common.Interfaces;
 using HrAssistant.Data.Contexts;
 using HrAssistant.Data.Entities;
 using HrAssistant.Features.Common.Contracts;
+using HrAssistant.Features.Reports.Exceptions;
 using HrAssistant.Features.Reports.Services;
 using Microsoft.EntityFrameworkCore;
 
@@ -62,6 +63,33 @@ internal sealed class ReportRepository(
 
         var rights = await accessPolicy.EvaluateAsync(report, cancellationToken);
         return rights.Capabilities.CanRefresh ? panel : null;
+    }
+
+    public async Task<Report?> FindByResultAsync(string resultId, CancellationToken cancellationToken)
+    {
+        var scopeKey = await access.RequireScopeKeyAsync(cancellationToken);
+        return await db.Reports
+            .Include(report => report.ReportPanels.OrderBy(panel => panel.Position))
+            .Include(report => report.Snapshots.OrderByDescending(snapshot => snapshot.SnapshotNo).Take(1))
+            .Include(report => report.Template)
+            .SingleOrDefaultAsync(report => report.OwnerId == currentUser.UserId
+                && report.ResultId == resultId && report.AccessScope == scopeKey,
+                cancellationToken);
+    }
+
+    public async Task SaveAsync(Report report, DateTimeOffset updatedAt, CancellationToken cancellationToken)
+    {
+        report.Status = "saved";
+        report.Version++;
+        report.UpdatedAt = updatedAt;
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new ReportConcurrencyException(report.Id);
+        }
     }
 
     public async Task<ReportPanel?> AppendAsync(

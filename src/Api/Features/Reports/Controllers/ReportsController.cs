@@ -21,13 +21,15 @@ public sealed class ReportsController(ISender sender) : ControllerBase
 {
     [HttpPost]
     [ProducesResponseType<ReportResponse>(StatusCodes.Status201Created)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<ActionResult<ReportResponse>> Create(CreateReportRequest request, CancellationToken cancellationToken)
-    {
-        var report = await sender.Send(new CreateReportCommand(request.Title, request.ResultId), cancellationToken);
-        return report is null ? NotFound() : CreatedAtAction(nameof(Get), new { reportId = report.Id }, report);
-    }
+    public async Task<ActionResult<ReportResponse>> Create(CreateReportRequest request, CancellationToken cancellationToken) =>
+        await ExecuteAsync(async () =>
+        {
+            var report = await sender.Send(new CreateReportCommand(request.Title, request.ResultId), cancellationToken);
+            return report is null ? NotFound() : CreatedAtAction(nameof(Get), new { reportId = report.Id }, report);
+        });
 
     [HttpGet("{reportId}")]
     [ProducesResponseType<ReportResponse>(StatusCodes.Status200OK)]
@@ -149,6 +151,10 @@ public sealed class ReportsController(ISender sender) : ControllerBase
         catch (ReportConcurrencyException ex)
         {
             return Conflict(new ProblemDetails { Title = "Конфликт версий", Detail = ex.Message, Status = StatusCodes.Status409Conflict });
+        }
+        catch (ReportDataUnavailableException ex)
+        {
+            return Conflict(new ProblemDetails { Title = "Нет данных для отчёта", Detail = ex.Message, Status = StatusCodes.Status409Conflict });
         }
         catch (ReportRefreshFailedException ex)
         {

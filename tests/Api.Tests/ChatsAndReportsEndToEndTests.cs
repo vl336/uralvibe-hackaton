@@ -141,14 +141,14 @@ public sealed partial class ChatsAndReportsEndToEndTests : IAsyncLifetime
         var report = await reportResponse.Content.ReadFromJsonAsync<ReportResponse>();
         Assert.NotNull(report);
         Assert.Equal("draft", report.Status);
-        Assert.Equal("text", report.DefaultTab);
-        Assert.Equal("text", report.ViewMode);
+        Assert.Equal("chart", report.DefaultTab);
+        Assert.Equal("chart", report.ViewMode);
         Assert.Equal("Численность ТМК за 2025 год", report.Title);
         Assert.Equal("Численность ТМК по месяцам", report.ChartSpec?.Title);
         Assert.Equal("SELECT rep_dt AS month, SUM(hc) AS headcount FROM v_hc GROUP BY rep_dt", report.ExecutedSql);
         Assert.NotNull(report.CurrentSnapshot);
         Assert.Equal(1, report.CurrentSnapshot.SnapshotNo);
-        Assert.Equal($"/reports/{reportId}", report.ShareUrl);
+        Assert.Equal($"/workspace?reportId={reportId}", report.ShareUrl);
         Assert.Equal(callsBeforeOpen, factory.FakeQueryRunner.CallCount);
 
         // 4. Сохранение черновика с новым названием без запуска SQL

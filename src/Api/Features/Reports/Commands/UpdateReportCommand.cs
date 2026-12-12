@@ -1,5 +1,4 @@
 using System.Text.Json;
-using HrAssistant.Data.Contexts;
 using HrAssistant.Features.Reports.DTOs.Requests;
 using HrAssistant.Features.Reports.DTOs.Responses;
 using HrAssistant.Features.Reports.Exceptions;
@@ -7,7 +6,6 @@ using HrAssistant.Features.Reports.Queries;
 using HrAssistant.Features.Reports.Repositories;
 using HrAssistant.Features.Reports.Services;
 using MediatR;
-using Microsoft.EntityFrameworkCore;
 
 namespace HrAssistant.Features.Reports.Commands;
 
@@ -17,7 +15,6 @@ internal sealed record UpdateReportCommand(
 
 internal sealed class UpdateReportHandler(
     ReportRepository reports,
-    HrAssistantDbContext dbContext,
     IReportAccessPolicy accessPolicy,
     TimeProvider timeProvider)
     : IRequestHandler<UpdateReportCommand, ReportResponse>
@@ -63,19 +60,7 @@ internal sealed class UpdateReportHandler(
             report.ViewConfig = JsonSerializer.Serialize(newViewConfig, JsonOptions);
         }
 
-        report.Status = "saved";
-        report.Version += 1;
-        report.UpdatedAt = timeProvider.GetUtcNow();
-
-        try
-        {
-            await dbContext.SaveChangesAsync(cancellationToken);
-        }
-        catch (DbUpdateConcurrencyException)
-        {
-            throw new ReportConcurrencyException(report.Id);
-        }
-
+        await reports.SaveAsync(report, timeProvider.GetUtcNow(), cancellationToken);
         return GetReportHandler.MapReport(report, evaluation.Capabilities);
     }
 }
