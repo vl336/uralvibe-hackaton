@@ -11,3 +11,6 @@ public sealed class ReportConcurrencyException(string reportId)
 
 public sealed class ReportRefreshFailedException(string message)
     : Exception(message);
+
+public sealed class ReportDataUnavailableException()
+    : Exception("У результата нет сохранённых данных для отчёта. Повторите аналитический запрос.");
