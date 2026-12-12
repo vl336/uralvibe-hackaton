@@ -9,6 +9,24 @@ export type AuthFormErrors = {
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+export function removeFieldError(
+  prev: AuthFormErrors,
+  field: AuthFieldName,
+): AuthFormErrors {
+  if (!prev.form && !prev.fields?.[field]) {
+    return prev;
+  }
+
+  const nextFields = prev.fields ? { ...prev.fields } : undefined;
+  if (nextFields) {
+    delete nextFields[field];
+  }
+
+  return {
+    fields: nextFields && Object.keys(nextFields).length > 0 ? nextFields : undefined,
+  };
+}
+
 export function validateLoginInput(input: {
   email: string;
   password: string;
@@ -24,7 +42,7 @@ export function validateLoginInput(input: {
     fields.email = 'Укажите корректный адрес почты.';
   }
 
-  if (!input.password) {
+  if (input.password.trim().length === 0) {
     fields.password = 'Укажите пароль.';
   } else if (input.password.length > 128) {
     fields.password = 'Пароль должен содержать не более 128 символов.';
@@ -58,7 +76,7 @@ export function validateRegisterInput(input: {
     fields.email = 'Укажите корректный адрес почты.';
   }
 
-  if (!input.password) {
+  if (input.password.trim().length === 0) {
     fields.password = 'Укажите пароль.';
   } else if (input.password.length < 12 || input.password.length > 128) {
     fields.password = 'Пароль должен содержать от 12 до 128 символов.';
@@ -81,10 +99,11 @@ export function mapAuthApiError(error: unknown): AuthFormErrors {
       const fields: Partial<Record<AuthFieldName, string>> = {};
       const extraMessages: string[] = [];
 
-      for (const [key, messages] of Object.entries(error.errors)) {
+      for (const [rawKey, messages] of Object.entries(error.errors)) {
         const message = messages[0];
         if (!message) continue;
 
+        const key = rawKey.toLowerCase();
         if (key === 'email' || key === 'password' || key === 'name') {
           fields[key] = message;
         } else {
@@ -109,9 +128,15 @@ export function mapAuthApiError(error: unknown): AuthFormErrors {
         return { form: 'Слишком много попыток. Подождите немного и попробуйте снова.' };
       case 'ORIGIN_NOT_ALLOWED':
         return { form: 'Запрос отклонён проверкой источника (Origin).' };
+      case 'ACCESS_DENIED':
+        return { form: 'Доступ запрещён.' };
       case 'UNAUTHENTICATED':
       case 'INVALID_REFRESH_SESSION':
         return { form: 'Сессия истекла. Войдите снова.' };
+    }
+
+    if (error.status === 403) {
+      return { form: 'Доступ запрещён.' };
     }
 
     if (error.status === 429) {

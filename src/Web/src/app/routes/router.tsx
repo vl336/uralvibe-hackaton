@@ -6,6 +6,12 @@ import { HomePage } from '@/pages/home';
 import { LoginPage } from '@/pages/login';
 import { RegistrationPage } from '@/pages/registration';
 
+function SessionLoading() {
+  return (
+    <main aria-busy="true" aria-label="Проверка сессии" style={{ minBlockSize: '100svh', background: 'var(--surface-page)' }} />
+  );
+}
+
 function ProtectedRoute({
   loginHref,
   children,
@@ -15,7 +21,7 @@ function ProtectedRoute({
 }) {
   const { status } = useAuth();
   if (status === 'loading') {
-    return null;
+    return <SessionLoading />;
   }
   if (status === 'unauthenticated') {
     return <Navigate to={loginHref} replace />;
@@ -32,7 +38,7 @@ function GuestOnlyRoute({
 }) {
   const { status } = useAuth();
   if (status === 'loading') {
-    return null;
+    return <SessionLoading />;
   }
   if (status === 'authenticated') {
     return <Navigate to={homeHref} replace />;
@@ -76,6 +82,7 @@ export function AppRouter() {
           }
         />
         <Route path="/export" element={<main><ResultExport /></main>} />
+        <Route path="*" element={<Navigate to={homeHref} replace />} />
       </Routes>
     </div>
   );

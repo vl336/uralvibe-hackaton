@@ -13,6 +13,8 @@ export function HomePage() {
     setIsLoggingOut(true);
     try {
       await logout();
+    } catch {
+      // AuthProvider clears local session even if logout request fails.
     } finally {
       setIsLoggingOut(false);
     }

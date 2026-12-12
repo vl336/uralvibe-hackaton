@@ -1,5 +1,4 @@
 import {
-  createContext,
   useCallback,
   useEffect,
   useMemo,
@@ -16,20 +15,8 @@ import {
   type LoginPayload,
   type RegisterPayload,
   type TokenResult,
-} from '../api/auth-api';
-
-export type AuthStatus = 'loading' | 'authenticated' | 'unauthenticated';
-
-export type AuthContextValue = {
-  status: AuthStatus;
-  user: User | null;
-  getAccessToken: () => Promise<string | null>;
-  login: (payload: LoginPayload) => Promise<void>;
-  register: (payload: RegisterPayload) => Promise<{ autoLoggedIn: boolean }>;
-  logout: () => Promise<void>;
-};
-
-export const AuthContext = createContext<AuthContextValue | null>(null);
+} from '../../api/auth-api';
+import { AuthContext, type AuthContextValue, type AuthStatus } from '../../model/auth-context';
 
 const REFRESH_BUFFER_MS = 30_000;
 const MIN_REFRESH_DELAY_MS = 5_000;
@@ -42,8 +29,15 @@ type SessionToken = {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<AuthStatus>('loading');
   const [user, setUser] = useState<User | null>(null);
+  const statusRef = useRef<AuthStatus>('loading');
   const tokenRef = useRef<SessionToken | null>(null);
   const refreshTimerRef = useRef<number | null>(null);
+  const sessionEpochRef = useRef(0);
+
+  const updateStatus = useCallback((next: AuthStatus) => {
+    statusRef.current = next;
+    setStatus(next);
+  }, []);
 
   const clearRefreshTimer = useCallback(() => {
     if (refreshTimerRef.current !== null) {
@@ -53,14 +47,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const clearSession = useCallback(() => {
+    sessionEpochRef.current += 1;
     clearRefreshTimer();
     tokenRef.current = null;
     setUser(null);
-    setStatus('unauthenticated');
-  }, [clearRefreshTimer]);
+    updateStatus('unauthenticated');
+  }, [clearRefreshTimer, updateStatus]);
 
   const scheduleRefresh = useCallback(
-    (expiresInSeconds: number) => {
+    (expiresInSeconds: number, epoch: number) => {
       clearRefreshTimer();
       const delayMs = Math.max(
         expiresInSeconds * 1000 - REFRESH_BUFFER_MS,
@@ -69,13 +64,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       refreshTimerRef.current = window.setTimeout(async () => {
         try {
           const next = await refreshSessionRequest();
+          if (epoch !== sessionEpochRef.current) {
+            return;
+          }
           tokenRef.current = {
             value: next.accessToken,
             expiresAt: Date.now() + next.expiresIn * 1000,
           };
-          scheduleRefresh(next.expiresIn);
+          scheduleRefresh(next.expiresIn, epoch);
         } catch {
-          clearSession();
+          if (epoch === sessionEpochRef.current) {
+            clearSession();
+          }
         }
       }, delayMs);
     },
@@ -83,12 +83,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const applyTokens = useCallback(
-    (tokens: TokenResult) => {
+    (tokens: TokenResult, epoch: number) => {
       tokenRef.current = {
         value: tokens.accessToken,
         expiresAt: Date.now() + tokens.expiresIn * 1000,
       };
-      scheduleRefresh(tokens.expiresIn);
+      scheduleRefresh(tokens.expiresIn, epoch);
       return tokens.accessToken;
     },
     [scheduleRefresh],
@@ -96,18 +96,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let cancelled = false;
+    const epoch = sessionEpochRef.current;
 
     async function restoreSession() {
       try {
         const tokens = await refreshSessionRequest();
-        if (cancelled) return;
-        const accessToken = applyTokens(tokens);
-        const currentUser = await getCurrentUser(accessToken);
-        if (cancelled) return;
+        if (cancelled || epoch !== sessionEpochRef.current) return;
+        const currentUser = await getCurrentUser(tokens.accessToken);
+        if (cancelled || epoch !== sessionEpochRef.current) return;
+        applyTokens(tokens, epoch);
         setUser(currentUser);
-        setStatus('authenticated');
+        updateStatus('authenticated');
       } catch {
-        if (!cancelled) {
+        if (!cancelled && epoch === sessionEpochRef.current) {
           clearSession();
         }
       }
@@ -119,7 +120,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       cancelled = true;
       clearRefreshTimer();
     };
-  }, [applyTokens, clearRefreshTimer, clearSession]);
+  }, [applyTokens, clearRefreshTimer, clearSession, updateStatus]);
 
   const getAccessToken = useCallback(async (): Promise<string | null> => {
     const current = tokenRef.current;
@@ -127,27 +128,54 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return current.value;
     }
 
+    if (statusRef.current === 'unauthenticated' && !current) {
+      return null;
+    }
+
+    const epoch = sessionEpochRef.current;
     try {
       const next = await refreshSessionRequest();
-      return applyTokens(next);
+      if (epoch !== sessionEpochRef.current) {
+        return null;
+      }
+      return applyTokens(next, epoch);
     } catch {
-      clearSession();
+      if (epoch === sessionEpochRef.current) {
+        clearSession();
+      }
       return null;
     }
   }, [applyTokens, clearSession]);
 
   const login = useCallback(
     async (payload: LoginPayload) => {
+      sessionEpochRef.current += 1;
+      const epoch = sessionEpochRef.current;
+
       const tokens = await loginRequest({
         email: payload.email.trim(),
         password: payload.password,
       });
-      const accessToken = applyTokens(tokens);
-      const currentUser = await getCurrentUser(accessToken);
-      setUser(currentUser);
-      setStatus('authenticated');
+      if (epoch !== sessionEpochRef.current) {
+        return;
+      }
+
+      try {
+        const currentUser = await getCurrentUser(tokens.accessToken);
+        if (epoch !== sessionEpochRef.current) {
+          return;
+        }
+        applyTokens(tokens, epoch);
+        setUser(currentUser);
+        updateStatus('authenticated');
+      } catch (error) {
+        if (epoch === sessionEpochRef.current) {
+          clearSession();
+        }
+        throw error;
+      }
     },
-    [applyTokens],
+    [applyTokens, clearSession, updateStatus],
   );
 
   const register = useCallback(
@@ -163,17 +191,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await login({ email: normalizedEmail, password: payload.password });
         return { autoLoggedIn: true };
       } catch {
+        clearSession();
+        await logoutRequest().catch(() => undefined);
         return { autoLoggedIn: false };
       }
     },
-    [login],
+    [clearSession, login],
   );
 
   const logout = useCallback(async () => {
+    clearSession();
     try {
       await logoutRequest();
-    } finally {
-      clearSession();
+    } catch {
+      // Local session is already cleared; ignore network/logout errors.
     }
   }, [clearSession]);
 

@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import {
   mapAuthApiError,
+  removeFieldError,
   useAuth,
   validateLoginInput,
   type AuthFieldName,
@@ -33,18 +34,7 @@ export function LoginPage({
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   function clearFieldError(field: AuthFieldName) {
-    setErrors((prev) => {
-      if (!prev.form && !prev.fields?.[field]) {
-        return prev;
-      }
-      const nextFields = prev.fields ? { ...prev.fields } : undefined;
-      if (nextFields) {
-        delete nextFields[field];
-      }
-      return {
-        fields: nextFields && Object.keys(nextFields).length > 0 ? nextFields : undefined,
-      };
-    });
+    setErrors((prev) => removeFieldError(prev, field));
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
