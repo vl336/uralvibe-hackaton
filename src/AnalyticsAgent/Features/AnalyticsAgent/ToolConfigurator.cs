@@ -1,4 +1,5 @@
 using HrAssistant.Features.AnalyticsAgent.Constants;
+using HrAssistant.Features.AnalyticsAgent.Helpers;
 using HrAssistant.Features.AnalyticsAgent.Services;
 using HrAssistant.Features.AnalyticsAgent.Tools;
 using Microsoft.Extensions.DependencyInjection;
@@ -11,21 +12,29 @@ internal static class ToolConfigurator
     {
         var registry = new ToolRegistry();
         var semantics = services.GetRequiredService<SemanticTools>();
+        var catalog = services.GetRequiredService<SemanticCatalog>();
+        var sources = catalog.Tables.Values.Select(table =>
+            $"{table.Text("physical_name")} — {table["tool_hint"] ?? table["business_name"]}");
+        var metrics = catalog.Metrics.Select(metric =>
+            metric.Value["tool_hint"] is { } hint ? $"{metric.Key} ({hint})" : metric.Key);
+
         registry.Register(
             "get_sql_instructions",
-            "Один раз перед SQL получи правила SQLite, список таблиц, ID и названия метрик и измерений.",
+            "Получить правила SQLite и индекс каталога. Вызови вместе с нужными схемами и метриками в первом раунде.",
             semantics.GetSqlInstructions);
         registry.Register(
             "get_table_schema",
-            "Получить колонки, типы и ключи одного источника. Нужен для каждой таблицы или представления в SQL.",
+            $"Получить колонки и ключи одного источника. Выбери только необходимые таблицы.\n{string.Join("\n", sources)}",
             semantics.GetTableSchema);
         registry.Register(
             "get_metric",
-            "Формула, фильтры, источники, ID разрезов и правила метрики. Прямые зависимости уже раскрыты.",
+            "Формула, фильтры, источники и правила вместе с прямыми зависимостями. " +
+            $"Доступные ID — {string.Join(", ", metrics)}.",
             semantics.GetMetric);
         registry.Register(
             "get_dimension",
-            "Уточнить смысл разреза или фильтра, синонимы, коды справочника и вычисления по ID измерения.",
+            "Синонимы, коды и правила вычисления одного разреза или фильтра. " +
+            $"Доступные ID — {string.Join(", ", catalog.Dimensions.Keys)}.",
             semantics.GetDimension);
         registry.Register(
             "get_relationships",

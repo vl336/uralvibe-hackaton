@@ -16,7 +16,7 @@ internal sealed class SemanticTools(SemanticCatalog catalog)
         tables = catalog.Tables.Values.Select(table => new
         {
             name = table.Text("physical_name"),
-            description = table.Text("description")
+            description = table.Text("business_name")
         }),
         metrics = catalog.Metrics.ToDictionary(item => item.Key, item => item.Value.Text("business_name")),
         dimensions = catalog.Dimensions.ToDictionary(item => item.Key, item => item.Value.Text("business_name"))

@@ -246,6 +246,7 @@ entities:
     physical_name: d_org
     entity_type: dimension_scd2
     business_name: Организационная единица
+    tool_hint: История версий и родители. Для фильтра по функциональному типу используй ou_type и измерение organization_type
     description: Четырёхуровневая оргструктура с историей версий подразделений (SCD2); ou_name не уникально.
     grain: Одна строка на версию подразделения.
     primary_key:
@@ -587,6 +588,7 @@ entities:
     physical_name: f_hc_month
     entity_type: fact_periodic_snapshot
     business_name: Месячная численность
+    tool_hint: Численность и ставки на конец месяца по участку, категории, грейду и полу
     description: Снимок на конец месяца по участку, категории, грейду и полу; основной источник численности и динамики.
     grain: Один месяц отчетной даты × участок × категория × грейд × пол.
     primary_key:
@@ -817,6 +819,7 @@ entities:
     physical_name: v_org_path
     entity_type: view_hierarchy
     business_name: Иерархический путь подразделения
+    tool_hint: Основной источник для фильтров по дивизиону, предприятию, цеху или участку. Прямой JOIN с фактами
     description: Представление, которое разворачивает для каждой версии подразделения путь до цеха, предприятия
       и дивизиона.
     grain: Одна строка на версию подразделения (ou_id). Включает актуальные и исторические версии.
@@ -1951,6 +1954,7 @@ metrics:
     - Включает T01 и T02 через d_term_reason.is_vol = 1; не трактовать как только T01.
   turnover_rate:
     business_name: Текучесть персонала
+    tool_hint: Для числителя нужны f_move и d_term_reason, для знаменателя f_hc_month, для фильтра по предприятию v_org_path
     synonyms:
     - текучесть
     - текучка
@@ -2485,8 +2489,11 @@ rules:
       fact_to_fact_row_join: false
   org.path:
     topic: organization
-    instruction: Фильтры и группировки по оргуровням проводить через v_org_path по ou_id; имена не являются ключами,
-      родительский фильтр включает потомков.
+    instruction: Для оргиерархии связывай факт напрямую с v_org_path по ключу подразделения.
+      Для всей компании оргфильтр не нужен. Для компании с собственным названием, завода или комбината
+      фильтруй только ent_name, для дивизиона только div_name,
+      для цеха — shop_name. Не объединяй разные уровни через OR. Родительский фильтр включает потомков.
+      Функциональный тип подразделения определяется по ou_type, иерархия для него не требуется.
     applies_to:
     - d_org
     - v_org_path
@@ -2500,7 +2507,7 @@ rules:
     - get_table_schema
     - get_metric
     sql_constraint:
-      join_on: v_org_path.ou_id = <fact>.ou_id
+      hierarchy_key: v_org_path.ou_id
       name_only_join: false
   time.snapshot:
     topic: time
