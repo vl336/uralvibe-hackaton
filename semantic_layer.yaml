@@ -1,0 +1,2897 @@
+entities:
+  d_cat:
+    physical_name: d_cat
+    entity_type: dimension
+    business_name: Категория персонала
+    description: Справочник четырёх категорий персонала.
+    grain: Одна строка на код категории.
+    primary_key:
+    - cat_cd
+    columns:
+      cat_cd:
+        type: string
+        sql_type: TEXT
+        nullable: false
+        description: Код категории персонала.
+      cat_nm:
+        type: string
+        sql_type: TEXT
+        nullable: false
+        description: Бизнес-название категории.
+    synonyms: []
+    dictionary:
+      code_column: cat_cd
+      label_column: cat_nm
+      values:
+        RUK: Руководители
+        SPEC: Специалисты
+        SLUZH: Служащие
+        RAB: Рабочие
+  d_edu:
+    physical_name: d_edu
+    entity_type: dimension
+    business_name: Образование
+    description: Справочник уровней образования.
+    grain: Одна строка на код уровня образования.
+    primary_key:
+    - edu_cd
+    columns:
+      edu_cd:
+        type: string
+        sql_type: TEXT
+        nullable: false
+        description: Код образования.
+      edu_nm:
+        type: string
+        sql_type: TEXT
+        nullable: false
+        description: Название уровня образования.
+    synonyms: []
+    dictionary:
+      code_column: edu_cd
+      label_column: edu_nm
+      values:
+        E1: Среднее общее
+        E2: Среднее профессиональное
+        E3: Высшее (бакалавр / специалист)
+        E4: Высшее (магистр)
+        E5: Учёная степень
+      derived_groups:
+        higher_education:
+        - E3
+        - E4
+        - E5
+  d_emp:
+    physical_name: d_emp
+    entity_type: dimension
+    business_name: Сотрудник
+    description: Карточка физического лица; содержит синтетические персональные поля, для которых действуют ограничения
+      выдачи.
+    grain: Одна строка на сотрудника.
+    primary_key:
+    - emp_id
+    unique_keys:
+    - - tab_num
+    columns:
+      emp_id:
+        type: integer
+        sql_type: INTEGER
+        nullable: false
+        description: Суррогатный идентификатор сотрудника.
+      tab_num:
+        type: string
+        sql_type: TEXT
+        nullable: false
+        unique: true
+        sensitive: identifying
+        description: Табельный номер; запрещён к выводу и поиску конкретного человека.
+      fio:
+        type: string
+        sql_type: TEXT
+        nullable: false
+        sensitive: identifying
+        description: ФИО; запрещено выводить и использовать для поиска конкретного человека.
+      sex:
+        type: string
+        sql_type: TEXT
+        nullable: false
+        allowed_values:
+        - М
+        - Ж
+        description: Пол; для снимков предпочтительно использовать f_hc_month.sex.
+      birth_dt:
+        type: date
+        sql_type: TEXT
+        nullable: false
+        sensitive: personal
+        description: Дата рождения; источник производного возраста; сама дата не выводится.
+      hire_dt:
+        type: date
+        sql_type: TEXT
+        nullable: false
+        description: Первый день работы в компании; для численности на дату предпочтительнее f_assign.
+      term_dt:
+        type: date
+        sql_type: TEXT
+        nullable: true
+        description: Дата увольнения; NULL означает; что увольнение не зафиксировано.
+      term_reason_cd:
+        type: string
+        sql_type: TEXT
+        nullable: true
+        description: Причина увольнения из d_term_reason; обычно NULL для работающих.
+      edu_cd:
+        type: string
+        sql_type: TEXT
+        nullable: true
+        description: Код образования из d_edu.
+      city:
+        type: string
+        sql_type: TEXT
+        nullable: true
+        description: Город; указанный для сотрудника; в наборе соответствует городу предприятия.
+      email:
+        type: string
+        sql_type: TEXT
+        nullable: true
+        sensitive: identifying
+        description: Рабочая почта; запрещено выводить и использовать для поиска конкретного человека.
+    synonyms:
+    - сотрудник
+    - работник
+    - физическое лицо
+    - карточка сотрудника
+    required_rule_ids:
+    - privacy.identifier_fields
+    - privacy.k_anonymity
+  d_emp_type:
+    physical_name: d_emp_type
+    entity_type: dimension
+    business_name: Вид занятости
+    description: Справочник основного места работы и внутреннего совместительства.
+    grain: Одна строка на код вида занятости.
+    primary_key:
+    - emp_type
+    columns:
+      emp_type:
+        type: string
+        sql_type: TEXT
+        nullable: false
+        description: Код вида занятости.
+      emp_type_nm:
+        type: string
+        sql_type: TEXT
+        nullable: false
+        description: Название вида занятости.
+    synonyms: []
+    dictionary:
+      code_column: emp_type
+      label_column: emp_type_nm
+      values:
+        OSN: Основное место работы
+        SOVM: Внутреннее совместительство
+  d_grade:
+    physical_name: d_grade
+    entity_type: dimension
+    business_name: Грейд
+    description: Справочник грейдов и референсных диапазонов окладов.
+    grain: Одна строка на код грейда.
+    primary_key:
+    - grade_cd
+    columns:
+      grade_cd:
+        type: integer
+        sql_type: INTEGER
+        nullable: false
+        description: Код грейда от 1 до 12.
+      grade_nm:
+        type: string
+        sql_type: TEXT
+        nullable: false
+        description: Название грейда.
+      sal_min:
+        type: decimal
+        sql_type: REAL
+        nullable: false
+        unit: RUB_per_month
+        description: Референсная нижняя/верхняя граница диапазона грейда; не является фактическим или текущим окладом.
+      sal_max:
+        type: decimal
+        sql_type: REAL
+        nullable: false
+        unit: RUB_per_month
+        description: Референсная нижняя/верхняя граница диапазона грейда; не является фактическим или текущим окладом.
+      cat_cd:
+        type: string
+        sql_type: TEXT
+        nullable: false
+        description: Категория грейда по умолчанию из d_cat.
+    required_rule_ids:
+    - category.source
+    - salary.category
+    synonyms: []
+    dictionary:
+      code_column: grade_cd
+      label_column: grade_nm
+  d_mv_type:
+    physical_name: d_mv_type
+    entity_type: dimension
+    business_name: Тип кадрового события
+    description: Справочник событий приёма, увольнения, перевода, повышения и реорганизации.
+    grain: Одна строка на код типа события.
+    primary_key:
+    - mv_type
+    columns:
+      mv_type:
+        type: string
+        sql_type: TEXT
+        nullable: false
+        description: Код типа события.
+      mv_type_nm:
+        type: string
+        sql_type: TEXT
+        nullable: false
+        description: Бизнес-название типа события.
+    synonyms: []
+    dictionary:
+      code_column: mv_type
+      label_column: mv_type_nm
+      values:
+        HIRE: Приём на работу
+        TERM: Увольнение
+        TRANSFER: Перевод в другое подразделение
+        PROMO: Повышение грейда или должности
+        REORG: Перевод в связи с реорганизацией; служебное событие
+  d_org:
+    physical_name: d_org
+    entity_type: dimension_scd2
+    business_name: Организационная единица
+    description: Четырёхуровневая оргструктура с историей версий подразделений (SCD2); ou_name не уникально.
+    grain: Одна строка на версию подразделения.
+    primary_key:
+    - ou_id
+    hierarchy_levels:
+      1: Дивизион
+      2: Предприятие
+      3: Цех, управление, шахта, фабрика, служба или дирекция
+      4: Участок или отдел
+    columns:
+      ou_id:
+        type: integer
+        sql_type: INTEGER
+        nullable: false
+        description: Суррогатный ключ конкретной версии подразделения.
+      ou_code:
+        type: string
+        sql_type: TEXT
+        nullable: false
+        description: Иерархический код подразделения.
+      ou_name:
+        type: string
+        sql_type: TEXT
+        nullable: false
+        description: Название; повторяется между предприятиями и версиями.
+      ou_lvl:
+        type: integer
+        sql_type: INTEGER
+        nullable: false
+        allowed_values:
+        - 1
+        - 2
+        - 3
+        - 4
+        description: Уровень оргструктуры.
+      ou_type:
+        type: string
+        sql_type: TEXT
+        nullable: false
+        description: Тип подразделения из d_ou_type.
+      parent_ou_id:
+        type: integer
+        sql_type: INTEGER
+        nullable: true
+        description: Родительская версия подразделения; NULL у корневых дивизионов.
+      dt_beg:
+        type: date
+        sql_type: TEXT
+        nullable: false
+        description: Первый день действия версии подразделения.
+      dt_end:
+        type: date
+        sql_type: TEXT
+        nullable: false
+        description: Последний день действия версии включительно; 9999-12-31 означает открытый конец.
+      is_actual:
+        type: integer
+        sql_type: INTEGER
+        nullable: false
+        allowed_values:
+        - 0
+        - 1
+        description: 1 для текущей версии; 0 для закрытой.
+    synonyms:
+    - подразделение
+    - организационная единица
+    - оргструктура
+    required_rule_ids:
+    - org.path
+    - time.org_scd2
+    - time.reorg_2024
+    - ambiguity.org_name
+    dictionary:
+      code_column: ou_id
+      label_column: ou_name
+  d_ou_type:
+    physical_name: d_ou_type
+    entity_type: dimension
+    business_name: Тип подразделения
+    description: Справочник функциональных типов организационных единиц.
+    grain: Одна строка на код типа подразделения.
+    primary_key:
+    - ou_type
+    columns:
+      ou_type:
+        type: string
+        sql_type: TEXT
+        nullable: false
+        description: Код типа подразделения.
+      ou_type_nm:
+        type: string
+        sql_type: TEXT
+        nullable: false
+        description: Бизнес-название типа.
+      descr:
+        type: string
+        sql_type: TEXT
+        nullable: true
+        description: Пояснение состава типа.
+    synonyms: []
+    dictionary:
+      code_column: ou_type
+      label_column: ou_type_nm
+      values:
+        PROD: Производственное
+        REPAIR: Ремонтное
+        SERV: Обслуживающее
+        ADM: Административное
+        LOG: Логистика
+        CORP: Корпоративный центр
+  d_pos:
+    physical_name: d_pos
+    entity_type: dimension
+    business_name: Должность
+    description: Справочник должностей; категория должности может отличаться от категории грейда.
+    grain: Одна строка на код должности.
+    primary_key:
+    - pos_id
+    columns:
+      pos_id:
+        type: string
+        sql_type: TEXT
+        nullable: false
+        description: Код должности.
+      pos_nm:
+        type: string
+        sql_type: TEXT
+        nullable: false
+        description: Название должности.
+      cat_cd:
+        type: string
+        sql_type: TEXT
+        nullable: false
+        description: Категория должности из d_cat; использовать для вопросов о конкретных должностях.
+    required_rule_ids:
+    - category.source
+    - salary.category
+    synonyms: []
+    dictionary:
+      code_column: pos_id
+      label_column: pos_nm
+  d_term_reason:
+    physical_name: d_term_reason
+    entity_type: dimension
+    business_name: Причина увольнения
+    description: Справочник причин увольнения и признака добровольного ухода.
+    grain: Одна строка на код причины увольнения.
+    primary_key:
+    - reason_cd
+    columns:
+      reason_cd:
+        type: string
+        sql_type: TEXT
+        nullable: false
+        description: Код причины увольнения.
+      reason_nm:
+        type: string
+        sql_type: TEXT
+        nullable: false
+        description: Название причины увольнения.
+      is_vol:
+        type: integer
+        sql_type: INTEGER
+        nullable: false
+        allowed_values:
+        - 0
+        - 1
+        description: 1 означает добровольную причину для методики текучести.
+    synonyms: []
+    dictionary:
+      code_column: reason_cd
+      label_column: reason_nm
+      flag_column: is_vol
+      values:
+        T01:
+          label: По собственному желанию
+          is_vol: 1
+        T02:
+          label: По соглашению сторон
+          is_vol: 1
+        T03:
+          label: Истечение срока трудового договора
+          is_vol: 0
+        T04:
+          label: Сокращение численности или штата
+          is_vol: 0
+        T05:
+          label: Выход на пенсию
+          is_vol: 0
+        T06:
+          label: Перевод к другому работодателю (внутри группы)
+          is_vol: 0
+        T07:
+          label: По инициативе работодателя (дисциплинарное)
+          is_vol: 0
+        T08:
+          label: Смерть работника
+          is_vol: 0
+  d_vac_src:
+    physical_name: d_vac_src
+    entity_type: dimension
+    business_name: Источник подбора
+    description: Справочник источников закрытия или отмены вакансии.
+    grain: Одна строка на код источника.
+    primary_key:
+    - src
+    columns:
+      src:
+        type: string
+        sql_type: TEXT
+        nullable: false
+        description: Код источника.
+      src_nm:
+        type: string
+        sql_type: TEXT
+        nullable: false
+        description: Бизнес-название источника.
+    synonyms: []
+    dictionary:
+      code_column: src
+      label_column: src_nm
+      values:
+        HH: Внешний job-сайт
+        REF: Реферальная программа
+        INT: Внутренний перевод
+        AGENCY: Кадровое агентство
+        UNIV: Целевой набор из вузов / колледжей
+  d_vac_status:
+    physical_name: d_vac_status
+    entity_type: dimension
+    business_name: Статус вакансии
+    description: Справочник текущего статуса вакансии.
+    grain: Одна строка на код статуса.
+    primary_key:
+    - status
+    columns:
+      status:
+        type: string
+        sql_type: TEXT
+        nullable: false
+        description: Код статуса.
+      status_nm:
+        type: string
+        sql_type: TEXT
+        nullable: false
+        description: Бизнес-название статуса.
+    synonyms: []
+    dictionary:
+      code_column: status
+      label_column: status_nm
+      values:
+        OPEN: Открыта
+        CLOSED: Закрыта (нанят кандидат)
+        CANCEL: Отменена
+  f_assign:
+    physical_name: f_assign
+    entity_type: fact_interval
+    business_name: История назначений
+    description: История назначений сотрудников на участки и отделы с должностью, грейдом, ставкой и окладом.
+    grain: Один интервал назначения сотрудника на должность и подразделение.
+    primary_key:
+    - asg_id
+    temporal_columns:
+      start: dt_beg
+      end_inclusive: dt_end
+      current_flag: is_actual
+    columns:
+      asg_id:
+        type: integer
+        sql_type: INTEGER
+        nullable: false
+        description: Идентификатор записи назначения.
+      emp_id:
+        type: integer
+        sql_type: INTEGER
+        nullable: false
+        description: Сотрудник из d_emp.
+      ou_id:
+        type: integer
+        sql_type: INTEGER
+        nullable: false
+        description: Подразделение уровня 4; действующее для записи назначения.
+      pos_id:
+        type: string
+        sql_type: TEXT
+        nullable: false
+        description: Должность из d_pos.
+      grade_cd:
+        type: integer
+        sql_type: INTEGER
+        nullable: false
+        description: Грейд из d_grade.
+      emp_type:
+        type: string
+        sql_type: TEXT
+        nullable: false
+        description: Вид занятости из d_emp_type.
+      rate:
+        type: decimal
+        sql_type: REAL
+        nullable: false
+        unit: FTE
+        description: Ставка; в генераторе 1.0 или 0.5.
+      salary:
+        type: decimal
+        sql_type: REAL
+        nullable: false
+        unit: RUB_per_month
+        sensitive: personal
+        description: Индивидуальный оклад; допускаются только агрегаты по группам не менее пяти человек.
+      dt_beg:
+        type: date
+        sql_type: TEXT
+        nullable: false
+        description: Первый день действия назначения включительно.
+      dt_end:
+        type: date
+        sql_type: TEXT
+        nullable: false
+        description: Последний день действия назначения включительно; 9999-12-31 означает открытый конец.
+      is_actual:
+        type: integer
+        sql_type: INTEGER
+        nullable: false
+        allowed_values:
+        - 0
+        - 1
+        description: 1 для текущего назначения; 0 для закрытого.
+    synonyms:
+    - назначение
+    - история должностей
+    - активное назначение
+    required_rule_ids:
+    - time.assignment
+    - join.fanout
+    - salary.source
+    - privacy.k_anonymity
+  f_hc_month:
+    physical_name: f_hc_month
+    entity_type: fact_periodic_snapshot
+    business_name: Месячная численность
+    description: Снимок на конец месяца по участку, категории, грейду и полу; основной источник численности и динамики.
+    grain: Один месяц отчетной даты × участок × категория × грейд × пол.
+    primary_key:
+    - rep_dt
+    - ou_id
+    - cat_cd
+    - grade_cd
+    - sex
+    temporal_columns:
+      snapshot_date: rep_dt
+      frequency: month_end
+    columns:
+      rep_dt:
+        type: date
+        sql_type: TEXT
+        nullable: false
+        description: Отчётная дата; последний календарный день месяца.
+      ou_id:
+        type: integer
+        sql_type: INTEGER
+        nullable: false
+        description: Участок или отдел уровня 4.
+      cat_cd:
+        type: string
+        sql_type: TEXT
+        nullable: false
+        description: Категория персонала снимка; соответствует категории грейда в приложенном наборе.
+      grade_cd:
+        type: integer
+        sql_type: INTEGER
+        nullable: false
+        description: Грейд группы.
+      sex:
+        type: string
+        sql_type: TEXT
+        nullable: false
+        allowed_values:
+        - М
+        - Ж
+        description: Пол группы.
+      hc:
+        type: integer
+        sql_type: INTEGER
+        nullable: false
+        unit: employees
+        description: Число сотрудников в группе на отчётную дату.
+      fte:
+        type: decimal
+        sql_type: REAL
+        nullable: false
+        unit: FTE
+        description: Сумма ставок группы.
+      avg_sal:
+        type: decimal
+        sql_type: REAL
+        nullable: true
+        unit: RUB_per_month
+        sensitive: personal_aggregate
+        description: Средний оклад группы; при объединении групп усреднять с весом hc и применять порог конфиденциальности.
+      hired_cnt:
+        type: integer
+        sql_type: INTEGER
+        nullable: false
+        unit: employees
+        description: Приёмы за месяц; записаны только в первой строке участка за месяц. Не разрезать по cat_cd;
+          grade_cd или sex.
+      term_cnt:
+        type: integer
+        sql_type: INTEGER
+        nullable: false
+        unit: employees
+        description: Увольнения за месяц; записаны только в первой строке участка за месяц. Не разрезать по cat_cd;
+          grade_cd или sex.
+      term_vol_cnt:
+        type: integer
+        sql_type: INTEGER
+        nullable: false
+        unit: employees
+        description: Добровольные увольнения за месяц; записаны только в первой строке участка за месяц. Не разрезать
+          по cat_cd; grade_cd или sex.
+    synonyms:
+    - месячная численность
+    - численность по месяцам
+    - снимок персонала
+    required_rule_ids:
+    - time.snapshot
+    - time.ssch
+    - snapshot.event_counters
+    - category.source
+    - join.fanout
+    - time.current_snapshot
+  f_move:
+    physical_name: f_move
+    entity_type: fact_event
+    business_name: События движения персонала
+    description: Журнал кадровых событий; участок события определяется направлением события.
+    grain: Одна строка на кадровое событие.
+    primary_key:
+    - mv_id
+    temporal_columns:
+      event_date: mv_dt
+    columns:
+      mv_id:
+        type: integer
+        sql_type: INTEGER
+        nullable: false
+        description: Идентификатор события.
+      emp_id:
+        type: integer
+        sql_type: INTEGER
+        nullable: false
+        description: Сотрудник; связанный с событием.
+      mv_dt:
+        type: date
+        sql_type: TEXT
+        nullable: false
+        description: Дата события.
+      mv_type:
+        type: string
+        sql_type: TEXT
+        nullable: false
+        description: Тип события из d_mv_type.
+      ou_from:
+        type: integer
+        sql_type: INTEGER
+        nullable: true
+        description: Подразделение до события; NULL для приёма.
+      ou_to:
+        type: integer
+        sql_type: INTEGER
+        nullable: true
+        description: Подразделение после события; NULL для увольнения.
+      pos_from:
+        type: string
+        sql_type: TEXT
+        nullable: true
+        description: Код должности до события; соответствие d_pos логическое; FK в DDL не объявлен.
+      pos_to:
+        type: string
+        sql_type: TEXT
+        nullable: true
+        description: Код должности после события; соответствие d_pos логическое; FK в DDL не объявлен.
+      reason_cd:
+        type: string
+        sql_type: TEXT
+        nullable: true
+        description: Причина увольнения из d_term_reason; заполняется для TERM.
+    synonyms:
+    - кадровое событие
+    - движение персонала
+    - приём увольнение перевод повышение
+    required_rule_ids:
+    - event.org_side
+    - event.reorg_exclusion
+    - event.voluntary_reason
+    - event.coverage
+    - join.fanout
+  f_vacancy:
+    physical_name: f_vacancy
+    entity_type: fact_lifecycle
+    business_name: Вакансия
+    description: Запись о заявке на подбор с датами открытия и закрытия или отмены и текущим статусом.
+    grain: Одна строка на вакансию.
+    primary_key:
+    - vac_id
+    temporal_columns:
+      opened: open_dt
+      closed_or_cancelled: close_dt
+      duration_days: days_to_close
+    columns:
+      vac_id:
+        type: integer
+        sql_type: INTEGER
+        nullable: false
+        description: Идентификатор вакансии.
+      ou_id:
+        type: integer
+        sql_type: INTEGER
+        nullable: false
+        description: Участок или отдел; на который открыта вакансия.
+      pos_id:
+        type: string
+        sql_type: TEXT
+        nullable: false
+        description: Должность из d_pos.
+      grade_cd:
+        type: integer
+        sql_type: INTEGER
+        nullable: false
+        description: Грейд из d_grade.
+      open_dt:
+        type: date
+        sql_type: TEXT
+        nullable: false
+        description: Дата открытия вакансии.
+      close_dt:
+        type: date
+        sql_type: TEXT
+        nullable: true
+        description: Дата закрытия или отмены; NULL для открытой вакансии.
+      status:
+        type: string
+        sql_type: TEXT
+        nullable: false
+        description: Текущий статус из d_vac_status.
+      src:
+        type: string
+        sql_type: TEXT
+        nullable: true
+        description: Источник закрытия или отмены из d_vac_src; NULL для открытой вакансии.
+      days_to_close:
+        type: integer
+        sql_type: INTEGER
+        nullable: true
+        unit: days
+        description: Разность close_dt и open_dt; NULL для открытой вакансии.
+    synonyms:
+    - вакансия
+    - подбор
+    - заявка на подбор
+    - Вакансии
+    - закрытие вакансий
+    required_rule_ids:
+    - vacancy.current_status
+    - vacancy.close_period
+    - join.fanout
+  v_org_path:
+    physical_name: v_org_path
+    entity_type: view_hierarchy
+    business_name: Иерархический путь подразделения
+    description: Представление, которое разворачивает для каждой версии подразделения путь до цеха, предприятия
+      и дивизиона.
+    grain: Одна строка на d_org.ou_id; включает как актуальные, так и исторические версии.
+    primary_key:
+    - ou_id
+    source_entity: d_org
+    columns:
+      ou_id:
+        type: integer
+        sql_type: INTEGER
+        nullable: false
+        description: Идентификатор версии подразделения.
+      ou_code:
+        type: string
+        sql_type: TEXT
+        nullable: false
+        description: Код версии подразделения.
+      ou_name:
+        type: string
+        sql_type: TEXT
+        nullable: false
+        description: Название самого подразделения.
+      ou_lvl:
+        type: integer
+        sql_type: INTEGER
+        nullable: false
+        description: Уровень самого подразделения.
+      ou_type:
+        type: string
+        sql_type: TEXT
+        nullable: false
+        description: Тип самого подразделения.
+      dt_beg:
+        type: date
+        sql_type: TEXT
+        nullable: false
+        description: Начало действия версии подразделения.
+      dt_end:
+        type: date
+        sql_type: TEXT
+        nullable: false
+        description: Конец действия версии подразделения.
+      is_actual:
+        type: integer
+        sql_type: INTEGER
+        nullable: false
+        description: Признак текущей версии.
+      shop_ou_id:
+        type: integer
+        sql_type: INTEGER
+        nullable: true
+        description: Идентификатор цеха или управления уровня 3.
+      shop_name:
+        type: string
+        sql_type: TEXT
+        nullable: true
+        description: Название цеха или управления уровня 3.
+      ent_ou_id:
+        type: integer
+        sql_type: INTEGER
+        nullable: true
+        description: Идентификатор предприятия уровня 2.
+      ent_name:
+        type: string
+        sql_type: TEXT
+        nullable: true
+        description: Название предприятия уровня 2.
+      div_ou_id:
+        type: integer
+        sql_type: INTEGER
+        nullable: true
+        description: Идентификатор дивизиона уровня 1.
+      div_name:
+        type: string
+        sql_type: TEXT
+        nullable: true
+        description: Название дивизиона уровня 1.
+    required_rule_ids:
+    - org.path
+    - time.org_scd2
+    - ambiguity.org_name
+    synonyms: []
+relationships:
+- id: org_parent
+  from: d_org.parent_ou_id
+  to: d_org.ou_id
+  cardinality: many_to_one
+  enforced: true
+  nullable: true
+  purpose: Иерархия родителей; NULL только у корневых дивизионов.
+- id: org_type
+  from: d_org.ou_type
+  to: d_ou_type.ou_type
+  cardinality: many_to_one
+  enforced: true
+  nullable: false
+  purpose: Расшифровка типа подразделения.
+- id: emp_term_reason
+  from: d_emp.term_reason_cd
+  to: d_term_reason.reason_cd
+  cardinality: many_to_one
+  enforced: true
+  nullable: true
+  purpose: Причина увольнения в карточке сотрудника.
+- id: emp_education
+  from: d_emp.edu_cd
+  to: d_edu.edu_cd
+  cardinality: many_to_one
+  enforced: true
+  nullable: true
+  purpose: Расшифровка образования.
+- id: grade_category
+  from: d_grade.cat_cd
+  to: d_cat.cat_cd
+  cardinality: many_to_one
+  enforced: true
+  nullable: false
+  purpose: Категория по умолчанию для грейда.
+- id: position_category
+  from: d_pos.cat_cd
+  to: d_cat.cat_cd
+  cardinality: many_to_one
+  enforced: true
+  nullable: false
+  purpose: Категория должности.
+- id: assignment_employee
+  from: f_assign.emp_id
+  to: d_emp.emp_id
+  cardinality: many_to_one
+  enforced: true
+  nullable: false
+  purpose: Атрибуты сотрудника для назначения.
+  required_rule_ids:
+  - time.assignment
+  - join.fanout
+- id: assignment_org
+  from: f_assign.ou_id
+  to: d_org.ou_id
+  cardinality: many_to_one
+  enforced: true
+  nullable: false
+  purpose: Оргструктура назначения.
+  required_rule_ids:
+  - time.assignment
+  - org.path
+- id: assignment_position
+  from: f_assign.pos_id
+  to: d_pos.pos_id
+  cardinality: many_to_one
+  enforced: true
+  nullable: false
+  purpose: Должность назначения.
+- id: assignment_grade
+  from: f_assign.grade_cd
+  to: d_grade.grade_cd
+  cardinality: many_to_one
+  enforced: true
+  nullable: false
+  purpose: Грейд назначения.
+- id: assignment_employment_type
+  from: f_assign.emp_type
+  to: d_emp_type.emp_type
+  cardinality: many_to_one
+  enforced: true
+  nullable: false
+  purpose: Вид занятости.
+- id: movement_employee
+  from: f_move.emp_id
+  to: d_emp.emp_id
+  cardinality: many_to_one
+  enforced: true
+  nullable: false
+  purpose: Сотрудник события.
+- id: movement_type
+  from: f_move.mv_type
+  to: d_mv_type.mv_type
+  cardinality: many_to_one
+  enforced: true
+  nullable: false
+  purpose: Расшифровка типа события.
+- id: movement_org_from
+  from: f_move.ou_from
+  to: d_org.ou_id
+  cardinality: many_to_one
+  enforced: true
+  nullable: true
+  purpose: Исходное подразделение; применяется для увольнения.
+  required_rule_ids:
+  - event.org_side
+- id: movement_org_to
+  from: f_move.ou_to
+  to: d_org.ou_id
+  cardinality: many_to_one
+  enforced: true
+  nullable: true
+  purpose: Целевое подразделение; для HIRE, TRANSFER и PROMO используется ou_to.
+  required_rule_ids:
+  - event.org_side
+- id: movement_term_reason
+  from: f_move.reason_cd
+  to: d_term_reason.reason_cd
+  cardinality: many_to_one
+  enforced: true
+  nullable: true
+  purpose: Причина увольнения для TERM.
+- id: movement_position_from
+  from: f_move.pos_from
+  to: d_pos.pos_id
+  cardinality: many_to_one
+  enforced: false
+  nullable: true
+  purpose: Логическое соответствие f_move.pos_from → d_pos.pos_id; физический FK не объявлен.
+  required_rule_ids:
+  - join.fanout
+- id: movement_position_to
+  from: f_move.pos_to
+  to: d_pos.pos_id
+  cardinality: many_to_one
+  enforced: false
+  nullable: true
+  purpose: Логическое соответствие f_move.pos_to → d_pos.pos_id; физический FK не объявлен.
+  required_rule_ids:
+  - join.fanout
+- id: snapshot_org
+  from: f_hc_month.ou_id
+  to: d_org.ou_id
+  cardinality: many_to_one
+  enforced: true
+  nullable: false
+  purpose: Организационная единица снимка.
+  required_rule_ids:
+  - time.snapshot
+  - org.path
+- id: snapshot_category
+  from: f_hc_month.cat_cd
+  to: d_cat.cat_cd
+  cardinality: many_to_one
+  enforced: true
+  nullable: false
+  purpose: Категория персонала снимка.
+- id: snapshot_grade
+  from: f_hc_month.grade_cd
+  to: d_grade.grade_cd
+  cardinality: many_to_one
+  enforced: true
+  nullable: false
+  purpose: Грейд группы снимка.
+- id: vacancy_org
+  from: f_vacancy.ou_id
+  to: d_org.ou_id
+  cardinality: many_to_one
+  enforced: true
+  nullable: false
+  purpose: Подразделение вакансии.
+  required_rule_ids:
+  - org.path
+- id: vacancy_position
+  from: f_vacancy.pos_id
+  to: d_pos.pos_id
+  cardinality: many_to_one
+  enforced: true
+  nullable: false
+  purpose: Должность вакансии.
+- id: vacancy_grade
+  from: f_vacancy.grade_cd
+  to: d_grade.grade_cd
+  cardinality: many_to_one
+  enforced: true
+  nullable: false
+  purpose: Грейд вакансии.
+- id: vacancy_status
+  from: f_vacancy.status
+  to: d_vac_status.status
+  cardinality: many_to_one
+  enforced: true
+  nullable: false
+  purpose: Расшифровка статуса вакансии.
+- id: vacancy_source
+  from: f_vacancy.src
+  to: d_vac_src.src
+  cardinality: many_to_one
+  enforced: true
+  nullable: true
+  purpose: Источник закрытия или отмены вакансии.
+- id: org_path_base
+  from: v_org_path.ou_id
+  to: d_org.ou_id
+  cardinality: one_to_one
+  enforced: derived_view
+  nullable: false
+  purpose: Каждая строка представления соответствует одной версии подразделения.
+  required_rule_ids:
+  - org.path
+  - time.org_scd2
+dimensions:
+  report_date:
+    business_name: Отчётная дата
+    sources:
+    - f_hc_month.rep_dt
+    semantics: Отчётный срез — последний календарный день месяца; для текущего состояния брать MAX(f_hc_month.rep_dt).
+    required_rule_ids:
+    - time.snapshot
+    - time.current_snapshot
+    - time.year_period
+    synonyms:
+    - Сейчас
+    - сегодня
+    - текущая
+    - на данный момент
+    - Прошлый год
+    business_semantics:
+    - Предыдущий завершённый календарный год относительно текущего года; границы включают 1 января и 31 декабря.
+  event_date:
+    business_name: Дата кадрового события
+    sources:
+    - f_move.mv_dt
+    semantics: Дата приёма, увольнения, перевода, повышения или реорганизации.
+    required_rule_ids:
+    - event.org_side
+    - event.coverage
+  assignment_start_date:
+    business_name: Начало назначения
+    sources:
+    - f_assign.dt_beg
+    semantics: Включительная левая граница периода назначения.
+  assignment_end_date:
+    business_name: Конец назначения
+    sources:
+    - f_assign.dt_end
+    semantics: Включительная правая граница периода назначения; 9999-12-31 означает открытый интервал.
+  organization_valid_from:
+    business_name: Начало действия версии подразделения
+    sources:
+    - d_org.dt_beg
+    semantics: Дата начала конкретной версии оргструктуры, не обязательно дата создания бизнес-подразделения.
+    required_rule_ids:
+    - time.org_scd2
+    - time.reorg_2024
+  organization_valid_to:
+    business_name: Конец действия версии подразделения
+    sources:
+    - d_org.dt_end
+    semantics: Включительная дата окончания версии; 9999-12-31 означает открытый конец.
+    required_rule_ids:
+    - time.org_scd2
+    - time.reorg_2024
+  vacancy_open_date:
+    business_name: Дата открытия вакансии
+    sources:
+    - f_vacancy.open_dt
+  vacancy_close_date:
+    business_name: Дата закрытия или отмены вакансии
+    sources:
+    - f_vacancy.close_dt
+    semantics: Для времени закрытия фильтровать по close_dt и только статус CLOSED.
+  organization_unit:
+    business_name: Подразделение
+    sources:
+    - v_org_path.ou_id
+    - v_org_path.ou_name
+    - v_org_path.ou_code
+    semantics: Идентифицировать подразделение по ou_id/пути, не по одному названию.
+    required_rule_ids:
+    - org.path
+    - time.org_scd2
+    - ambiguity.org_name
+    synonyms:
+    - Подразделение
+    - Евраз
+    - компания
+    - группа
+    - всего
+    - в целом
+    business_semantics:
+    - Без уточнения может означать любой уровень оргструктуры; по имени проверить все совпадения и путь.
+    - Не применять фильтр подразделения; периметр включает всю компанию в доступной модели.
+  division:
+    business_name: Дивизион
+    sources:
+    - v_org_path.div_ou_id
+    - v_org_path.div_name
+    required_rule_ids:
+    - org.path
+    - ambiguity.org_name
+    synonyms:
+    - Подразделение
+    - Дивизион
+    business_semantics:
+    - Без уточнения может означать любой уровень оргструктуры; по имени проверить все совпадения и путь.
+  enterprise:
+    business_name: Предприятие
+    synonyms:
+    - комбинат
+    - завод
+    - площадка
+    - Подразделение
+    - Комбинат
+    - предприятие
+    - Сокращённые названия предприятий
+    - ТМК
+    - УГОК
+    - Уральский ГОК
+    - УРК
+    - СМК
+    - СУК
+    - УК
+    - корпцентр
+    sources:
+    - v_org_path.ent_ou_id
+    - v_org_path.ent_name
+    required_rule_ids:
+    - org.path
+    - ambiguity.org_name
+    business_semantics:
+    - Без уточнения может означать любой уровень оргструктуры; по имени проверить все совпадения и путь.
+    - Сопоставлять с полным названием предприятия; не использовать сокращение как физическое значение ent_name без
+      проверки.
+  shop:
+    business_name: Цех, управление или другое подразделение уровня 3
+    sources:
+    - v_org_path.shop_ou_id
+    - v_org_path.shop_name
+    required_rule_ids:
+    - org.path
+    - ambiguity.org_name
+    synonyms:
+    - Подразделение
+    - Цех
+    - управление
+    - шахта
+    - фабрика
+    - дирекция
+    business_semantics:
+    - Без уточнения может означать любой уровень оргструктуры; по имени проверить все совпадения и путь.
+    - Уровень 3; разные названия обозначают один уровень оргструктуры.
+  unit:
+    business_name: Участок или отдел уровня 4
+    sources:
+    - v_org_path.ou_id
+    - v_org_path.ou_name
+    required_rule_ids:
+    - org.path
+    - ambiguity.org_name
+    synonyms:
+    - Подразделение
+    - Участок
+    - отдел
+    business_semantics:
+    - Без уточнения может означать любой уровень оргструктуры; по имени проверить все совпадения и путь.
+    - Уровень 4.
+  organization_type:
+    business_name: Функциональный тип подразделения
+    sources:
+    - d_org.ou_type
+    - d_ou_type.ou_type_nm
+    required_rule_ids:
+    - org.path
+    synonyms:
+    - Ремонт
+    - ремонтники
+    - ремонтные службы
+    - Обслуживание
+    - вспомогательные
+    - сервис
+    - Производство
+    - основные цеха
+    - Офис
+    - администрация
+    - управленцы как подразделение
+    business_semantics:
+    - Не искать тип подразделения по подстроке ou_name.
+    - Возможные типы ADM или CORP; при неясном контексте уточнить.
+    semantic_filters:
+    - terms:
+      - Ремонт
+      - ремонтники
+      - ремонтные службы
+      column: d_org.ou_type
+      operator: '='
+      value_ref: d_ou_type.dictionary.values.REPAIR
+    - terms:
+      - Обслуживание
+      - вспомогательные
+      - сервис
+      column: d_org.ou_type
+      operator: '='
+      value_ref: d_ou_type.dictionary.values.SERV
+    - terms:
+      - Производство
+      - основные цеха
+      column: d_org.ou_type
+      operator: '='
+      value_ref: d_ou_type.dictionary.values.PROD
+    dictionary_entity: d_ou_type
+  personnel_category:
+    business_name: Категория персонала
+    sources:
+    - f_hc_month.cat_cd
+    - d_cat.cat_nm
+    semantics: Для снимка использовать f_hc_month.cat_cd; для разреза по должности или активным назначениям вне
+      снимка — d_pos.cat_cd.
+    required_rule_ids:
+    - category.source
+    - ambiguity.specialist_scope
+    synonyms:
+    - Руководители
+    - менеджмент как категория работников
+    - Рабочие
+    - синие воротнички
+    - Специалисты
+    - ИТР
+    business_semantics:
+    - Это категория работников, а не тип оргподразделения.
+    semantic_filters:
+    - terms:
+      - Руководители
+      - менеджмент как категория работников
+      operator: '='
+      dimension_id: personnel_category
+      value_ref: d_cat.dictionary.values.RUK
+    - terms:
+      - Рабочие
+      - синие воротнички
+      operator: '='
+      dimension_id: personnel_category
+      value_ref: d_cat.dictionary.values.RAB
+    - terms:
+      - Специалисты
+      - ИТР
+      operator: '='
+      required_rule_ids:
+      - ambiguity.specialist_scope
+      dimension_id: personnel_category
+      value_ref: d_cat.dictionary.values.SPEC
+    dictionary_entity: d_cat
+  grade:
+    business_name: Грейд
+    sources:
+    - f_hc_month.grade_cd
+    - f_assign.grade_cd
+    - d_grade.grade_nm
+    required_rule_ids:
+    - category.source
+    synonyms:
+    - Грейд
+    - разряд
+    business_semantics:
+    - Не путать с уровнем оргструктуры ou_lvl.
+    dictionary_entity: d_grade
+  sex:
+    business_name: Пол
+    sources:
+    - f_hc_month.sex
+    - d_emp.sex
+  position:
+    business_name: Должность
+    sources:
+    - f_assign.pos_id
+    - d_pos.pos_nm
+    - f_vacancy.pos_id
+    dictionary_entity: d_pos
+  employment_type:
+    business_name: Вид занятости
+    sources:
+    - f_assign.emp_type
+    - d_emp_type.emp_type_nm
+    synonyms:
+    - Совместители
+    business_semantics:
+    - SOVM означает внутреннее совместительство; генератор задаёт для него ставку 0.5.
+    dictionary_entity: d_emp_type
+  education:
+    business_name: Образование
+    sources:
+    - d_emp.edu_cd
+    - d_edu.edu_nm
+    privacy: Производные агрегаты по группам не менее пяти человек; индивидуальное значение не выводить.
+    required_rule_ids:
+    - privacy.k_anonymity
+    synonyms:
+    - Высшее образование
+    business_semantics:
+    - E3, E4 и E5.
+    dictionary_entity: d_edu
+  age_years:
+    business_name: Возраст на дату
+    derived_from:
+    - d_emp.birth_dt
+    - report_date
+    privacy: Только производные агрегаты и группы не менее пяти человек; дату рождения не выводить.
+    calculation: 'SQLite: (julianday(as_of_date) - julianday(source_date)) / 365.25.'
+    required_rule_ids:
+    - time.age_precision
+    - ambiguity.age_boundary
+    - privacy.k_anonymity
+    synonyms:
+    - Возраст
+    - старше N лет
+    - младше N лет
+    business_semantics:
+    - Возраст вычисляется на отчётную дату; использовать скрытый birth_dt только внутри агрегата.
+  tenure_years:
+    business_name: Стаж в компании на дату
+    derived_from:
+    - d_emp.hire_dt
+    - report_date
+    privacy: Только групповой агрегат; границы и округление требуют согласования.
+    required_rule_ids:
+    - time.assignment
+    - time.age_precision
+    - ambiguity.age_bands
+    - privacy.k_anonymity
+    synonyms:
+    - Стаж
+    - давно работают
+  movement_type:
+    business_name: Тип кадрового события
+    sources:
+    - f_move.mv_type
+    - d_mv_type.mv_type_nm
+    required_rule_ids:
+    - event.org_side
+    - event.reorg_exclusion
+    - event.coverage
+    dictionary_entity: d_mv_type
+  termination_reason:
+    business_name: Причина увольнения
+    sources:
+    - f_move.reason_cd
+    - d_term_reason.reason_nm
+    required_rule_ids:
+    - event.voluntary_reason
+    synonyms:
+    - По собственному желанию
+    semantic_filters:
+    - terms:
+      - По собственному желанию
+      column: d_term_reason.reason_cd
+      operator: '='
+      required_rule_ids:
+      - event.voluntary_reason
+      value_ref: d_term_reason.dictionary.values.T01
+    dictionary_entity: d_term_reason
+  vacancy_status:
+    business_name: Статус вакансии
+    sources:
+    - f_vacancy.status
+    - d_vac_status.status_nm
+    required_rule_ids:
+    - vacancy.current_status
+    - vacancy.close_period
+    dictionary_entity: d_vac_status
+  vacancy_source:
+    business_name: Источник подбора
+    sources:
+    - f_vacancy.src
+    - d_vac_src.src_nm
+    required_rule_ids:
+    - vacancy.close_period
+    dictionary_entity: d_vac_src
+  city:
+    business_name: Город
+    sources:
+    - d_emp.city
+metrics:
+  headcount:
+    business_name: Списочная численность
+    synonyms:
+    - численность
+    - сотрудники
+    - персонал
+    - штат
+    - сколько работает
+    - сколько человек
+    - Сотрудники
+    - люди
+    - народ
+    description: Число сотрудников с активным назначением на дату.
+    formula: SUM(f_hc_month.hc) для точной отчётной даты; при дате вне снимка COUNT(*) по f_assign, активным на
+      дату.
+    unit: employees
+    source_entities:
+    - f_hc_month
+    - f_assign
+    dimensions:
+    - report_date
+    - organization_valid_from
+    - organization_valid_to
+    - organization_unit
+    - division
+    - enterprise
+    - shop
+    - unit
+    - organization_type
+    - personnel_category
+    - grade
+    - sex
+    - education
+    - age_years
+    - tenure_years
+    - city
+    aggregation: sum
+    additivity: semi_additive
+    null_handling: Метрики hc не nullable; отсутствующая комбинация в снимке трактуется как отсутствие строк, а
+      не как отдельный наблюдаемый ноль.
+    time_semantics: Снимок на дату; никогда не суммировать hc между месяцами.
+    constraints:
+    - Использовать f_hc_month для доступной точной отчётной даты, если запрос не требует образования, возраста,
+      стажа или города.
+    - Для даты вне снимков или измерений из d_emp использовать COUNT активных назначений из f_assign; не соединять
+      назначение построчно со снимком.
+    - Для категории в снимке использовать f_hc_month.cat_cd; при подсчёте по активным назначениям вне снимка категорию
+      брать из d_pos.cat_cd.
+    required_rule_ids:
+    - time.snapshot
+    - time.assignment
+    - org.path
+    - join.fanout
+    - category.source
+    - privacy.k_anonymity
+    - time.current_snapshot
+    filters: []
+    relationship_refs:
+    - snapshot_org
+    - org_path_base
+    - snapshot_category
+    - snapshot_grade
+    - assignment_employee
+    - assignment_org
+    - emp_education
+    - org_type
+    - assignment_position
+    - position_category
+    metric_dependencies: []
+  fte:
+    business_name: Штатные единицы
+    synonyms:
+    - ставки
+    - FTE
+    - Ставки
+    - штатные единицы
+    description: Сумма ставок сотрудников на дату.
+    formula: SUM(f_hc_month.fte) для снимка или SUM(f_assign.rate) по назначениям, активным на дату.
+    unit: FTE
+    source_entities:
+    - f_hc_month
+    - f_assign
+    dimensions:
+    - report_date
+    - organization_unit
+    - division
+    - enterprise
+    - shop
+    - unit
+    - personnel_category
+    - grade
+    - sex
+    - employment_type
+    aggregation: sum
+    additivity: semi_additive
+    null_handling: Значения не nullable; деление на ноль не применяется.
+    time_semantics: Полуаддитивна по времени; сравнивать снимки, не суммировать месяцы.
+    required_rule_ids:
+    - time.snapshot
+    - time.assignment
+    - join.fanout
+    - time.current_snapshot
+    constraints:
+    - Использовать SUM(f_hc_month.fte) для доступного точного отчётного снимка.
+    - Для даты вне снимков или измерений из d_emp использовать SUM(f_assign.rate) по активным назначениям.
+    - Не соединять назначения построчно со снимком.
+    filters: []
+    relationship_refs:
+    - snapshot_org
+    - org_path_base
+    - assignment_org
+    - snapshot_category
+    - snapshot_grade
+    - assignment_employment_type
+    - assignment_employee
+    metric_dependencies: []
+  average_monthly_headcount:
+    business_name: Среднесписочная численность
+    synonyms:
+    - ССЧ
+    description: Среднее арифметическое месячной списочной численности за период.
+    formula: AVG(monthly_headcount), где monthly_headcount = SUM(f_hc_month.hc) по каждой rep_dt после применения
+      нужного оргфильтра.
+    unit: employees
+    source_entities:
+    - f_hc_month
+    dimensions:
+    - report_date
+    - organization_unit
+    - division
+    - enterprise
+    - shop
+    - unit
+    - organization_type
+    aggregation: average_of_monthly_aggregates
+    additivity: non_additive
+    null_handling: Усреднять только имеющиеся месячные снимки; число месяцев периода сообщать или явно ограничивать
+      интерпретацию.
+    time_semantics: Использовать конец каждого месяца периода; не усреднять строки снимка до суммирования по оргфильтру.
+    required_rule_ids:
+    - time.snapshot
+    - time.ssch
+    - org.path
+    filters: []
+    relationship_refs:
+    - snapshot_org
+    - org_path_base
+    - org_type
+    metric_dependencies: []
+  headcount_share:
+    business_name: Доля численности
+    synonyms:
+    - доля категории
+    - доля грейда
+    - доля пола
+    description: Численность отобранной группы как процент от явно определённой родительской группы на ту же дату.
+    formula: 100 * SUM(hc для числителя) / SUM(hc для знаменателя) в одном и том же контексте даты и родительской
+      группы.
+    unit: percent
+    source_entities:
+    - f_hc_month
+    dimensions:
+    - report_date
+    - organization_unit
+    - division
+    - enterprise
+    - shop
+    - unit
+    - personnel_category
+    - grade
+    - sex
+    aggregation: ratio
+    additivity: non_additive
+    null_handling: Если знаменатель равен нулю, результат неопределён; запросить уточнение или вернуть NULL, не
+      подставлять 0.
+    time_semantics: Числитель и знаменатель обязаны относиться к одной отчётной дате.
+    required_rule_ids:
+    - ratio.zero_denominator
+    - time.snapshot
+    filters: []
+    relationship_refs:
+    - snapshot_org
+    - org_path_base
+    - snapshot_category
+    - snapshot_grade
+    metric_dependencies: []
+  average_age:
+    business_name: Средний возраст
+    synonyms:
+    - возраст сотрудников
+    - Возраст
+    - старше N лет
+    - младше N лет
+    description: Средний возраст активных сотрудников на заданную дату.
+    formula: AVG((julianday(as_of_date) - julianday(d_emp.birth_dt)) / 365.25)
+    unit: years
+    source_entities:
+    - f_assign
+    - d_emp
+    dimensions:
+    - report_date
+    - organization_unit
+    - division
+    - enterprise
+    - shop
+    - unit
+    - personnel_category
+    - grade
+    - sex
+    - education
+    - city
+    aggregation: average
+    additivity: non_additive
+    null_handling: birth_dt в DDL NOT NULL; пустая группа даёт NULL.
+    time_semantics: На дату; использовать только назначение, активное на эту дату.
+    privacy: Подавлять группы менее пяти человек; не выводить birth_dt.
+    required_rule_ids:
+    - time.assignment
+    - privacy.k_anonymity
+    - privacy.identifier_fields
+    - time.age_precision
+    - ambiguity.age_boundary
+    filters:
+    - column: f_assign.dt_beg
+      operator: <=
+      value_ref: as_of_date
+      required: true
+      scope: metric
+    - column: f_assign.dt_end
+      operator: '>='
+      value_ref: as_of_date
+      required: true
+      scope: metric
+    relationship_refs:
+    - assignment_employee
+    - assignment_org
+    - org_path_base
+    - emp_education
+    - assignment_position
+    - position_category
+    metric_dependencies: []
+    business_semantics:
+    - Возраст вычисляется на отчётную дату; использовать скрытый birth_dt только внутри агрегата.
+  average_tenure:
+    business_name: Средний стаж
+    synonyms:
+    - стаж работы
+    - давно работают
+    - Стаж
+    description: Средний срок от первого дня работы до даты расчёта.
+    formula: AVG((julianday(as_of_date) - julianday(d_emp.hire_dt)) / 365.25)
+    unit: years
+    source_entities:
+    - f_assign
+    - d_emp
+    dimensions:
+    - report_date
+    - organization_unit
+    - division
+    - enterprise
+    - shop
+    - unit
+    - personnel_category
+    - grade
+    - sex
+    - education
+    - city
+    aggregation: average
+    additivity: non_additive
+    null_handling: hire_dt в DDL NOT NULL; пустая группа даёт NULL.
+    time_semantics: На заданную дату, по активным назначениям.
+    privacy: Выдавать только как агрегат по группе не менее пяти человек.
+    required_rule_ids:
+    - time.assignment
+    - privacy.k_anonymity
+    - time.age_precision
+    filters:
+    - column: f_assign.dt_beg
+      operator: <=
+      value_ref: as_of_date
+      required: true
+      scope: metric
+    - column: f_assign.dt_end
+      operator: '>='
+      value_ref: as_of_date
+      required: true
+      scope: metric
+    relationship_refs:
+    - assignment_employee
+    - assignment_org
+    - org_path_base
+    - emp_education
+    - assignment_position
+    - position_category
+    metric_dependencies: []
+  hire_count:
+    business_name: Количество приёмов
+    synonyms:
+    - приняли
+    - наняли
+    - пришли
+    - приток
+    description: Число событий приёма на работу за период.
+    formula: COUNT(*) FROM f_move WHERE mv_type = 'HIRE'; для оргразреза присоединять подразделение по ou_to.
+    unit: events
+    source_entities:
+    - f_move
+    - d_mv_type
+    - d_org
+    - v_org_path
+    dimensions:
+    - event_date
+    - organization_unit
+    - division
+    - enterprise
+    - shop
+    - unit
+    - position
+    aggregation: sum
+    additivity: additive
+    null_handling: NULL подразделения к HIRE не ожидается; отсутствующие периоды возвращать как 0 только при явно
+      заданном календаре.
+    time_semantics: Фильтровать по mv_dt включительно; для события HIRE использовать ou_to.
+    required_rule_ids:
+    - event.org_side
+    - event.coverage
+    filters:
+    - column: f_move.mv_type
+      operator: '='
+      value: HIRE
+      scope: metric
+    relationship_refs:
+    - movement_type
+    - movement_org_to
+    - org_path_base
+    - movement_position_to
+    metric_dependencies: []
+  termination_count:
+    business_name: Количество увольнений
+    synonyms:
+    - уволились
+    - ушли
+    - выбыли
+    - отток
+    - Уволились
+    description: Число событий увольнения независимо от причины.
+    formula: COUNT(*) FROM f_move WHERE mv_type = 'TERM'; для оргразреза присоединять подразделение по ou_from.
+    unit: events
+    source_entities:
+    - f_move
+    - d_mv_type
+    - d_org
+    - v_org_path
+    dimensions:
+    - event_date
+    - organization_unit
+    - division
+    - enterprise
+    - shop
+    - unit
+    - termination_reason
+    aggregation: sum
+    additivity: additive
+    null_handling: Причина может отсутствовать по DDL, но все наблюдаемые TERM в приложенной БД имеют reason_cd.
+    time_semantics: Фильтровать по mv_dt включительно; для события TERM использовать ou_from.
+    required_rule_ids:
+    - event.org_side
+    - event.coverage
+    filters:
+    - column: f_move.mv_type
+      operator: '='
+      value: TERM
+      scope: metric
+    relationship_refs:
+    - movement_type
+    - movement_org_from
+    - org_path_base
+    - movement_term_reason
+    metric_dependencies: []
+  voluntary_termination_count:
+    business_name: Добровольные увольнения
+    synonyms:
+    - уволились сами
+    - по собственному желанию
+    - Добровольные увольнения
+    - увольнения по добровольным причинам
+    description: Увольнения с признаком добровольной причины.
+    formula: COUNT(*) по f_move при mv_type = 'TERM' и d_term_reason.is_vol = 1.
+    unit: events
+    source_entities:
+    - f_move
+    - d_term_reason
+    - d_org
+    - v_org_path
+    dimensions:
+    - event_date
+    - organization_unit
+    - division
+    - enterprise
+    - shop
+    - unit
+    - termination_reason
+    aggregation: sum
+    additivity: additive
+    null_handling: NULL reason_cd не включать; в приложенной БД у TERM причина заполнена.
+    time_semantics: Для территории увольнения использовать ou_from.
+    required_rule_ids:
+    - event.org_side
+    - event.coverage
+    - event.voluntary_reason
+    filters:
+    - column: f_move.mv_type
+      operator: '='
+      value: TERM
+      scope: metric
+    - column: d_term_reason.is_vol
+      operator: '='
+      value: 1
+      scope: metric
+    relationship_refs:
+    - movement_type
+    - movement_org_from
+    - org_path_base
+    - movement_term_reason
+    metric_dependencies: []
+    business_semantics:
+    - Включает T01 и T02 через d_term_reason.is_vol = 1; не трактовать как только T01.
+  turnover_rate:
+    business_name: Текучесть персонала
+    synonyms:
+    - текучесть
+    - текучка
+    - Текучесть
+    description: Добровольные увольнения за период относительно среднесписочной численности за тот же период.
+    formula: 100 * voluntary_termination_count / average_monthly_headcount
+    unit: percent
+    source_entities:
+    - f_move
+    - d_term_reason
+    - f_hc_month
+    - d_org
+    - v_org_path
+    dimensions:
+    - event_date
+    - report_date
+    - organization_unit
+    - division
+    - enterprise
+    - shop
+    - unit
+    - organization_type
+    aggregation: ratio
+    additivity: non_additive
+    null_handling: Если среднесписочная численность равна нулю или не рассчитана за период, результат неопределён;
+      не подменять нулём.
+    time_semantics: Числитель и знаменатель должны покрывать одинаковые месяцы и одинаковый оргпериметр; числитель
+      использует ou_from.
+    required_rule_ids:
+    - event.org_side
+    - event.voluntary_reason
+    - time.snapshot
+    - time.ssch
+    - ambiguity.turnover_period
+    - ratio.zero_denominator
+    - turnover.definition
+    filters:
+    - column: f_move.mv_type
+      operator: '='
+      value: TERM
+      scope: numerator
+    - column: d_term_reason.is_vol
+      operator: '='
+      value: 1
+      scope: numerator
+    relationship_refs:
+    - movement_type
+    - movement_org_from
+    - org_path_base
+    - movement_term_reason
+    - snapshot_org
+    - org_type
+    metric_dependencies:
+    - voluntary_termination_count
+    - average_monthly_headcount
+  transfer_count:
+    business_name: Переводы между подразделениями
+    synonyms:
+    - перевели
+    - перешли
+    - ротация
+    - Перевели
+    description: Число обычных событий перевода между подразделениями.
+    formula: COUNT(*) FROM f_move WHERE mv_type = 'TRANSFER'; оргразрез по подразделению назначения ou_to.
+    unit: events
+    source_entities:
+    - f_move
+    - d_mv_type
+    - d_org
+    - v_org_path
+    dimensions:
+    - event_date
+    - organization_unit
+    - division
+    - enterprise
+    - shop
+    - unit
+    aggregation: sum
+    additivity: additive
+    null_handling: NULL подразделения назначения не ожидается для TRANSFER.
+    time_semantics: REORG исключён; дату события брать из mv_dt.
+    required_rule_ids:
+    - event.org_side
+    - event.reorg_exclusion
+    filters:
+    - column: f_move.mv_type
+      operator: '='
+      value: TRANSFER
+      scope: metric
+    relationship_refs:
+    - movement_type
+    - movement_org_to
+    - org_path_base
+    metric_dependencies: []
+    business_semantics:
+    - Обычный TRANSFER; исключить REORG.
+  promoted_employee_count:
+    business_name: Сотрудники, получившие повышение
+    synonyms:
+    - повысили
+    - карьерный рост
+    - Повысили
+    description: Количество различных сотрудников с событием повышения за период.
+    formula: COUNT(DISTINCT emp_id) FROM f_move WHERE mv_type = 'PROMO'; для оргразреза использовать ou_to.
+    unit: employees
+    source_entities:
+    - f_move
+    - d_mv_type
+    - d_org
+    - v_org_path
+    dimensions:
+    - event_date
+    - organization_unit
+    - division
+    - enterprise
+    - shop
+    - unit
+    aggregation: distinct_count
+    additivity: non_additive
+    null_handling: Считать различные emp_id внутри выбранного периода и группы.
+    time_semantics: Фильтровать по mv_dt; REORG не является повышением.
+    required_rule_ids:
+    - event.org_side
+    - event.reorg_exclusion
+    filters:
+    - column: f_move.mv_type
+      operator: '='
+      value: PROMO
+      scope: metric
+    relationship_refs:
+    - movement_type
+    - movement_org_to
+    - org_path_base
+    - movement_employee
+    metric_dependencies: []
+  average_salary:
+    business_name: Средний оклад
+    synonyms:
+    - средняя зарплата
+    - оклад
+    - Оклад
+    - зарплата
+    - Доход
+    description: Среднее арифметическое индивидуальных окладов активных назначений на дату.
+    formula: AVG(f_assign.salary) WHERE dt_beg <= as_of_date AND dt_end >= as_of_date
+    unit: RUB_per_month
+    source_entities:
+    - f_assign
+    - d_pos
+    - d_grade
+    - d_org
+    - v_org_path
+    dimensions:
+    - report_date
+    - organization_unit
+    - division
+    - enterprise
+    - shop
+    - unit
+    - personnel_category
+    - grade
+    - position
+    - employment_type
+    aggregation: average
+    additivity: non_additive
+    null_handling: salary NOT NULL; пустая выборка даёт NULL. Не усреднять средние оклады строк f_hc_month без веса
+      hc.
+    time_semantics: Только активное назначение на дату; размер группы определяется после фильтров и группировки.
+    privacy: Разрешены только агрегаты; для каждой выдаваемой группы требуется не менее пяти сотрудников.
+    constraints:
+    - Для категории, заданной через должности (например, специалисты), фильтровать d_pos.cat_cd; категория грейда
+      может отличаться.
+    - Размер группы для k-анонимности считать по уникальным сотрудникам после выбора активных назначений и всех
+      фильтров.
+    required_rule_ids:
+    - time.assignment
+    - salary.source
+    - salary.category
+    - privacy.k_anonymity
+    - join.fanout
+    - time.current_snapshot
+    - ambiguity.income_scope
+    filters:
+    - column: f_assign.dt_beg
+      operator: <=
+      value_ref: as_of_date
+      required: true
+      scope: metric
+    - column: f_assign.dt_end
+      operator: '>='
+      value_ref: as_of_date
+      required: true
+      scope: metric
+    relationship_refs:
+    - assignment_org
+    - org_path_base
+    - assignment_position
+    - position_category
+    - assignment_grade
+    - grade_category
+    - assignment_employment_type
+    metric_dependencies: []
+    business_semantics:
+    - Модель содержит оклад; премии и иные компоненты дохода отсутствуют.
+    - 'Не считать полным доходом: доступны только оклады; уточнить, если пользователь ожидает премии или иные выплаты.'
+  monthly_salary_fund:
+    business_name: Месячный фонд окладов
+    synonyms:
+    - ФОТ
+    - фонд окладов
+    - Оклад
+    - зарплата
+    description: Сумма окладов активных назначений с учётом ставки.
+    formula: SUM(f_assign.salary * f_assign.rate) WHERE dt_beg <= as_of_date AND dt_end >= as_of_date
+    unit: RUB_per_month
+    source_entities:
+    - f_assign
+    - d_org
+    - v_org_path
+    dimensions:
+    - report_date
+    - organization_unit
+    - division
+    - enterprise
+    - shop
+    - unit
+    - personnel_category
+    - grade
+    - position
+    - employment_type
+    aggregation: sum
+    additivity: additive
+    null_handling: salary и rate NOT NULL; пустая выборка даёт 0 только при явно заданном периметре.
+    time_semantics: Значение относится к одному месяцу/дате снимка; не суммировать месячный фонд разных дат без
+      формулировки фонда за период.
+    privacy: Порог группы не менее пяти человек применять к любому результату, раскрывающему индивидуальное вознаграждение.
+    limitations: Премии и другие компоненты дохода в модели отсутствуют.
+    required_rule_ids:
+    - time.assignment
+    - salary.payroll
+    - privacy.k_anonymity
+    - join.fanout
+    - time.current_snapshot
+    filters:
+    - column: f_assign.dt_beg
+      operator: <=
+      value_ref: as_of_date
+      required: true
+      scope: metric
+    - column: f_assign.dt_end
+      operator: '>='
+      value_ref: as_of_date
+      required: true
+      scope: metric
+    relationship_refs:
+    - assignment_org
+    - org_path_base
+    - assignment_grade
+    - assignment_position
+    - assignment_employment_type
+    - position_category
+    metric_dependencies: []
+    business_semantics:
+    - Модель содержит оклад; премии и иные компоненты дохода отсутствуют.
+  open_vacancy_count:
+    business_name: Открытые вакансии
+    synonyms:
+    - открытые вакансии сейчас
+    - Вакансии
+    - подбор
+    - закрытие вакансий
+    description: Количество вакансий с текущим статусом OPEN.
+    formula: COUNT(*) FROM f_vacancy WHERE status = 'OPEN'
+    unit: vacancies
+    source_entities:
+    - f_vacancy
+    - d_vac_status
+    - d_org
+    - v_org_path
+    dimensions:
+    - organization_unit
+    - division
+    - enterprise
+    - shop
+    - unit
+    - position
+    - grade
+    - vacancy_open_date
+    aggregation: sum
+    additivity: additive
+    null_handling: Статус NOT NULL.
+    time_semantics: Только текущий статус; история статусов на произвольную прошлую дату в модели отсутствует.
+    required_rule_ids:
+    - vacancy.current_status
+    - org.path
+    filters:
+    - column: f_vacancy.status
+      operator: '='
+      value: OPEN
+      scope: metric
+    relationship_refs:
+    - vacancy_org
+    - org_path_base
+    - vacancy_status
+    - vacancy_position
+    - vacancy_grade
+    metric_dependencies: []
+  closed_vacancy_count:
+    business_name: Закрытые вакансии
+    description: Количество вакансий, закрытых наймом за период.
+    formula: COUNT(*) FROM f_vacancy WHERE status = 'CLOSED' AND close_dt BETWEEN period_start AND period_end
+    unit: vacancies
+    source_entities:
+    - f_vacancy
+    - d_vac_status
+    - d_org
+    - v_org_path
+    dimensions:
+    - vacancy_close_date
+    - organization_unit
+    - division
+    - enterprise
+    - shop
+    - unit
+    - position
+    - grade
+    aggregation: sum
+    additivity: additive
+    null_handling: Исключить NULL close_dt и status, хотя статус по DDL NOT NULL.
+    time_semantics: Период закрытия задаётся по close_dt; CANCEL не считать закрытой наймом вакансией.
+    required_rule_ids:
+    - vacancy.close_period
+    - org.path
+    filters:
+    - column: f_vacancy.status
+      operator: '='
+      value: CLOSED
+      scope: metric
+    synonyms:
+    - Вакансии
+    - подбор
+    - закрытие вакансий
+    relationship_refs:
+    - vacancy_org
+    - org_path_base
+    - vacancy_status
+    - vacancy_position
+    - vacancy_grade
+    metric_dependencies: []
+  average_vacancy_close_days:
+    business_name: Средний срок закрытия вакансии
+    synonyms:
+    - время закрытия вакансии
+    description: Среднее количество дней до закрытия наймом.
+    formula: AVG(days_to_close) FROM f_vacancy WHERE status = 'CLOSED' AND close_dt BETWEEN period_start AND period_end
+    unit: days
+    source_entities:
+    - f_vacancy
+    - d_org
+    - v_org_path
+    dimensions:
+    - vacancy_close_date
+    - organization_unit
+    - division
+    - enterprise
+    - shop
+    - unit
+    - position
+    - grade
+    aggregation: average
+    additivity: non_additive
+    null_handling: NULL исключается; пустая выборка даёт NULL.
+    time_semantics: Дата периода — close_dt; отменённые вакансии исключаются.
+    required_rule_ids:
+    - vacancy.close_period
+    - ratio.zero_denominator
+    - org.path
+    filters:
+    - column: f_vacancy.status
+      operator: '='
+      value: CLOSED
+      scope: metric
+    relationship_refs:
+    - vacancy_org
+    - org_path_base
+    - vacancy_status
+    - vacancy_position
+    - vacancy_grade
+    metric_dependencies: []
+  termination_reason_share:
+    business_name: Доля увольнений по причине
+    description: Доля причины от всех увольнений в выбранном периоде и оргпериметре.
+    formula: 100 * COUNT(TERM для reason_cd) / COUNT(всех TERM) в одном периоде и оргпериметре
+    unit: percent
+    source_entities:
+    - f_move
+    - d_term_reason
+    - d_org
+    - v_org_path
+    dimensions:
+    - event_date
+    - organization_unit
+    - division
+    - enterprise
+    - shop
+    - unit
+    - termination_reason
+    aggregation: ratio
+    additivity: non_additive
+    null_handling: При отсутствии увольнений доля неопределена; не делить на ноль.
+    time_semantics: Для увольнения использовать ou_from и mv_dt.
+    required_rule_ids:
+    - event.org_side
+    - ratio.zero_denominator
+    filters:
+    - column: f_move.mv_type
+      operator: '='
+      value: TERM
+      scope: base_population
+    synonyms: []
+    relationship_refs:
+    - movement_type
+    - movement_org_from
+    - org_path_base
+    - movement_term_reason
+    metric_dependencies: []
+  closed_vacancy_source_share:
+    business_name: Доля закрытых вакансий по источнику
+    description: Доля источника среди вакансий, закрытых наймом в выбранном периоде.
+    formula: 100 * COUNT(CLOSED вакансий данного src) / COUNT(всех CLOSED вакансий) за период close_dt
+    unit: percent
+    source_entities:
+    - f_vacancy
+    - d_vac_src
+    - d_org
+    - v_org_path
+    dimensions:
+    - vacancy_close_date
+    - organization_unit
+    - division
+    - enterprise
+    - shop
+    - unit
+    - vacancy_source
+    aggregation: ratio
+    additivity: non_additive
+    null_handling: Исключать NULL source; при нулевом знаменателе доля неопределена.
+    time_semantics: Фильтровать status = CLOSED и период по close_dt.
+    required_rule_ids:
+    - vacancy.close_period
+    - ratio.zero_denominator
+    - org.path
+    filters:
+    - column: f_vacancy.status
+      operator: '='
+      value: CLOSED
+      scope: base_population
+    synonyms: []
+    relationship_refs:
+    - vacancy_org
+    - org_path_base
+    - vacancy_status
+    - vacancy_source
+    metric_dependencies: []
+rules:
+  sql.read_only:
+    topic: security
+    instruction: Разрешать только read-only SELECT; запрещать DML, DDL, ATTACH и PRAGMA на запись.
+    applies_to: []
+    aliases: []
+    auto_include_in:
+    - get_database_schema
+    - get_table_schema
+    - get_metric
+  privacy.identifier_fields:
+    topic: security
+    instruction: Не выводить и не фильтровать конкретного человека по ФИО, табельному номеру или email.
+    applies_to:
+    - d_emp
+    aliases:
+    - ФИО
+    - табельный номер
+    - почта
+    auto_include_in:
+    - get_table_schema
+    - get_metric
+    sql_constraint:
+      select_forbidden:
+      - d_emp.fio
+      - d_emp.tab_num
+      - d_emp.email
+      person_lookup_forbidden: true
+  privacy.k_anonymity:
+    topic: security
+    instruction: Для результата по окладу, возрасту или образованию скрывать/отклонять каждую группу меньше пяти
+      человек.
+    applies_to:
+    - f_assign
+    - d_emp
+    aliases:
+    - минимум пять
+    - анонимность
+    - оклад
+    - возраст
+    - образование
+    auto_include_in:
+    - get_metric
+    - get_table_schema
+    sql_constraint:
+      minimum_group_size: 5
+      protected_columns:
+      - f_assign.salary
+      - d_emp.birth_dt
+      - d_emp.edu_cd
+      action_below_threshold: suppress_or_refuse
+  join.fanout:
+    topic: join
+    instruction: Не соединять факты построчно между собой; сначала агрегировать каждый факт до общей размерности.
+      Не соединять историю назначений с событиями по emp_id до агрегации.
+    applies_to:
+    - f_hc_month
+    - f_assign
+    - f_move
+    - f_vacancy
+    aliases:
+    - дубли
+    - fan-out
+    - размножение строк
+    auto_include_in:
+    - get_table_schema
+    sql_constraint:
+      aggregate_facts_before_join: true
+      fact_to_fact_row_join: false
+  org.path:
+    topic: organization
+    instruction: Фильтры и группировки по оргуровням проводить через v_org_path по ou_id; имена не являются ключами,
+      родительский фильтр включает потомков.
+    applies_to:
+    - d_org
+    - v_org_path
+    aliases:
+    - подразделение
+    - цех
+    - предприятие
+    - дивизион
+    - иерархия
+    auto_include_in:
+    - get_table_schema
+    - get_metric
+    sql_constraint:
+      join_on: v_org_path.ou_id = <fact>.ou_id
+      name_only_join: false
+  time.snapshot:
+    topic: time
+    instruction: f_hc_month — моментальный снимок на конец месяца. Не суммировать hc или fte между датами; для headcount
+      использовать одну дату.
+    applies_to:
+    - f_hc_month
+    aliases:
+    - численность
+    - снимок
+    - динамика
+    auto_include_in:
+    - get_metric
+    - get_table_schema
+    sql_constraint:
+      snapshot_column: f_hc_month.rep_dt
+      frequency: month_end
+      sum_across_dates: false
+  time.assignment:
+    topic: time
+    instruction: Назначение действует на дату D включительно, если dt_beg <= D AND dt_end >= D; для истории не заменять
+      интервал флагом is_actual.
+    applies_to:
+    - f_assign
+    aliases:
+    - назначение
+    - активный сотрудник
+    - на дату
+    auto_include_in:
+    - get_metric
+    - get_table_schema
+    sql_constraint:
+      active_predicate: dt_beg <= D AND dt_end >= D
+      end_inclusive: true
+  time.ssch:
+    topic: time
+    instruction: 'ССЧ: сначала суммировать hc по выбранному периметру для каждого rep_dt, затем усреднить месячные
+      итоги за период.'
+    applies_to:
+    - f_hc_month
+    aliases:
+    - ССЧ
+    - среднесписочная численность
+    auto_include_in:
+    - get_metric
+    sql_constraint:
+      aggregation: AVG(SUM(hc) by rep_dt)
+  time.org_scd2:
+    topic: time
+    instruction: d_org хранит SCD2-версии; исторические факты соединять с их ou_id и периодом действия. v_org_path
+      включает все версии, не только is_actual.
+    applies_to:
+    - d_org
+    - v_org_path
+    aliases:
+    - реорганизация
+    - история подразделения
+    - версия оргструктуры
+    auto_include_in:
+    - get_table_schema
+    - get_metric
+    sql_constraint:
+      valid_predicate: dt_beg <= D AND dt_end >= D
+      view_filters_is_actual: false
+  time.reorg_2024:
+    topic: time
+    instruction: 01.07.2024 ремонтно-механический цех ТМК разделён; для периода через эту дату сохранять старые
+      и новые ou_id, не объединять по одному названию.
+    applies_to:
+    - d_org
+    - f_move
+    aliases:
+    - ТМК
+    - реорганизация
+    - 01.07.2024
+    auto_include_in:
+    - get_table_schema
+    - get_metric
+  time.age_precision:
+    topic: time
+    instruction: 'Возраст и стаж вычислять в SQLite как дробные годы: (julianday(as_of_date) - julianday(source_date))
+      / 365.25; не округлять до полных лет до применения порогового фильтра.'
+    applies_to:
+    - d_emp.birth_dt
+    aliases:
+    - возраст
+    - дата рождения
+    auto_include_in:
+    - get_metric
+    sql_constraint:
+      sqlite_expression: (julianday(as_of_date) - julianday(source_date)) / 365.25
+      fractional_years: true
+  event.org_side:
+    topic: event
+    instruction: 'Оргфильтр события: HIRE → ou_to; TERM → ou_from; TRANSFER и PROMO → ou_to.'
+    applies_to:
+    - f_move
+    aliases:
+    - приём
+    - увольнение
+    - перевод
+    - повышение
+    auto_include_in:
+    - get_metric
+    - get_table_schema
+    sql_constraint:
+      event_org_column:
+        HIRE: ou_to
+        TERM: ou_from
+        TRANSFER: ou_to
+        PROMO: ou_to
+  event.reorg_exclusion:
+    topic: event
+    instruction: REORG — отдельное служебное событие; исключать из обычных переводов и повышений.
+    applies_to:
+    - f_move
+    aliases:
+    - REORG
+    - обычные переводы
+    - ротация
+    auto_include_in:
+    - get_metric
+    - get_table_schema
+    sql_constraint:
+      exclude_from:
+      - transfer_count
+      - promoted_employee_count
+  event.voluntary_reason:
+    topic: event
+    instruction: Метрика добровольных увольнений включает T01 и T02 (d_term_reason.is_vol = 1); формулировка «по
+      собственному желанию» означает только T01.
+    applies_to:
+    - f_move
+    - d_term_reason
+    aliases:
+    - добровольные увольнения
+    - по собственному желанию
+    auto_include_in:
+    - get_metric
+    sql_constraint:
+      voluntary_predicate: is_vol = 1
+      own_will_predicate: reason_cd = 'T01'
+  event.coverage:
+    topic: time
+    instruction: Не трактовать отсутствие строк в f_move как доказательство отсутствия реального кадрового события
+      без подтверждения полноты источника.
+    applies_to:
+    - f_move
+    aliases:
+    - полнота журнала событий
+    - отсутствие событий
+    auto_include_in:
+    - get_table_schema
+    - get_metric
+  snapshot.event_counters:
+    topic: aggregation
+    instruction: hired_cnt, term_cnt, term_vol_cnt записаны только в первой строке участка за месяц; допустимы только
+      по участку/вышестоящей оргструктуре и времени, не по категории, грейду или полу.
+    applies_to:
+    - f_hc_month
+    aliases:
+    - приняли
+    - уволили
+    - счётчики снимка
+    auto_include_in:
+    - get_metric
+    - get_table_schema
+    sql_constraint:
+      allowed_dimensions:
+      - report_date
+      - organization_unit
+      - division
+      - enterprise
+      - shop
+      - unit
+      forbidden_dimensions:
+      - personnel_category
+      - grade
+      - sex
+  category.source:
+    topic: dimension
+    instruction: При источнике-снимке категорию брать из f_hc_month.cat_cd; при активных назначениях вне снимков
+      — из d_pos.cat_cd. Категорию грейда не подменять категорией должности.
+    applies_to:
+    - f_hc_month
+    - d_pos
+    - d_grade
+    aliases:
+    - категория
+    - специалисты
+    - рабочие
+    - грейд
+    auto_include_in:
+    - get_metric
+    - get_table_schema
+    sql_constraint:
+      snapshot_category: f_hc_month.cat_cd
+      assignment_category: d_pos.cat_cd
+      grade_category_is_distinct: true
+  salary.source:
+    topic: aggregation
+    instruction: Средний оклад считать как AVG(f_assign.salary) по активным назначениям; при объединении avg_sal
+      из снимка использовать взвешивание по hc.
+    applies_to:
+    - f_assign
+    - f_hc_month
+    aliases:
+    - средний оклад
+    - средняя зарплата
+    auto_include_in:
+    - get_metric
+    sql_constraint:
+      primary_source: f_assign.salary
+      snapshot_rollup: SUM(avg_sal * hc) / SUM(hc)
+  salary.category:
+    topic: dimension
+    instruction: Для среднего оклада специалистов категорию определять по d_pos.cat_cd, не по категории грейда.
+    applies_to:
+    - f_assign
+    - d_pos
+    - d_grade
+    aliases:
+    - оклад специалистов
+    - категория должности
+    auto_include_in:
+    - get_metric
+    sql_constraint:
+      category_column: d_pos.cat_cd
+  salary.payroll:
+    topic: aggregation
+    instruction: Месячный фонд окладов = SUM(salary * rate) по назначениям, активным на дату; премии и другие выплаты
+      отсутствуют.
+    applies_to:
+    - f_assign
+    aliases:
+    - ФОТ
+    - фонд окладов
+    - доход
+    auto_include_in:
+    - get_metric
+    sql_constraint:
+      expression: SUM(f_assign.salary * f_assign.rate)
+      unit: RUB_per_month
+  turnover.definition:
+    topic: metric
+    instruction: Текучесть = добровольные увольнения (is_vol = 1) / ССЧ того же периода и оргпериметра × 100; при
+      отсутствии периода или оргпериметра уточнить.
+    applies_to:
+    - f_move
+    - d_term_reason
+    - f_hc_month
+    aliases:
+    - текучесть
+    - текучка
+    auto_include_in:
+    - get_metric
+    sql_constraint:
+      numerator: voluntary_termination_count
+      denominator: average_monthly_headcount
+      scale: 100
+  vacancy.current_status:
+    topic: time
+    instruction: 'Открытые сейчас вакансии: status = OPEN. История статуса на прошлую дату отсутствует.'
+    applies_to:
+    - f_vacancy
+    aliases:
+    - открытые вакансии
+    - сейчас
+    auto_include_in:
+    - get_metric
+  vacancy.close_period:
+    topic: filter
+    instruction: Среднее время закрытия и источник учитывать только для status = CLOSED, период задавать по close_dt;
+      CANCEL исключать.
+    applies_to:
+    - f_vacancy
+    aliases:
+    - срок закрытия
+    - источник вакансии
+    auto_include_in:
+    - get_metric
+    - get_table_schema
+    sql_constraint:
+      required_filter: status = 'CLOSED'
+      period_column: close_dt
+  ratio.zero_denominator:
+    topic: aggregation
+    instruction: Для долей и коэффициентов числитель и знаменатель агрегировать независимо в одинаковом временном
+      и оргконтексте; при нулевом знаменателе вернуть неопределённое значение или уточнить.
+    applies_to:
+    - headcount_share
+    - turnover_rate
+    - average_vacancy_close_days
+    - termination_reason_share
+    - closed_vacancy_source_share
+    aliases:
+    - доля
+    - процент
+    - коэффициент
+    auto_include_in:
+    - get_metric
+    sql_constraint:
+      zero_denominator: null_or_clarify
+  ambiguity.org_name:
+    topic: clarification
+    instruction: При совпадении нескольких подразделений по названию уточнить предприятие/уровень или вернуть разбивку;
+      не выбирать совпадение произвольно.
+    applies_to:
+    - d_org
+    - v_org_path
+    aliases:
+    - Управление по персоналу
+    - Доменный цех
+    - одноимённое подразделение
+    auto_include_in:
+    - get_database_schema
+  ambiguity.turnover_period:
+    topic: clarification
+    instruction: При вопросе о текучести без периода или оргпериметра уточнить. Можно предложить всю компанию за
+      последние 12 полных месяцев, но только с подтверждением.
+    applies_to:
+    - turnover_rate
+    aliases:
+    - покажи текучесть
+    auto_include_in:
+    - get_database_schema
+    - get_metric
+  ambiguity.specialist_scope:
+    topic: clarification
+    instruction: ИТР/специалисты сопоставлять с SPEC; включение SLUZH не задано и требует уточнения.
+    applies_to:
+    - d_cat
+    aliases:
+    - ИТР
+    - специалисты
+    auto_include_in:
+    - get_database_schema
+  ambiguity.age_bands:
+    topic: clarification
+    instruction: Не придумывать границы возрастных и стажевых групп; уточнить интервалы, если они не заданы.
+    applies_to:
+    - age_years
+    - tenure_years
+    aliases:
+    - возрастные группы
+    - стажевые группы
+    auto_include_in:
+    - get_database_schema
+  ambiguity.age_boundary:
+    topic: clarification
+    instruction: Соблюдать включительность формулировки порога («старше N» > N; «N и старше» >= N). В Q28 эталон
+      использует дробный возраст > 55.
+    applies_to:
+    - age_years
+    aliases:
+    - старше
+    - младше
+    - возрастной порог
+    auto_include_in:
+    - get_metric
+  ambiguity.income_scope:
+    topic: clarification
+    instruction: Модель содержит только оклад; если под доходом подразумеваются премии или другие выплаты, уточнить
+      либо сообщить, что компонентов нет.
+    applies_to:
+    - f_assign.salary
+    aliases:
+    - доход
+    - зарплата
+    auto_include_in:
+    - get_database_schema
+    - get_metric
+  time.year_period:
+    topic: time
+    instruction: Календарный год — с 01-01 по 12-31 включительно; «прошлый год» — предыдущий год, а «год назад»
+      — та же дата годом ранее, если снимок доступен.
+    applies_to:
+    - headcount
+    - fte
+    - average_monthly_headcount
+    - headcount_share
+    - average_age
+    - average_tenure
+    - hire_count
+    - termination_count
+    - voluntary_termination_count
+    - turnover_rate
+    - transfer_count
+    - promoted_employee_count
+    - average_salary
+    - monthly_salary_fund
+    - open_vacancy_count
+    - closed_vacancy_count
+    - average_vacancy_close_days
+    - termination_reason_share
+    - closed_vacancy_source_share
+    aliases:
+    - прошлый год
+    - календарный год
+    - год назад
+    auto_include_in:
+    - get_database_schema
+    - get_metric
+    sql_constraint:
+      year_bounds:
+      - 01-01
+      - 12-31
+      inclusive: true
+  time.current_snapshot:
+    topic: time
+    instruction: Для запроса «сейчас», «сегодня» или «текущая» определять отчётную дату как MAX(f_hc_month.rep_dt);
+      не подставлять системную дату или сохранённую дату набора.
+    applies_to:
+    - f_hc_month.rep_dt
+    - headcount
+    - fte
+    - average_monthly_headcount
+    - headcount_share
+    - average_salary
+    - monthly_salary_fund
+    - average_age
+    - average_tenure
+    aliases:
+    - сейчас
+    - сегодня
+    - текущая численность
+    - последний доступный снимок
+    auto_include_in:
+    - get_database_schema
+    - get_table_schema
+    - get_metric
+    sql_constraint:
+      current_snapshot: MAX(f_hc_month.rep_dt)
