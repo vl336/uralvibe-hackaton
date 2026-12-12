@@ -1,11 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
+import type { ReportSummary } from '@/entities/report';
 import { Button } from '@/shared/ui/button/Button';
 import { SegmentedControl } from '@/shared/ui/segmented-control/SegmentedControl';
 import { AppSectionLayout } from '@/widgets/app-section-layout';
-import { demoReports } from '../../model/demo-reports';
-import { defaultFilters, formatReportCount, getVisibleReports, type ReportScope, type ReportSummary } from '../../model/report-history';
-import { useDemoFavorites } from '../../model/use-demo-favorites';
+import { defaultFilters, formatReportCount, type ReportScope } from '../../model/report-history';
+import { useReportsCatalog } from '../../model/use-reports-catalog';
 import { ReportFilters } from '../report-filters/ReportFilters';
 import { ReportList } from '../report-list/ReportList';
 import styles from './ReportsPage.module.css';
@@ -20,13 +20,25 @@ export function ReportsPage() {
   const [params, setParams] = useSearchParams();
   const [filters, setFilters] = useState(defaultFilters);
   const [notice, setNotice] = useState('');
-  const { favorites, toggleFavorite } = useDemoFavorites();
   const scope = params.get('scope') === 'shared' ? 'shared' : 'owned';
   const white = params.get('theme') === 'white';
   const search = white ? '?theme=white' : '';
-  const visible = getVisibleReports(demoReports, scope, filters, favorites);
+  const { items, total, authors, isLoading, error, reload, toggleFavorite } = useReportsCatalog(
+    scope,
+    filters,
+    setNotice,
+  );
+
+  useEffect(() => {
+    if (scope === 'owned' && filters.author) {
+      setFilters((current) => (current.author ? { ...current, author: '' } : current));
+    }
+  }, [scope, filters.author]);
 
   function changeScope(nextScope: ReportScope) {
+    if (nextScope === 'owned' && filters.author) {
+      setFilters((current) => ({ ...current, author: '' }));
+    }
     setParams((current) => {
       const next = new URLSearchParams(current);
       if (nextScope === 'shared') next.set('scope', 'shared');
@@ -36,11 +48,13 @@ export function ReportsPage() {
   }
 
   function openReport(report: ReportSummary) {
-    if (report.demoHref) {
-      void navigate({ pathname: report.demoHref, search, hash: '#workspace-report' });
-      return;
-    }
-    setNotice('Для этого примера доступна только запись в истории.');
+    const nextParams = new URLSearchParams(search);
+    nextParams.set('reportId', report.id);
+    void navigate({
+      pathname: '/workspace',
+      search: `?${nextParams.toString()}`,
+      hash: '#workspace-report',
+    });
   }
 
   return (
@@ -51,7 +65,7 @@ export function ReportsPage() {
       role="HR-аналитик"
       notice={notice}
       onDismissNotice={() => setNotice('')}
-      onNotifications={() => setNotice('В демоверсии нет уведомлений.')}
+      onNotifications={() => setNotice('Уведомления пока не подключены.')}
     >
       <div className={styles.page}>
         <div className={styles.heading}>
@@ -69,10 +83,24 @@ export function ReportsPage() {
           value={scope}
           onChange={changeScope}
         />
-        <ReportFilters scope={scope} filters={filters} onChange={setFilters} />
-        <ReportList scope={scope} reports={visible} favorites={favorites} onToggleFavorite={toggleFavorite} onOpen={openReport} />
+        <ReportFilters scope={scope} filters={filters} authors={authors} onChange={setFilters} />
+        <ReportList
+          scope={scope}
+          reports={items}
+          isLoading={isLoading}
+          error={error}
+          onRetry={reload}
+          onToggleFavorite={(id) => void toggleFavorite(id)}
+          onOpen={openReport}
+        />
         <p className={styles.count} role="status">
-          {formatReportCount(visible.length, ['отчёт', 'отчёта', 'отчётов'])} · Демоданные
+          {error
+            ? 'Не удалось загрузить отчёты'
+            : isLoading
+              ? 'Загрузка отчётов…'
+              : total > items.length
+                ? `Показано ${items.length} из ${formatReportCount(total, ['отчёт', 'отчёта', 'отчётов'])}`
+                : formatReportCount(total, ['отчёт', 'отчёта', 'отчётов'])}
         </p>
       </div>
     </AppSectionLayout>
