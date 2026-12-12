@@ -38,6 +38,7 @@ internal sealed class AnalyticsResultService(
             Question = question,
             Answer = formatted.HistoryAnswer,
             NeedsClarification = result.NeedsClarification,
+            ClarificationOptions = result.NeedsClarification ? result.ClarificationOptions.ToArray() : [],
             ExecutedSql = result.ExecutedSql.ToArray(),
             ResultId = saved.Id,
             Result = saved
@@ -68,7 +69,8 @@ internal sealed class AnalyticsResultService(
         await cache.PublishAsync(cancellationToken);
         return new CompletedResponse(conversation.Id, saved.Id, formatted.Answer, result.NeedsClarification,
             user.CanViewSql ? result.ExecutedSql : [], charts, saved.SuggestedReportTitle, run.Id, reportId,
-            primaryDataSet?.DataSetId, primaryChart?.ChartSpec, usage, run.DurationMs, run.TypicalQuestionId, run.CacheHit);
+            primaryDataSet?.DataSetId, primaryChart?.ChartSpec, usage, run.DurationMs, run.TypicalQuestionId, run.CacheHit,
+            entry.ClarificationOptions.Length > 0 ? entry.ClarificationOptions : null);
     }
 
     private static List<ChartResponse> BindCharts(AnalyticsResult saved, IReadOnlyList<BoundChart> bindings)

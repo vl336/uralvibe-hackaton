@@ -20,6 +20,7 @@ internal sealed record CompletedResponse(
     ModelUsage? Usage = null,
     long? DurationMs = null,
     string? TypicalQuestionId = null,
-    bool CacheHit = false);
+    bool CacheHit = false,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? ClarificationOptions = null);
 
 internal sealed record ChartResponse(string Id, ChartSpec ChartSpec, ChartData Data);
