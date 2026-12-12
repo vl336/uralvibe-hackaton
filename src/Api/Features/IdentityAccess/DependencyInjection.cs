@@ -56,6 +56,9 @@ internal static class DependencyInjection
             options.AddPolicy(IdentityPolicies.Analytics, policy => policy
                 .RequireAuthenticatedUser()
                 .RequireClaim(IdentityPolicies.PermissionClaim, AccessRoleCatalog.ExecuteAnalytics));
+            options.AddPolicy(IdentityPolicies.ViewUsage, policy => policy
+                .RequireAuthenticatedUser()
+                .RequireClaim(IdentityPolicies.ViewUsage, bool.TrueString));
         });
         services.AddRateLimiter(options =>
         {

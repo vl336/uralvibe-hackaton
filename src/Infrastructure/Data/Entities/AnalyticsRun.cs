@@ -8,6 +8,8 @@ public sealed class AnalyticsRun
     public string? ResultId { get; set; }
     public AnalyticsResult? Result { get; set; }
     public string? ErrorMessage { get; set; }
+    public bool CacheHit { get; set; }
+    public string? CachedFromRunId { get; set; }
     public DateTimeOffset StartedAt { get; set; }
     public DateTimeOffset? FinishedAt { get; set; }
     public int? LlmCalls { get; set; }
@@ -18,4 +20,9 @@ public sealed class AnalyticsRun
     public decimal? CostLimit { get; set; }
     public long? DurationMs { get; set; }
     public string? TypicalQuestionId { get; set; }
+    public string? Topic { get; set; }
+    public int JudgeCalls { get; set; }
+    public DateTimeOffset? JudgeStartedAt { get; set; }
+    public DateTimeOffset? JudgeFinishedAt { get; set; }
+    public bool? IsCorrect { get; set; }
 }
