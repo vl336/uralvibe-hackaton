@@ -1,4 +1,5 @@
 using System.ClientModel;
+using System.ClientModel.Primitives;
 using HrAssistant.Features.Common.Contracts;
 using HrAssistant.Features.Common.Telemetry;
 using HrAssistant.Infrastructure.Llm.Configs;
@@ -15,10 +16,16 @@ internal static class DependencyInjection
     internal static IServiceCollection AddLlmClient(this IServiceCollection services, string sectionName)
     {
         services.AddOptions<LlmClientConfig>().BindConfiguration(sectionName);
+        services.AddOptions<PricingConfig>().BindConfiguration($"{sectionName}:Pricing")
+            .Validate(config => config.IsValid(), "Проверьте единицу, тарифы и лимит AnalyticsAgent:Pricing.")
+            .ValidateOnStart();
+        services.AddScoped<AnswerUsage>();
+        services.AddScoped<IAnswerUsage>(provider => provider.GetRequiredService<AnswerUsage>());
         services.TryAddSingleton(provider =>
         {
             var llmConfig = provider.GetRequiredService<IOptions<LlmClientConfig>>().Value;
             var options = new OpenAIClientOptions();
+            options.AddPolicy(new UsagePolicy(), PipelinePosition.PerTry);
             if (llmConfig.BaseUrl is { } endpoint)
             {
                 options.Endpoint = endpoint;
@@ -31,14 +38,12 @@ internal static class DependencyInjection
             return new SdkOpenAIClient(new ApiKeyCredential(llmConfig.OpenAIApiKey), options);
         });
 
-        return services.AddSingleton<ILlmClient>(provider =>
+        return services.AddScoped<ILlmClient>(provider =>
         {
             var llmConfig = provider.GetRequiredService<IOptions<LlmClientConfig>>().Value;
-            var model = string.IsNullOrWhiteSpace(llmConfig.Model)
-                ? "gpt-5.2"
-                : llmConfig.Model.Trim();
+            var model = GetAgentModel(llmConfig);
             return new LlmClient(GetChatClient(provider, model), model, llmConfig.MaxOutputTokens,
-                provider.GetRequiredService<AgentTraceFactory>());
+                provider.GetRequiredService<AgentTraceFactory>(), provider.GetRequiredService<AnswerUsage>());
         });
     }
 
@@ -49,11 +54,14 @@ internal static class DependencyInjection
         {
             var config = provider.GetRequiredService<IOptions<JudgeConfig>>().Value;
             var model = string.IsNullOrWhiteSpace(config.JudgeModel)
-                ? provider.GetRequiredService<ILlmClient>().Model
+                ? GetAgentModel(provider.GetRequiredService<IOptions<LlmClientConfig>>().Value)
                 : config.JudgeModel.Trim();
             return new JudgeClient(GetChatClient(provider, model), model, TimeSpan.FromSeconds(config.JudgeTimeoutSeconds));
         });
     }
+
+    private static string GetAgentModel(LlmClientConfig config) =>
+        string.IsNullOrWhiteSpace(config.Model) ? "gpt-5.2" : config.Model.Trim();
 
     private static ChatClient? GetChatClient(IServiceProvider provider, string model)
     {

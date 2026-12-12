@@ -9,7 +9,8 @@ using OpenAI.Chat;
 
 namespace HrAssistant.Infrastructure.Llm;
 
-internal sealed class LlmClient(ChatClient? chatClient, string model, int maxOutputTokens, AgentTraceFactory traces) : ILlmClient
+internal sealed class LlmClient(ChatClient? chatClient, string model, int maxOutputTokens,
+    AgentTraceFactory traces, AnswerUsage meter) : ILlmClient
 {
     public string Model { get; } = model;
 
@@ -49,17 +50,14 @@ internal sealed class LlmClient(ChatClient? chatClient, string model, int maxOut
         var text = new StringBuilder();
         var toolCalls = new SortedDictionary<int, LlmToolCallBuilder>();
         ChatFinishReason? finishReason = null;
+        ChatTokenUsage? tokens = null;
         var updates = chatClient.CompleteChatStreamingAsync(messages, completionOptions, cancellationToken);
         await using var stream = updates.GetAsyncEnumerator(cancellationToken);
         while (await ReadNextAsync(stream, cancellationToken))
         {
             var update = stream.Current;
             finishReason = update.FinishReason ?? finishReason;
-            if (trace is not null && update.Usage is { } usage)
-            {
-                trace.SetTag("gen_ai.usage.input_tokens", usage.InputTokenCount);
-                trace.SetTag("gen_ai.usage.output_tokens", usage.OutputTokenCount);
-            }
+            tokens = update.Usage ?? tokens;
 
             foreach (var toolCall in update.ToolCallUpdates)
             {
@@ -82,6 +80,13 @@ internal sealed class LlmClient(ChatClient? chatClient, string model, int maxOut
             }
         }
 
+        if (tokens is not null)
+        {
+            meter.RecordTokens(tokens.InputTokenCount, tokens.OutputTokenCount);
+            trace?.SetTag("gen_ai.usage.input_tokens", tokens.InputTokenCount);
+            trace?.SetTag("gen_ai.usage.output_tokens", tokens.OutputTokenCount);
+        }
+
         trace?.SetTag("gen_ai.response.finish_reasons", finishReason?.ToString());
         var turn = CompleteTurn(text.ToString(), finishReason, toolCalls.Values);
         trace?.Complete(trace.CapturePayloads
@@ -92,13 +97,17 @@ internal sealed class LlmClient(ChatClient? chatClient, string model, int maxOut
 
     private static string SerializeMessage(ChatMessage message) => ModelReaderWriter.Write(message).ToString();
 
-    private static async ValueTask<bool> ReadNextAsync(
+    private async ValueTask<bool> ReadNextAsync(
         IAsyncEnumerator<StreamingChatCompletionUpdate> stream,
         CancellationToken cancellationToken)
     {
         try
         {
-            return await stream.MoveNextAsync();
+            return await UsagePolicy.ReadAsync(stream, meter);
+        }
+        catch (AgentException)
+        {
+            throw;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
