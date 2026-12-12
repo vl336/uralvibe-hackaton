@@ -1,0 +1,49 @@
+name: Metron Deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_sha:
+        description: Full commit SHA from a successful publish job on master
+        required: true
+        type: string
+
+jobs:
+  deploy:
+    if: ${{ gitverse.ref == 'refs/heads/master' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Deploy published images over SSH
+        env:
+          RELEASE_SHA: ${{ inputs.release_sha }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          REGISTRY_KEY: ${{ secrets.YC_REGISTRY_PULL_KEY_JSON }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$RELEASE_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo 'Нужен полный SHA релиза.' >&2; exit 1; }
+          git merge-base --is-ancestor "$RELEASE_SHA" HEAD || { echo 'Релиз отсутствует в истории master.' >&2; exit 1; }
+          : "${DEPLOY_SSH_KEY:?Set DEPLOY_SSH_KEY}" "${DEPLOY_KNOWN_HOSTS:?Set DEPLOY_KNOWN_HOSTS}" "${REGISTRY_KEY:?Set YC_REGISTRY_PULL_KEY_JSON}"
+
+          umask 077
+          temp=$(mktemp -d)
+          trap 'rm -rf -- "$temp"' EXIT
+          printf '%s\n' "$DEPLOY_SSH_KEY" | tr -d '\r' > "$temp/id"
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" | tr -d '\r' > "$temp/known_hosts"
+          ssh-keygen -F 89.169.151.14 -f "$temp/known_hosts" >/dev/null
+          git show "$RELEASE_SHA:compose.yaml" > "$temp/compose.yaml"
+
+          python3 -c 'import json, os, sys; json.dump({
+              "release": os.environ["RELEASE_SHA"],
+              "compose": open(sys.argv[1], encoding="utf-8", newline="").read(),
+              "registry_key": os.environ["REGISTRY_KEY"]
+          }, sys.stdout)' "$temp/compose.yaml" |
+          ssh -T -i "$temp/id" -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=10 \
+            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$temp/known_hosts" \
+            -o GlobalKnownHostsFile=/dev/null metron-deploy@89.169.151.14

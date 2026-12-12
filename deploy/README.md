@@ -4,6 +4,66 @@
 
 API использует `hr_app` на Yandex Managed PostgreSQL. Аналитический агент читает `Data/hr_synthetic.sqlite`, включённый в образ API, и обращается к DeepSeek через Yandex AI Studio.
 
+## CI/CD в GitVerse
+
+Опубликуйте репозиторий в GitVerse с основной веткой `master`. В настройках репозитория включите CI/CD и облачные раннеры. Защитите `master` от непроверенных push и требуйте успешную проверку `Metron CI` перед слиянием PR. Право записи в репозиторий с секретами и доступ к ручному деплою выдавайте доверенным сопровождающим. См. [настройку веток](https://gitverse.ru/docs/cicd/manuals/branch-protection/) и [настройку секретов](https://gitverse.ru/docs/cicd/docs/secrets-and-variables/).
+
+[CI](../.gitverse/workflows/ci.yml) запускается при push в `master` и для PR в `master`. В логах **CI/CD → Metron CI → check** видны restore, Release build, `dotnet test`, установка зависимостей pnpm, сборка Vite и проверка Compose. В тестах используется SQLite in-memory и заглушка агента. `IdentityConfigTests.IsValid_RequiresAnHttpsOrigin` проверяет разрешённые HTTPS Origin и отклонение HTTP, пути и query string.
+
+На [облачном раннере GitVerse](https://gitverse.ru/docs/cicd/docs/runners/cloud-hosted/) нет `docker.sock`. Проверка Compose использует standalone CLI только для `config --quiet`. Kaniko собирает оба target в PR без отправки в реестр. На `master` задание `publish` ждёт успешного `check`, собирает и отправляет оба образа с полным SHA коммита. GitVerse ограничивает время одного облачного задания 30 минут. Если сборка не укладывается в лимит или требуется запуск Docker-контейнеров внутри CI, используйте выделенный [self-hosted runner](https://gitverse.ru/docs/cicd/docs/runners/self-hosted/) вне production VM.
+
+### Секреты и доступ
+
+| Секрет GitVerse | Назначение |
+| --- | --- |
+| `YC_REGISTRY_PUSH_KEY_JSON` | JSON авторизованного ключа сервисного аккаунта с `container-registry.images.pusher` на репозитории `metron-api` и `metron-caddy` или на их реестр. Используется только при публикации из `master`. |
+| `YC_REGISTRY_PULL_KEY_JSON` | Ключ отдельного сервисного аккаунта с `container-registry.images.puller` на тот же набор образов. Передаётся на VM через SSH на время скачивания. |
+| `DEPLOY_SSH_KEY` | Отдельный приватный ключ для пользователя `metron-deploy` на VM. |
+| `DEPLOY_KNOWN_HOSTS` | Строка `known_hosts` для `89.169.151.14` с проверенным публичным SSH host key VM. Сверьте его отпечаток через доверенную консоль VM. |
+
+Формат Registry credentials указан в [документации Yandex Cloud](https://yandex.cloud/en/docs/managed-kubernetes/operations/private-registries). Выдавайте роли только на нужные репозитории или на этот выделенный реестр. `Identity__SigningKey`, `AnalyticsAgent__OpenAIApiKey` и строки подключения PostgreSQL остаются в `~/metron/.env` на VM.
+
+Администратор VM один раз устанавливает [скрипт выпуска](release.sh) и создаёт `metron-deploy` с заблокированным входом по паролю. У пользователя должна быть обычная оболочка для выполнения forced command. Аккаунту достаточно права на одну команду sudo, без членства в группе Docker. Скрипту нужны `bash`, `flock`, `python3`, `curl` и уже установленный Docker Compose. Выполнять скрипт от имени `tima` нужно для доступа к существующей установке `~/metron`.
+
+```bash
+sudo install -D -o root -g root -m 0755 release.sh /usr/local/libexec/metron-release
+sudo visudo -f /etc/sudoers.d/metron-deploy
+```
+
+Строка для `sudoers` разрешает скрипт без аргументов:
+
+```text
+metron-deploy ALL=(tima) NOPASSWD: /usr/local/libexec/metron-release ""
+```
+
+В `~metron-deploy/.ssh/authorized_keys` положите публичную часть отдельного CI-ключа с ограничением команды. Установите права `700` на каталог `.ssh` и `600` на файл `authorized_keys`.
+
+```text
+restrict,command="/usr/bin/sudo -n -H -u tima -- /usr/local/libexec/metron-release" ssh-ed25519 <публичный-ключ-CI>
+```
+
+### Первый запуск и откат
+
+1. Откройте PR в `master` и проверьте задания `check` в разделе **CI/CD**. После слияния дождитесь завершения `check` и `publish` для push в `master`.
+2. Откройте **CI/CD → Metron Deploy → Запустить workflow**, выберите `master` и передайте полный SHA из успешного `publish`. Workflow проверяет, что коммит входит в историю `master`. VM скачивает оба образа и сверяет их SHA и отпечаток переданного Compose-файла с метками, записанными при публикации.
+3. Скрипт ждёт завершения `migrate` перед обновлением сервисов, затем проверяет readiness, liveness и публичный HTTPS. Состояние контейнеров видно в `docker compose ps`, диагностика доступна через `docker compose logs --tail=80 api caddy` из `~/metron`.
+4. При сбое healthcheck скрипт откатывает образы, если у предыдущего образа есть совпадающий отпечаток набора миграций и предыдущий образ Caddy присутствует на VM. У первого ручного выпуска этой метки нет, поэтому первый откат из CI требует проверки вручную. После успешного обновления предыдущие тег и конфигурация сохраняются в `previous-release` и `previous-compose.yaml`. Откат не меняет схему PostgreSQL.
+
+Для ручного отката сначала сверьте совместимость схемы с предыдущим API. Если она подтверждена, выполните из `~/metron`:
+
+```bash
+IMAGE_TAG="$(cat previous-release)" docker compose -f previous-compose.yaml up -d --wait --wait-timeout 90 api caddy
+```
+
+После проверки верните этот тег в `.env` и `previous-compose.yaml` в `compose.yaml`, чтобы дальнейшие команды использовали восстановленный выпуск.
+
+| Ошибка | Где искать причину |
+| --- | --- |
+| Registry `unauthorized` или `manifest unknown` | Сверьте права push/pull на оба репозитория и полный SHA в успешном задании `publish`. |
+| SSH `Host key verification failed` или `Permission denied` | Сверьте отпечаток VM через доверенный канал, CI-ключ, `authorized_keys` и правило `sudoers`. |
+| Ошибка Compose | На VM выполните `docker compose config --quiet`. Проверьте `PUBLIC_HOST`, `IMAGE_TAG` и CA-файл, не печатая полный результат интерполяции конфигурации. |
+| Ошибка `migrate` или readiness `503` | Проверьте DNS и TLS PostgreSQL, права пользователя БД и `public.changelog`. Для диагностического `psql` используйте `sslmode=verify-full`. |
+
 ## Сборка и публикация с Windows
 
 Из корня репозитория в PowerShell. Используйте новый тег для каждой сборки. VM работает на `linux/amd64`.

@@ -1,0 +1,138 @@
+name: Metron CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+
+env:
+  REGISTRY: cr.yandex/crp5ukhktlta2pea27an
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Restore, build and test .NET
+        shell: bash
+        run: |
+          set -euo pipefail
+          dotnet restore HrAssistant.slnx
+          dotnet build HrAssistant.slnx --configuration Release --no-restore
+          dotnet test HrAssistant.slnx --configuration Release --no-build
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Install dependencies and build Vite
+        working-directory: src/Web
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm install --global pnpm@11.25.0
+          pnpm install --frozen-lockfile
+          pnpm build
+
+      - name: Validate Compose without a daemon
+        shell: bash
+        run: |
+          set -euo pipefail
+          asset=docker-compose-linux-x86_64
+          url="https://github.com/docker/compose/releases/download/v2.40.0/$asset"
+          temp=$(mktemp -d)
+          trap 'rm -rf -- "$temp"' EXIT
+          curl --fail --silent --show-error --location "$url" -o "$temp/$asset"
+          printf '%s  %s\n' bd5835ccbbf06a42dcb5294c65e34a4634b34447afb9ed6fc7adf18a000e0f99 "$temp/$asset" | sha256sum --check
+          chmod +x "$temp/$asset"
+          "$temp/$asset" --env-file .env.example --profile migration config --quiet
+
+      - name: Prepare clean Docker context for pull request
+        if: ${{ gitverse.event_name == 'pull_request' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir .ci-context
+          git archive HEAD | tar -x -C .ci-context
+
+      - name: Build API image for pull request
+        if: ${{ gitverse.event_name == 'pull_request' }}
+        uses: docker://gcr.io/kaniko-project/executor:v1.24.0
+        with:
+          args: >-
+            --context=dir://${{ gitverse.workspace }}/.ci-context --dockerfile=Dockerfile
+            --target=api --skip-unused-stages --no-push --no-push-cache
+
+      - name: Build Caddy image for pull request
+        if: ${{ gitverse.event_name == 'pull_request' }}
+        uses: docker://gcr.io/kaniko-project/executor:v1.24.0
+        with:
+          args: >-
+            --context=dir://${{ gitverse.workspace }}/.ci-context --dockerfile=Dockerfile
+            --target=caddy --skip-unused-stages --no-push --no-push-cache
+
+  publish:
+    needs: check
+    if: ${{ gitverse.event_name == 'push' && gitverse.ref == 'refs/heads/master' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Prepare release metadata and registry credentials
+        id: release
+        env:
+          RELEASE_SHA: ${{ gitverse.sha }}
+          REGISTRY_KEY: ${{ secrets.YC_REGISTRY_PUSH_KEY_JSON }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$RELEASE_SHA"
+          test -n "${REGISTRY_KEY:?Set YC_REGISTRY_PUSH_KEY_JSON}"
+          compose_sha=$(git show HEAD:compose.yaml | sha256sum | cut -d ' ' -f 1)
+          migrations_sha=$(git ls-tree -r HEAD -- src/Infrastructure/Data/Migrations | awk '/[.]sql$/' | sha256sum | cut -d ' ' -f 1)
+          printf 'compose_sha=%s\nmigrations_sha=%s\n' "$compose_sha" "$migrations_sha" >> "$GITVERSE_OUTPUT"
+          mkdir .ci-context
+          git archive HEAD | tar -x -C .ci-context
+          umask 077
+          mkdir .ci-registry
+          auth=$(printf 'json_key:%s' "$REGISTRY_KEY" | base64 -w0)
+          printf '{"auths":{"cr.yandex":{"auth":"%s"}}}\n' "$auth" > .ci-registry/config.json
+
+      - name: Publish API image
+        uses: docker://gcr.io/kaniko-project/executor:v1.24.0
+        env:
+          DOCKER_CONFIG: ${{ gitverse.workspace }}/.ci-registry
+        with:
+          args: >-
+            --context=dir://${{ gitverse.workspace }}/.ci-context --dockerfile=Dockerfile
+            --target=api --skip-unused-stages
+            --label=org.opencontainers.image.revision=${{ gitverse.sha }}
+            --label=ru.metron.compose-sha256=${{ steps.release.outputs.compose_sha }}
+            --label=ru.metron.migrations-sha256=${{ steps.release.outputs.migrations_sha }}
+            --destination=${{ env.REGISTRY }}/metron-api:${{ gitverse.sha }}
+
+      - name: Publish Caddy image
+        uses: docker://gcr.io/kaniko-project/executor:v1.24.0
+        env:
+          DOCKER_CONFIG: ${{ gitverse.workspace }}/.ci-registry
+        with:
+          args: >-
+            --context=dir://${{ gitverse.workspace }}/.ci-context --dockerfile=Dockerfile
+            --target=caddy --skip-unused-stages
+            --label=org.opencontainers.image.revision=${{ gitverse.sha }}
+            --label=ru.metron.compose-sha256=${{ steps.release.outputs.compose_sha }}
+            --destination=${{ env.REGISTRY }}/metron-caddy:${{ gitverse.sha }}
+
+      - name: Remove registry credentials
+        if: ${{ always() }}
+        run: rm -f -- .ci-registry/config.json

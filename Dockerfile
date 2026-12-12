@@ -1,5 +1,5 @@
 FROM node:24-bookworm-slim AS web-build
-WORKDIR /workspace/src/Web
+WORKDIR /build/metron/src/Web
 RUN npm install --global pnpm@11.25.0
 COPY src/Web/package.json src/Web/pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile
@@ -7,7 +7,7 @@ COPY src/Web/ ./
 RUN pnpm build
 
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS api-build
-WORKDIR /workspace
+WORKDIR /build/metron
 COPY src/Api/Api.csproj src/Api/
 COPY src/Infrastructure/Infrastructure.csproj src/Infrastructure/
 COPY src/AnalyticsAgent/AnalyticsAgent.csproj src/AnalyticsAgent/
@@ -29,5 +29,5 @@ USER $APP_UID
 ENTRYPOINT ["dotnet", "Api.dll"]
 
 FROM caddy:2.11-alpine AS caddy
-COPY --from=web-build /workspace/src/Web/dist /srv
+COPY --from=web-build /build/metron/src/Web/dist /srv
 COPY deploy/Caddyfile /etc/caddy/Caddyfile
