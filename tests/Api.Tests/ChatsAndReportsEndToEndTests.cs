@@ -252,6 +252,102 @@ public sealed class ChatsAndReportsEndToEndTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.Forbidden, chatResponse.StatusCode);
     }
 
+    [Fact]
+    public async Task AccessAdmin_UsesFourRolesAndReplacesRoleAndOrganizationScope()
+    {
+        using var memberClient = factory.CreateClient();
+        memberClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", IssueJwt(userAId));
+        using var deniedResponse = await memberClient.GetAsync("/api/admin/roles");
+        Assert.Equal(HttpStatusCode.Forbidden, deniedResponse.StatusCode);
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<HrAssistantDbContext>();
+            var admin = await db.UserAccounts.SingleAsync(user => user.Id == userAId);
+            admin.Role = UserAccount.AdminRole;
+            db.AccessRoles.AddRange(
+                new AccessRole { Code = "ADMIN", Name = "Администратор", Permissions = ["access.roles.manage"] },
+                new AccessRole { Code = "HR", Name = "HR", Permissions = ["analytics.execute"] },
+                new AccessRole { Code = "MANAGER", Name = "Руководитель", Permissions = ["analytics.execute"] },
+                new AccessRole { Code = "MEMBER", Name = "Участник" });
+            await db.SaveChangesAsync();
+        }
+
+        using var adminClient = factory.CreateClient();
+        adminClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", IssueJwt(userAId));
+        using var rolesResponse = await adminClient.GetAsync("/api/admin/roles");
+        Assert.Equal(HttpStatusCode.OK, rolesResponse.StatusCode);
+        using (var rolesJson = JsonDocument.Parse(await rolesResponse.Content.ReadAsStringAsync()))
+        {
+            var roleCodes = rolesJson.RootElement.GetProperty("roles")
+                .EnumerateArray()
+                .Select(role => role.GetProperty("code").GetString())
+                .ToArray();
+            Assert.Equal(new[] { "ADMIN", "HR", "MANAGER", "MEMBER" }, roleCodes);
+        }
+
+        using var unknownRoleResponse = await adminClient.PutAsJsonAsync(
+            $"/api/admin/users/{userBId}/roles",
+            new
+            {
+                roleCode = "HR_ANALYST",
+                allOrganizations = false,
+                organizationScopes = new[] { new { organizationUnitId = 101, includeChildren = true } }
+            });
+        Assert.Equal(HttpStatusCode.BadRequest, unknownRoleResponse.StatusCode);
+
+        using var assignHrResponse = await adminClient.PutAsJsonAsync(
+            $"/api/admin/users/{userBId}/roles",
+            new
+            {
+                roleCode = "HR",
+                allOrganizations = false,
+                organizationScopes = new[] { new { organizationUnitId = 101, includeChildren = true } }
+            });
+        Assert.Equal(HttpStatusCode.NoContent, assignHrResponse.StatusCode);
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<HrAssistantDbContext>();
+            Assert.Equal("HR", (await db.UserAccounts.SingleAsync(user => user.Id == userBId)).Role);
+            var roleScope = await db.UserRoleScopes.SingleAsync(item => item.UserId == userBId);
+            Assert.False(roleScope.AllOrganizations);
+            Assert.Contains("\"organizationUnitId\":101", roleScope.OrganizationScopes);
+            Assert.Contains("\"includeChildren\":true", roleScope.OrganizationScopes);
+        }
+
+        using var participantClient = factory.CreateClient();
+        participantClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", IssueJwt(userBId));
+        using var currentUserResponse = await participantClient.GetAsync("/api/users/me");
+        Assert.Equal(HttpStatusCode.OK, currentUserResponse.StatusCode);
+        using (var currentUserJson = JsonDocument.Parse(await currentUserResponse.Content.ReadAsStringAsync()))
+        {
+            Assert.Equal("HR", currentUserJson.RootElement.GetProperty("role").GetString());
+        }
+
+        using var assignMemberResponse = await adminClient.PutAsJsonAsync(
+            $"/api/admin/users/{userBId}/roles",
+            new
+            {
+                roleCode = "MEMBER",
+                allOrganizations = false,
+                organizationScopes = Array.Empty<object>()
+            });
+        Assert.Equal(HttpStatusCode.NoContent, assignMemberResponse.StatusCode);
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<HrAssistantDbContext>();
+            Assert.Equal(UserAccount.UserRole, (await db.UserAccounts.SingleAsync(user => user.Id == userBId)).Role);
+            Assert.False(await db.UserRoleScopes.AnyAsync(item => item.UserId == userBId));
+        }
+
+        using var participantResponse = await participantClient.GetAsync("/api/users/me");
+        Assert.Equal(HttpStatusCode.OK, participantResponse.StatusCode);
+        using var participantJson = JsonDocument.Parse(await participantResponse.Content.ReadAsStringAsync());
+        Assert.Equal("MEMBER", participantJson.RootElement.GetProperty("role").GetString());
+    }
+
     private static string IssueJwt(Guid userId)
     {
         var credentials = new SigningCredentials(
