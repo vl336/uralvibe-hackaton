@@ -7,25 +7,30 @@ using Microsoft.AspNetCore.Identity;
 
 namespace HrAssistant.Features.IdentityAccess.Commands;
 
-internal sealed record LoginCommand(string Email, string Password) : IRequest<IssuedTokens?>;
+internal sealed record LoginCommand(string Email, string Password) : IRequest<LoginResult>;
 
 internal sealed class LoginCommandHandler(
     IIdentityRepository repository, IPasswordHasher<UserAccount> passwordHasher, TokenIssuer issuer)
-    : IRequestHandler<LoginCommand, IssuedTokens?>
+    : IRequestHandler<LoginCommand, LoginResult>
 {
-    public async Task<IssuedTokens?> Handle(LoginCommand command, CancellationToken cancellationToken)
+    public async Task<LoginResult> Handle(LoginCommand command, CancellationToken cancellationToken)
     {
         var account = await repository.FindActiveAccountByEmailAsync(
             command.Email.Trim(), cancellationToken);
         if (account is null)
         {
-            return null;
+            return new LoginResult(LoginStatus.InvalidCredentials);
         }
 
         var verification = passwordHasher.VerifyHashedPassword(account, account.PasswordHash, command.Password);
         if (verification == PasswordVerificationResult.Failed)
         {
-            return null;
+            return new LoginResult(LoginStatus.InvalidCredentials);
+        }
+
+        if (account.EmailConfirmedAt is null)
+        {
+            return new LoginResult(LoginStatus.EmailNotConfirmed);
         }
 
         var passwordHash = verification == PasswordVerificationResult.SuccessRehashNeeded
@@ -33,6 +38,6 @@ internal sealed class LoginCommandHandler(
             : null;
         var (token, session) = issuer.CreateRefreshSession();
         await repository.AddSessionAsync(account, session, passwordHash, cancellationToken);
-        return issuer.Issue(account.Id, token, session);
+        return new LoginResult(LoginStatus.Success, issuer.Issue(account.Id, token, session));
     }
 }

@@ -1,7 +1,14 @@
 export type { AuthStatus } from './model/auth-context';
 export { useAuth } from './model/use-auth';
-export { forgotPasswordRequest, resetPasswordRequest } from './api/auth-api';
+export { useResendConfirmation } from './model/use-resend-confirmation';
 export {
+  confirmEmailRequest,
+  forgotPasswordRequest,
+  resendConfirmationRequest,
+  resetPasswordRequest,
+} from './api/auth-api';
+export {
+  hasAuthErrorCode,
   mapAuthApiError,
   removeFieldError,
   validateForgotPasswordInput,

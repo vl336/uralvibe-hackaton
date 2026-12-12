@@ -88,3 +88,25 @@ export async function resetPasswordRequest(
     signal,
   });
 }
+
+export async function confirmEmailRequest(
+  token: string,
+  signal?: AbortSignal,
+): Promise<void> {
+  await requestVoid('/api/auth/confirm-email', {
+    method: 'POST',
+    body: { token },
+    signal,
+  });
+}
+
+export async function resendConfirmationRequest(
+  email: string,
+  signal?: AbortSignal,
+): Promise<void> {
+  await requestVoid('/api/auth/resend-confirmation', {
+    method: 'POST',
+    body: { email },
+    signal,
+  });
+}

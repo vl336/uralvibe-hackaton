@@ -20,7 +20,7 @@ internal sealed class ForgotPasswordCommandHandler(
     {
         var email = command.Email.Trim();
         var account = await repository.FindActiveAccountByEmailAsync(email, cancellationToken);
-        if (account is null)
+        if (account is null || account.EmailConfirmedAt is null)
         {
             return;
         }
