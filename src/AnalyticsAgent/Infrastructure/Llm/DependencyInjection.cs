@@ -1,5 +1,6 @@
 using System.ClientModel;
 using HrAssistant.Features.Common.Contracts;
+using HrAssistant.Features.Common.Telemetry;
 using HrAssistant.Infrastructure.Llm.Configs;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
@@ -36,7 +37,8 @@ internal static class DependencyInjection
             var model = string.IsNullOrWhiteSpace(llmConfig.Model)
                 ? "gpt-5.2"
                 : llmConfig.Model.Trim();
-            return new LlmClient(GetChatClient(provider, model), model, llmConfig.MaxOutputTokens);
+            return new LlmClient(GetChatClient(provider, model), model, llmConfig.MaxOutputTokens,
+                provider.GetRequiredService<AgentTraceFactory>());
         });
     }
 

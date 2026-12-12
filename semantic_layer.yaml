@@ -246,6 +246,7 @@ entities:
     physical_name: d_org
     entity_type: dimension_scd2
     business_name: Организационная единица
+    tool_hint: История версий и родители подразделений
     description: Четырёхуровневая оргструктура с историей версий подразделений (SCD2); ou_name не уникально.
     grain: Одна строка на версию подразделения.
     primary_key:
@@ -325,6 +326,7 @@ entities:
     physical_name: d_ou_type
     entity_type: dimension
     business_name: Тип подразделения
+    tool_hint: Подписи типов подразделений. Для фильтра по коду достаточно organization_type и ou_type в оргпути
     description: Справочник функциональных типов организационных единиц.
     grain: Одна строка на код типа подразделения.
     primary_key:
@@ -587,6 +589,7 @@ entities:
     physical_name: f_hc_month
     entity_type: fact_periodic_snapshot
     business_name: Месячная численность
+    tool_hint: Численность и ставки на конец месяца по участку, категории, грейду и полу
     description: Снимок на конец месяца по участку, категории, грейду и полу; основной источник численности и динамики.
     grain: Один месяц отчетной даты × участок × категория × грейд × пол.
     primary_key:
@@ -817,6 +820,7 @@ entities:
     physical_name: v_org_path
     entity_type: view_hierarchy
     business_name: Иерархический путь подразделения
+    tool_hint: Дивизион, предприятие (включая сокращения), цех, участок и тип подразделения (ou_type). Прямой JOIN с фактами
     description: Представление, которое разворачивает для каждой версии подразделения путь до цеха, предприятия
       и дивизиона.
     grain: Одна строка на версию подразделения (ou_id). Включает актуальные и исторические версии.
@@ -883,7 +887,14 @@ entities:
         type: string
         sql_type: TEXT
         nullable: true
-        description: Название предприятия уровня 2.
+        description: Предприятие уровня 2. Для фильтра по компании, заводу или комбинату используй полное название из ключей aliases.
+        aliases: &enterprise_aliases
+          Тагильский металлургический комбинат: [ТМК]
+          Уральский горно-обогатительный комбинат: [УГОК, Уральский ГОК]
+          Уральская ремонтная компания: [УРК]
+          Сибирский металлургический комбинат: [СМК]
+          Сибирская угольная компания: [СУК]
+          Управляющая компания: [УК, корпцентр]
       div_ou_id:
         type: integer
         sql_type: INTEGER
@@ -894,6 +905,7 @@ entities:
         sql_type: TEXT
         nullable: true
         description: Название дивизиона уровня 1.
+        allowed_values: [Дивизион «Урал», Дивизион «Сибирь», Корпоративный центр]
     required_rule_ids:
     - org.path
     - time.org_scd2
@@ -1111,6 +1123,46 @@ relationships:
   required_rule_ids:
   - org.path
   - time.org_scd2
+- id: snapshot_org_path
+  from: f_hc_month.ou_id
+  to: v_org_path.ou_id
+  cardinality: many_to_one
+  enforced: derived_view
+  nullable: false
+  purpose: Оргпуть на уровне строки месячного снимка.
+  required_rule_ids: [time.snapshot, org.path, time.org_scd2]
+- id: assignment_org_path
+  from: f_assign.ou_id
+  to: v_org_path.ou_id
+  cardinality: many_to_one
+  enforced: derived_view
+  nullable: false
+  purpose: Оргпуть назначения.
+  required_rule_ids: [time.assignment, org.path, time.org_scd2]
+- id: movement_org_path_from
+  from: f_move.ou_from
+  to: v_org_path.ou_id
+  cardinality: many_to_one
+  enforced: derived_view
+  nullable: true
+  purpose: Оргпуть исходного подразделения для TERM.
+  required_rule_ids: [event.org_side, org.path, time.org_scd2]
+- id: movement_org_path_to
+  from: f_move.ou_to
+  to: v_org_path.ou_id
+  cardinality: many_to_one
+  enforced: derived_view
+  nullable: true
+  purpose: Оргпуть целевого подразделения для HIRE, TRANSFER и PROMO.
+  required_rule_ids: [event.org_side, org.path, time.org_scd2]
+- id: vacancy_org_path
+  from: f_vacancy.ou_id
+  to: v_org_path.ou_id
+  cardinality: many_to_one
+  enforced: derived_view
+  nullable: false
+  purpose: Оргпуть вакансии.
+  required_rule_ids: [org.path, time.org_scd2]
 dimensions:
   report_date:
     business_name: Отчётная дата
@@ -1208,6 +1260,7 @@ dimensions:
     - Без уточнения может означать любой уровень оргструктуры; по имени проверить все совпадения и путь.
   enterprise:
     business_name: Предприятие
+    aliases: *enterprise_aliases
     synonyms:
     - комбинат
     - завод
@@ -1911,6 +1964,7 @@ metrics:
     - Включает T01 и T02 через d_term_reason.is_vol = 1; не трактовать как только T01.
   turnover_rate:
     business_name: Текучесть персонала
+    tool_hint: Для числителя нужны f_move и d_term_reason, для знаменателя f_hc_month, для фильтра по предприятию v_org_path
     synonyms:
     - текучесть
     - текучка
@@ -2382,7 +2436,6 @@ rules:
     applies_to: []
     aliases: []
     auto_include_in:
-    - get_database_schema
     - get_table_schema
     - get_metric
   privacy.identifier_fields:
@@ -2446,8 +2499,11 @@ rules:
       fact_to_fact_row_join: false
   org.path:
     topic: organization
-    instruction: Фильтры и группировки по оргуровням проводить через v_org_path по ou_id; имена не являются ключами,
-      родительский фильтр включает потомков.
+    instruction: Для оргиерархии связывай факт напрямую с v_org_path по ключу подразделения.
+      Для всей компании оргфильтр не нужен. Для компании с собственным названием, завода или комбината
+      фильтруй только ent_name, для дивизиона только div_name,
+      для цеха — shop_name. Не объединяй разные уровни через OR. Родительский фильтр включает потомков.
+      Функциональный тип подразделения определяется по ou_type, иерархия для него не требуется.
     applies_to:
     - d_org
     - v_org_path
@@ -2461,7 +2517,7 @@ rules:
     - get_table_schema
     - get_metric
     sql_constraint:
-      join_on: v_org_path.ou_id = <fact>.ou_id
+      hierarchy_key: v_org_path.ou_id
       name_only_join: false
   time.snapshot:
     topic: time
@@ -2777,7 +2833,7 @@ rules:
     - Доменный цех
     - одноимённое подразделение
     auto_include_in:
-    - get_database_schema
+    - get_table_schema
   ambiguity.turnover_period:
     topic: clarification
     instruction: При вопросе о текучести без периода или оргпериметра уточнить. Можно предложить всю компанию за
@@ -2787,7 +2843,6 @@ rules:
     aliases:
     - покажи текучесть
     auto_include_in:
-    - get_database_schema
     - get_metric
   ambiguity.specialist_scope:
     topic: clarification
@@ -2798,7 +2853,7 @@ rules:
     - ИТР
     - специалисты
     auto_include_in:
-    - get_database_schema
+    - get_table_schema
   ambiguity.age_bands:
     topic: clarification
     instruction: Не придумывать границы возрастных и стажевых групп; уточнить интервалы, если они не заданы.
@@ -2809,7 +2864,7 @@ rules:
     - возрастные группы
     - стажевые группы
     auto_include_in:
-    - get_database_schema
+    - get_dimension
   ambiguity.age_boundary:
     topic: clarification
     instruction: Соблюдать включительность формулировки порога («старше N» > N; «N и старше» >= N). В Q28 эталон
@@ -2832,7 +2887,6 @@ rules:
     - доход
     - зарплата
     auto_include_in:
-    - get_database_schema
     - get_metric
   time.year_period:
     topic: time
@@ -2863,7 +2917,6 @@ rules:
     - календарный год
     - год назад
     auto_include_in:
-    - get_database_schema
     - get_metric
     sql_constraint:
       year_bounds:
@@ -2890,7 +2943,6 @@ rules:
     - текущая численность
     - последний доступный снимок
     auto_include_in:
-    - get_database_schema
     - get_table_schema
     - get_metric
     sql_constraint:

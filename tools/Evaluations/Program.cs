@@ -5,6 +5,7 @@ using System.Text.Json.Serialization;
 using System.Text.Unicode;
 using DotNetEnv;
 using DotNetEnv.Configuration;
+using Evaluations;
 using HrAssistant.Features.AnalyticsAgent;
 using HrAssistant.Features.Common.Contracts;
 using HrAssistant.Features.Evaluations;
@@ -48,8 +49,15 @@ var stopping = host.Services.GetRequiredService<IHostApplicationLifetime>().Appl
 try
 {
     var report = await runner.RunAsync(args, stopping);
-    Console.WriteLine(JsonSerializer.Serialize(report, json));
+    var path = await EvaluationReportWriter.SaveAsync(report, json);
+    Console.WriteLine(EvaluationReportWriter.Summary(report, json));
+    Console.Error.WriteLine($"Отчёт с ответами и оценками сохранён в {path}");
     return report.Passed == report.Total ? 0 : 1;
+}
+catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+{
+    Console.Error.WriteLine($"Не удалось записать отчёт — {exception.Message}");
+    return 3;
 }
 catch (ArgumentException exception)
 {

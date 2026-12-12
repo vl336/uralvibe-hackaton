@@ -8,7 +8,7 @@ using OpenAI.Chat;
 
 namespace HrAssistant.Features.AnalyticsAgent.Services;
 
-internal sealed class ToolRunner(ToolRegistry registry)
+internal sealed class ToolRunner(ToolRegistry registry, AgentTraceFactory traces)
 {
     private static readonly JsonSerializerOptions ToolJson = new()
     {
@@ -23,11 +23,20 @@ internal sealed class ToolRunner(ToolRegistry registry)
     {
         var tool = registry.Find(call.FunctionName);
         var toolName = tool?.Function.Name ?? "unknown_tool";
-        using var trace = AgentTrace.Start(toolName, "tool", traceContext, cancellationToken);
+        using var trace = traces.StartTool(toolName, traceContext, cancellationToken);
+        if (trace is { CapturePayloads: true })
+        {
+            trace.SetInput(call.FunctionArguments.ToString());
+        }
+
         var result = await InvokeAsync(tool, call, context, cancellationToken);
-        var message = ChatMessage.CreateToolMessage(call.Id, JsonSerializer.Serialize(result.Payload, ToolJson));
-        trace?.Complete(result.Succeeded);
-        return new ToolRunResult(message, result.DataSet, result.Clarification, result.Succeeded);
+        var payload = JsonSerializer.Serialize(result.Payload, ToolJson);
+        var message = ChatMessage.CreateToolMessage(call.Id, payload);
+        var answerMessage = result is { Succeeded: true, AnswerPayload: { } summary }
+            ? ChatMessage.CreateToolMessage(call.Id, JsonSerializer.Serialize(summary, ToolJson))
+            : message;
+        trace?.Complete(result.Clarification ?? payload, result.Succeeded);
+        return new ToolRunResult(message, answerMessage, result.DataSet, result.Clarification, result.Succeeded);
     }
 
     private async ValueTask<ToolExecutionResult> InvokeAsync(
