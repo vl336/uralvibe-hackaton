@@ -8,7 +8,7 @@ App DB работает на PostgreSQL. API читает и записывае�
 |---|---|---|
 | user_accounts (Identity) | id uuid PK, email, display_name, password_hash, role, status, created_at | unique `lower(email)`, состояние `active/disabled`, роль `HR/MANAGER/ADMIN/MEMBER`; регистрация → `MEMBER` |
 | refresh_sessions (Identity) | id, user_id FK, token_hash, expires_at, revoked_at?, replaced_by_session_id?, created_at | unique token_hash; index `(user_id,expires_at)`; rotation and replay revocation |
-| access_roles (Access) | code PK, name, permissions text[], data_grants jsonb | каталог `ADMIN`, `HR`, `MANAGER`, `MEMBER`; `ADMIN` управляет ролями, но не имеет HR-grants по умолчанию |
+| access_roles (Access) | code PK, name, permissions text[], data_grants jsonb | каталог `ADMIN`, `HR`, `MANAGER`, `MEMBER`. После V15 у `ADMIN` по умолчанию есть `access.roles.manage` и `analytics.execute` |
 | user_role_scopes (Access) | user_id PK/FK, all_organizations, organization_scopes jsonb | область для единственной роли аккаунта; пустая область означает отсутствие доступа |
 | conversations (Chat) | id, owner_id FK, title, created_at, updated_at, deleted_at? | index(owner_id,updated_at); soft delete |
 | messages (Chat) | id, conversation_id FK, sequence_no bigint, role, content, client_message_id?, reply_to_id?, data_scope jsonb?, created_at | unique(conversation_id,sequence_no); partial unique(conversation_id,client_message_id) where not null; assistant provenance обязательна для data-bearing ответа |

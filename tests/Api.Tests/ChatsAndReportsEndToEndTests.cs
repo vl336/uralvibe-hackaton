@@ -53,7 +53,7 @@ public sealed partial class ChatsAndReportsEndToEndTests : IAsyncLifetime
         userBId = Guid.NewGuid();
 
         db.AccessRoles.AddRange(
-            new AccessRole { Code = "ADMIN", Name = "Администратор", Permissions = ["access.roles.manage"] },
+            new AccessRole { Code = "ADMIN", Name = "Администратор", Permissions = ["access.roles.manage", "analytics.execute"] },
             new AccessRole { Code = "HR", Name = "HR", Permissions = ["analytics.execute", "reports.share"] },
             new AccessRole { Code = "MANAGER", Name = "Руководитель", Permissions = ["analytics.execute"] },
             new AccessRole { Code = "MEMBER", Name = "Участник" });
