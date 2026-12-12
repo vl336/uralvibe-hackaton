@@ -47,6 +47,8 @@
   font: 400 15px var(--font-ui);
 }
 
+.input:focus-visible { outline: none; }
+
 .input::placeholder {
   color: var(--text-secondary);
   opacity: 1;
