@@ -1,26 +1,33 @@
+using HrAssistant.Api.Features.Common.Helpers;
 using HrAssistant.Api.Features.Common.Interfaces;
 using HrAssistant.Data.Contexts;
 using HrAssistant.Data.Entities;
+using HrAssistant.Features.Common.Contracts;
 using HrAssistant.Features.Reports.Models;
 using Microsoft.EntityFrameworkCore;
 
 namespace HrAssistant.Features.Reports.Repositories;
 
-internal sealed class ReportCatalogRepository(HrAssistantDbContext db, ICurrentUserContext user)
+internal sealed class ReportCatalogRepository(
+    HrAssistantDbContext db,
+    ICurrentUserContext user,
+    IAnalyticsAccessProvider access)
 {
     private IQueryable<Report> SavedReports => db.Reports.AsNoTracking()
         .Where(report => report.Status == "saved")
         .Include(report => report.AccessGrants.Where(grant => grant.UserId == user.UserId));
 
-    public Task<List<ReportCatalogEntry>> ListAsync(bool shared, CancellationToken cancellationToken)
+    public async Task<List<ReportCatalogEntry>> ListAsync(bool shared, CancellationToken cancellationToken)
     {
         var userId = Guid.Parse(user.UserId);
+        var scopeKey = await access.RequireScopeKeyAsync(cancellationToken);
+        var scoped = SavedReports.Where(report => report.AccessScope == scopeKey);
         var reports = shared
-            ? SavedReports.Where(report => report.OwnerId != user.UserId
+            ? scoped.Where(report => report.OwnerId != user.UserId
                 && report.AccessGrants.Any(grant => grant.UserId == user.UserId && grant.Permission == "viewer"))
-            : SavedReports.Where(report => report.OwnerId == user.UserId);
+            : scoped.Where(report => report.OwnerId == user.UserId);
 
-        return reports.Select(report => new ReportCatalogEntry(
+        return await reports.Select(report => new ReportCatalogEntry(
             report,
             report.ChartSpec != null || report.ReportPanels.Any(),
             report.Snapshots.OrderByDescending(snapshot => snapshot.SnapshotNo)

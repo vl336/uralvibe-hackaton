@@ -14,9 +14,9 @@ public sealed partial class ChatsAndReportsEndToEndTests
     [Fact]
     public async Task ReportCatalog_ListsOnlySavedReportsWithoutDataOrSql()
     {
-        using var owner = ReportClient(userAId);
-        using var viewer = ReportClient(userBId);
-        var draft = await GenerateDraftAsync(owner);
+        using var owner = CreateAccessClient(userAId);
+        using var viewer = CreateAccessClient(userBId);
+        var draft = await CompleteChartAsync(owner);
         var reportId = draft.GetProperty("reportId").GetString();
         Assert.Empty((await ListReportsAsync(owner)).Items);
         using var failedFavorite = await owner.PutAsync($"/api/reports/{reportId}/favorite", null);
@@ -47,8 +47,8 @@ public sealed partial class ChatsAndReportsEndToEndTests
     [Fact]
     public async Task ReportCatalog_ChecksAccessBeforeCountsAuthorsAndPagination()
     {
-        using var owner = ReportClient(userAId);
-        using var viewer = ReportClient(userBId);
+        using var owner = CreateAccessClient(userAId);
+        using var viewer = CreateAccessClient(userBId);
         var blocked = await CreateEmptyReportAsync(owner, "А. Ограниченный");
         var allowed = await CreateEmptyReportAsync(owner, "Б. Доступный");
         await GrantViewerAsync(owner, blocked, userBId);
@@ -84,8 +84,8 @@ public sealed partial class ChatsAndReportsEndToEndTests
     [Fact]
     public async Task ReportCatalog_FavoritesArePerUserAndIdempotent()
     {
-        using var owner = ReportClient(userAId);
-        using var viewer = ReportClient(userBId);
+        using var owner = CreateAccessClient(userAId);
+        using var viewer = CreateAccessClient(userBId);
         var id = await CreateEmptyReportAsync(owner, "Избранное");
         var url = $"/api/reports/{id}/favorite";
         Assert.Equal(HttpStatusCode.Forbidden, (await viewer.PutAsync(url, null)).StatusCode);
@@ -105,9 +105,62 @@ public sealed partial class ChatsAndReportsEndToEndTests
     }
 
     [Fact]
+    public async Task ReportCatalog_ChangedDepartmentHidesOldFavoritesBeforePagination()
+    {
+        await AssignManagerScopeAsync(userAId, 101);
+        using var owner = CreateAccessClient(userAId);
+        var oldId = await CreateEmptyReportAsync(owner, "А. Прежнее подразделение");
+        var favorite = $"/api/reports/{oldId}/favorite";
+        using var marked = await owner.PutAsync(favorite, null);
+        marked.EnsureSuccessStatusCode();
+        Assert.Equal(oldId, Assert.Single((await ListReportsAsync(owner, "favorites=only")).Items).Id);
+
+        await AssignManagerScopeAsync(userAId, 102);
+        var firstId = await CreateEmptyReportAsync(owner, "Б. Февраль");
+        var lastId = await CreateEmptyReportAsync(owner, "В. Март");
+        var first = await ListReportsAsync(owner, "sort=title&limit=1");
+        Assert.Equal(2, first.Total);
+        var report = Assert.Single(first.Items);
+        Assert.Equal(firstId, report.Id);
+        Assert.False(report.Capabilities.CanShare);
+        Assert.False(report.Capabilities.CanViewSql);
+        var next = await ListReportsAsync(owner, "sort=title&offset=1&limit=1");
+        Assert.Equal(lastId, Assert.Single(next.Items).Id);
+        Assert.Empty((await ListReportsAsync(owner, "favorites=only")).Items);
+
+        using var add = await owner.PutAsync(favorite, null);
+        using var remove = await owner.DeleteAsync(favorite);
+        Assert.Equal(HttpStatusCode.Forbidden, add.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, remove.StatusCode);
+        await AssignManagerScopeAsync(userAId, 101);
+        Assert.Equal(oldId, Assert.Single((await ListReportsAsync(owner, "favorites=only")).Items).Id);
+    }
+
+    [Fact]
+    public async Task ReportCatalog_ChangedViewerScopeHidesSharedAuthorsAndTotals()
+    {
+        using var owner = CreateAccessClient(userAId);
+        using var viewer = CreateAccessClient(userBId);
+        var id = await CreateEmptyReportAsync(owner, "Общий отчёт");
+        await GrantViewerAsync(owner, id, userBId);
+        var favorite = $"/api/reports/{id}/favorite";
+        using var marked = await viewer.PutAsync(favorite, null);
+        marked.EnsureSuccessStatusCode();
+        Assert.Equal(id, Assert.Single((await ListReportsAsync(viewer, "scope=shared&favorites=only")).Items).Id);
+
+        await AssignManagerScopeAsync(userBId, 101);
+        var hidden = await ListReportsAsync(viewer, "scope=shared");
+        Assert.Empty(hidden.Items);
+        Assert.Empty(hidden.Authors);
+        Assert.Equal(0, hidden.Total);
+        using var remove = await viewer.DeleteAsync(favorite);
+        Assert.Equal(HttpStatusCode.Forbidden, remove.StatusCode);
+    }
+
+    [Fact]
     public async Task ReportCatalog_FiltersSortsAndPages()
     {
-        using var owner = ReportClient(userAId);
+        using var owner = CreateAccessClient(userAId);
         var oldId = await CreateEmptyReportAsync(owner, "Январь");
         var newId = await CreateEmptyReportAsync(owner, "Апрель");
         using (var scope = factory.Services.CreateScope())
@@ -141,7 +194,7 @@ public sealed partial class ChatsAndReportsEndToEndTests
     [InlineData("type=unknown")]
     public async Task ReportCatalog_RejectsInvalidFilters(string query)
     {
-        using var client = ReportClient(userAId);
+        using var client = CreateAccessClient(userAId);
         using var response = await client.GetAsync($"/api/reports?{query}");
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }

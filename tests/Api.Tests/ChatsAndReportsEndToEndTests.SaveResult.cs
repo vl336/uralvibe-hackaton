@@ -1,7 +1,5 @@
 using System.Net;
-using System.Net.Http.Headers;
 using System.Net.Http.Json;
-using System.Text.Json;
 using HrAssistant.Data.Contexts;
 using HrAssistant.Features.Reports.DTOs.Responses;
 using Microsoft.EntityFrameworkCore;
@@ -15,12 +13,12 @@ public sealed partial class ChatsAndReportsEndToEndTests
     [Fact]
     public async Task SaveResult_PreservesSnapshotAndTemplateOnRetry()
     {
-        using var owner = ReportClient(userAId);
-        var draft = await GenerateDraftAsync(owner);
+        using var owner = CreateAccessClient(userAId);
+        var draft = await CompleteChartAsync(owner);
         var resultId = draft.GetProperty("resultId").GetString();
         var reportId = draft.GetProperty("reportId").GetString();
 
-        using var other = ReportClient(userBId);
+        using var other = CreateAccessClient(userBId);
         using var foreign = await other.PostAsJsonAsync("/api/reports", new { resultId });
         Assert.Equal(HttpStatusCode.NotFound, foreign.StatusCode);
 
@@ -49,15 +47,45 @@ public sealed partial class ChatsAndReportsEndToEndTests
     }
 
     [Fact]
+    public async Task SaveResult_RespectsCurrentSqlVisibilityAndKeepsTheRefreshPlanPrivate()
+    {
+        const string plan = """{"metric":"private_refresh_plan"}""";
+        factory.FakeAgent.RefreshPlan = plan;
+        using var owner = CreateAccessClient(userAId);
+        var draft = await CompleteChartAsync(owner);
+        var id = draft.GetProperty("resultId").GetString();
+        using var hr = await owner.PostAsJsonAsync("/api/reports", new { resultId = id });
+        hr.EnsureSuccessStatusCode();
+        var report = await hr.Content.ReadFromJsonAsync<ReportResponse>();
+        Assert.NotNull(report);
+        Assert.Equal(draft.GetProperty("executedSql")[1].GetString(), report.ExecutedSql);
+        Assert.DoesNotContain("private_refresh_plan", await hr.Content.ReadAsStringAsync());
+
+        await AssignManagerScopeAsync(userAId, 101);
+        using var old = await owner.PostAsJsonAsync("/api/reports", new { resultId = id });
+        Assert.Equal(HttpStatusCode.NotFound, old.StatusCode);
+        var current = await CompleteChartAsync(owner);
+        using var manager = await owner.PostAsJsonAsync("/api/reports",
+            new { resultId = current.GetProperty("resultId").GetString() });
+        manager.EnsureSuccessStatusCode();
+        var saved = await manager.Content.ReadFromJsonAsync<ReportResponse>();
+        Assert.NotNull(saved);
+        Assert.Null(saved.ExecutedSql);
+        Assert.NotNull(saved.CurrentSnapshot);
+        Assert.Null(saved.CurrentSnapshot.ExecutedSql);
+        Assert.DoesNotContain("private_refresh_plan", await manager.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
     public async Task SaveResult_UsesSuggestedTitleOrFallback()
     {
-        using var owner = ReportClient(userAId);
-        var draft = await GenerateDraftAsync(owner);
+        using var owner = CreateAccessClient(userAId);
+        var draft = await CompleteChartAsync(owner);
         var resultId = draft.GetProperty("resultId").GetString();
         using var saved = await owner.PostAsJsonAsync("/api/reports", new { resultId });
         Assert.Equal("Численность ТМК за 2025 год", (await saved.Content.ReadFromJsonAsync<ReportResponse>())?.Title);
 
-        var older = await GenerateDraftAsync(owner);
+        var older = await CompleteChartAsync(owner);
         var olderResultId = older.GetProperty("resultId").GetString();
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<HrAssistantDbContext>();
@@ -72,29 +100,12 @@ public sealed partial class ChatsAndReportsEndToEndTests
     [Fact]
     public async Task SaveResult_RejectsClarificationWithoutCreatingEmptyReport()
     {
-        using var owner = ReportClient(userAId);
+        using var owner = CreateAccessClient(userAId);
         var question = await PostChatAndReadCompletedAsync(owner, new { question = "Сколько сотрудников?" });
         using var result = await owner.PostAsJsonAsync("/api/reports", new { resultId = question.GetProperty("resultId").GetString() });
         Assert.Equal(HttpStatusCode.Conflict, result.StatusCode);
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<HrAssistantDbContext>();
         Assert.False(await db.Reports.AnyAsync());
-    }
-
-    private HttpClient ReportClient(Guid userId)
-    {
-        var client = factory.CreateClient();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", IssueJwt(userId));
-        return client;
-    }
-
-    private static async Task<JsonElement> GenerateDraftAsync(HttpClient owner)
-    {
-        var first = await PostChatAndReadCompletedAsync(owner, new { question = "Численность ТМК" });
-        return await PostChatAndReadCompletedAsync(owner, new
-        {
-            question = "За 2025 год по месяцам",
-            conversationId = first.GetProperty("conversationId").GetGuid()
-        });
     }
 }
