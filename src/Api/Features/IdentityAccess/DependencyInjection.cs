@@ -79,8 +79,8 @@ internal static class DependencyInjection
             return new JwtBearerEvents { OnTokenValidated = context => ValidateAccountAsync(context, mediator) };
         });
         services.AddScoped<IIdentityRepository, IdentityRepository>();
-        services.AddScoped<IValidator<RegisterCommand>, RegisterCommandValidator>();
-        services.AddScoped<IValidator<LoginCommand>, LoginCommandValidator>();
+        services.AddScoped<IAccessRepository, AccessRepository>();
+        services.AddValidatorsFromAssemblyContaining<ReplaceUserRolesCommandValidator>(includeInternalTypes: true);
         services.AddScoped<IPasswordHasher<UserAccount>, PasswordHasher<UserAccount>>();
         services.AddScoped<TokenIssuer>();
         return services;
