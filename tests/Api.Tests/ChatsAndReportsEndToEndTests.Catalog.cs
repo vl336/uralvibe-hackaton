@@ -105,6 +105,77 @@ public sealed partial class ChatsAndReportsEndToEndTests
     }
 
     [Fact]
+    public async Task ReportCatalog_FavoritesCombinesOwnedAndSharedBeforeFilteringAndPaging()
+    {
+        using var owner = CreateAccessClient(userAId);
+        using var viewer = CreateAccessClient(userBId);
+        var owned = await CreateEmptyReportAsync(viewer, "Б. Найм");
+        var shared = await CreateEmptyReportAsync(owner, "А. Численность");
+        await CreateEmptyReportAsync(viewer, "Без звезды");
+        await GrantViewerAsync(owner, shared, userBId);
+        using var markOwned = await viewer.PutAsync($"/api/reports/{owned}/favorite", null);
+        using var markShared = await viewer.PutAsync($"/api/reports/{shared}/favorite", null);
+        markOwned.EnsureSuccessStatusCode();
+        markShared.EnsureSuccessStatusCode();
+
+        const string query = "scope=favorites&sort=title&limit=1";
+        var first = await ListReportsAsync(viewer, query);
+        Assert.Equal(2, first.Total);
+        Assert.Equal(["User A", "User B"], first.Authors);
+        var firstItem = Assert.Single(first.Items);
+        Assert.Equal(shared, firstItem.Id);
+        Assert.Equal("shared", firstItem.Scope);
+        Assert.True(firstItem.IsFavorite);
+        Assert.False(firstItem.Capabilities.CanEdit);
+        var next = Assert.Single((await ListReportsAsync(viewer, query + "&offset=1")).Items);
+        Assert.Equal(owned, next.Id);
+        Assert.Equal("owned", next.Scope);
+        Assert.True(next.IsFavorite);
+        Assert.True(next.Capabilities.CanEdit);
+        var filtered = await ListReportsAsync(viewer, "scope=favorites&query=найм&author=User%20B");
+        Assert.Equal(owned, Assert.Single(filtered.Items).Id);
+        Assert.Empty((await ListReportsAsync(owner, "scope=favorites")).Items);
+
+        using var revoke = await owner.DeleteAsync($"/api/reports/{shared}/access/{userBId}");
+        revoke.EnsureSuccessStatusCode();
+        var remaining = await ListReportsAsync(viewer, query);
+        Assert.Equal(1, remaining.Total);
+        Assert.Equal(["User B"], remaining.Authors);
+        Assert.Equal(owned, Assert.Single(remaining.Items).Id);
+    }
+
+    [Fact]
+    public async Task ReportCatalog_FullReportReturnsOnlyMyFavoriteWithoutChangingVersion()
+    {
+        using var owner = CreateAccessClient(userAId);
+        using var viewer = CreateAccessClient(userBId);
+        var id = await CreateEmptyReportAsync(owner, "Найм");
+        await GrantViewerAsync(owner, id, userBId);
+        var url = $"/api/reports/{id}";
+        var before = await owner.GetFromJsonAsync<ReportResponse>(url);
+        Assert.NotNull(before);
+        Assert.False(before.IsFavorite);
+        using var favorite = await viewer.PutAsync(url + "/favorite", null);
+        favorite.EnsureSuccessStatusCode();
+        var marked = await viewer.GetFromJsonAsync<ReportResponse>(url);
+        Assert.NotNull(marked);
+        Assert.True(marked.IsFavorite);
+        Assert.Equal(before.Version, marked.Version);
+        Assert.Equal(before.UpdatedAt, marked.UpdatedAt);
+        Assert.False((await owner.GetFromJsonAsync<ReportResponse>(url))?.IsFavorite);
+        using var remove = await viewer.DeleteAsync(url + "/favorite");
+        remove.EnsureSuccessStatusCode();
+        Assert.False((await viewer.GetFromJsonAsync<ReportResponse>(url))?.IsFavorite);
+        Assert.Empty((await ListReportsAsync(viewer, "scope=favorites")).Items);
+
+        using var add = await owner.PutAsync(url + "/favorite", null);
+        add.EnsureSuccessStatusCode();
+        using var rename = await owner.PatchAsJsonAsync(url, new UpdateReportRequest(Title: "Найм по годам"));
+        rename.EnsureSuccessStatusCode();
+        Assert.True((await rename.Content.ReadFromJsonAsync<ReportResponse>())?.IsFavorite);
+    }
+
+    [Fact]
     public async Task ReportCatalog_ChangedDepartmentHidesOldFavoritesBeforePagination()
     {
         await AssignManagerScopeAsync(userAId, 101);
@@ -127,6 +198,7 @@ public sealed partial class ChatsAndReportsEndToEndTests
         var next = await ListReportsAsync(owner, "sort=title&offset=1&limit=1");
         Assert.Equal(lastId, Assert.Single(next.Items).Id);
         Assert.Empty((await ListReportsAsync(owner, "favorites=only")).Items);
+        Assert.Empty((await ListReportsAsync(owner, "scope=favorites")).Items);
 
         using var add = await owner.PutAsync(favorite, null);
         using var remove = await owner.DeleteAsync(favorite);

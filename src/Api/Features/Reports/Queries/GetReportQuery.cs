@@ -71,6 +71,7 @@ internal sealed class GetReportHandler(
             ReportLinks.Workspace(report.Id),
             report.Version,
             report.CreatedAt,
-            report.UpdatedAt);
+            report.UpdatedAt,
+            report.Favorites.Count > 0);
     }
 }

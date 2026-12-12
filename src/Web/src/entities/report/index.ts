@@ -1,12 +1,12 @@
 export {
-  addReportFavorite,
   createReport,
   getReport,
   listReports,
   refreshReport,
-  removeReportFavorite,
+  setReportFavorite,
   updateReport,
 } from './api/reports-api';
+export { ReportFavoriteButton } from './ui/report-favorite-button/ReportFavoriteButton';
 export type {
   ListReportsParams,
   Report,

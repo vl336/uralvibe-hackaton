@@ -17,7 +17,7 @@ internal sealed class ListReportsHandler(
     public async Task<ReportListResponse> Handle(ListReportsQuery query, CancellationToken cancellationToken)
     {
         var filters = query.Filters;
-        var candidates = await reports.ListAsync(filters.Scope == "shared", cancellationToken);
+        var candidates = await reports.ListAsync(filters.Scope, cancellationToken);
         var authors = await reports.GetAuthorsAsync(candidates.Select(item => item.Report.OwnerId), cancellationToken);
         var visible = new List<ReportSummaryResponse>();
 
@@ -31,7 +31,7 @@ internal sealed class ListReportsHandler(
             }
 
             var author = authors.GetValueOrDefault(item.Report.OwnerId, "Автор недоступен");
-            visible.Add(ReportCatalog.Summarize(item, filters.Scope, author, access.Capabilities));
+            visible.Add(ReportCatalog.Summarize(item, author, access.Capabilities));
         }
 
         return ReportCatalog.Page(visible, filters, DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime));

@@ -91,10 +91,15 @@
 
 Старые отчёты и результаты без сохранённой области доступа скрыты. Чтобы получить актуальные данные, повторите вопрос в новом диалоге.
 
+Во вкладке [«Избранное»](../engineering/report-catalog.md) запрашивайте `scope=favorites`. В списке и полном отчёте поле `isFavorite` показывает личную отметку текущего пользователя. Звезда доступна у сохранённых отчётов, в том числе при доступе только для чтения.
+
 | Маршрут | Тело запроса | Успешный ответ |
 | --- | --- | --- |
-| `POST /api/reports` | `{"resultId":"res_…"}` или `{"title":"Численность"}`. Можно передать оба поля. | 201, `{id, title, panels: []}`. Явное название имеет приоритет над предложением агента. |
-| `GET /api/reports/{reportId}` | Без тела | 200, `{id, title, panels}`. У панелей есть `id`, `position` и `chartSpec`. Порядок по возрастанию позиции с нуля. |
+| `GET /api/reports?scope=favorites` | Без тела | 200, `{items, total, authors, offset, limit}`. В строке `scope` равен `owned` или `shared`. |
+| `PUT /api/reports/{reportId}/favorite` | Без тела | 204, отчёт добавлен в избранное. |
+| `DELETE /api/reports/{reportId}/favorite` | Без тела | 204, отметка снята. |
+| `POST /api/reports` | `{"resultId":"res_…"}` или `{"title":"Численность"}`. Можно передать оба поля. | 201, `{id, title, panels, isFavorite, …}`. Явное название имеет приоритет над предложением агента. |
+| `GET /api/reports/{reportId}` | Без тела | 200, `{id, title, panels, isFavorite, …}`. У панелей есть `id`, `position` и `chartSpec`. Порядок по возрастанию позиции с нуля. |
 | `POST /api/reports/{reportId}/panels` | `{"resultId":"res_…","chartId":"ch_…"}` | 201, `{id, position, chartSpec}` |
 | `POST /api/reports/{reportId}/panels/{panelId}/refresh` | Без тела | 200, `{panelId, refreshedAt, data: {rows, truncated}}` |
 
