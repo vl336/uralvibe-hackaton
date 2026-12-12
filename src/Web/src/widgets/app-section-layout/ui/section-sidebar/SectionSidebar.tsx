@@ -1,11 +1,13 @@
 import { useId, useState, type Ref } from 'react';
 import { Link } from 'react-router';
+import { useAuth } from '@/features/auth';
 import report from '@/shared/assets/icons/report.svg';
 import grain from '@/shared/styles/page-grain.module.css';
 import chevron from '../../assets/chevron-left.svg';
 import home from '../../assets/home.svg';
 import message from '../../assets/message.svg';
 import settings from '../../assets/settings.svg';
+import usage from '../../assets/usage.svg';
 import togglePaper from '../../assets/toggle-paper.svg';
 import toggleWhite from '../../assets/toggle-white.svg';
 import styles from './SectionSidebar.module.css';
@@ -14,13 +16,14 @@ const items = [
   { section: 'workspace', title: 'Главная', icon: home, pathname: '/' },
   { section: 'dialogs', title: 'Диалоги', icon: message, pathname: '/workspace', hash: '#workspace-dialogs' },
   { section: 'reports', title: 'Отчёты', icon: report, pathname: '/reports' },
+  { section: 'usage', title: 'Статистика', icon: usage, pathname: '/usage' },
   { section: 'settings', title: 'Настройки', icon: settings, pathname: '/settings' },
 ] as const;
 
 const collapsedKey = 'metron.sidebar-collapsed';
 
 type Props = {
-  section: 'workspace' | 'reports' | 'settings';
+  section: 'workspace' | 'reports' | 'usage' | 'settings';
   white: boolean;
   role: string;
   dialogs?: {
@@ -38,6 +41,7 @@ function readExpanded() {
 }
 
 export function SectionSidebar({ section, white, role, dialogs }: Props) {
+  const { user } = useAuth();
   const [expanded, setExpanded] = useState(readExpanded);
   const navigationId = useId();
   const search = white ? '?theme=white' : '';
@@ -69,6 +73,7 @@ export function SectionSidebar({ section, white, role, dialogs }: Props) {
       </button>
       <nav className={styles.navigation} id={navigationId} aria-label="Навигация Metron">
         {items.map((item) => {
+          if (item.section === 'usage' && !user?.canViewUsage) return null;
           const historyControl = item.section === 'dialogs' ? dialogs : undefined;
           return (
             <Link

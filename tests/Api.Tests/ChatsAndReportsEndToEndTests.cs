@@ -18,6 +18,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -30,7 +31,9 @@ namespace Api.Tests;
 public sealed partial class ChatsAndReportsEndToEndTests : IAsyncLifetime
 {
     private const string TestSigningKey = "test-signing-key-with-sufficient-length-32-chars-minimum";
-    private readonly SqliteConnection sqliteConnection = new("DataSource=:memory:");
+    // Удерживаем базу открытой, но каждый параллельный запрос получает своё соединение.
+    private readonly SqliteConnection sqliteConnection =
+        new($"Data Source={Guid.NewGuid():N};Mode=Memory;Cache=Shared;Pooling=False");
     private TestWebApplicationFactory factory = null!;
     private Guid userAId;
     private Guid userBId;
@@ -38,7 +41,7 @@ public sealed partial class ChatsAndReportsEndToEndTests : IAsyncLifetime
     public async Task InitializeAsync()
     {
         await sqliteConnection.OpenAsync();
-        factory = new TestWebApplicationFactory(sqliteConnection);
+        factory = new TestWebApplicationFactory(sqliteConnection, answerCache: answerCache);
 
         // В Development подключение указываем после старта, чтобы Evolve не запускал миграции PostgreSQL на SQLite.
         factory.Services.GetRequiredService<IConfiguration>()["ConnectionStrings:Application"] = sqliteConnection.ConnectionString;
@@ -470,7 +473,8 @@ public sealed partial class ChatsAndReportsEndToEndTests : IAsyncLifetime
         throw new InvalidOperationException($"В ответе SSE не найдено событие completed. Тело: {body}");
     }
 
-    private sealed class TestWebApplicationFactory(SqliteConnection connection, string environment = "Development")
+    private sealed class TestWebApplicationFactory(SqliteConnection connection, string environment = "Development",
+        IDistributedCache? answerCache = null)
         : WebApplicationFactory<Program>
     {
         public FakeAiAgent FakeAgent { get; } = new();
@@ -485,6 +489,7 @@ public sealed partial class ChatsAndReportsEndToEndTests : IAsyncLifetime
                 {
                     ["ConnectionStrings:Application"] = environment == "Development" ? "" : connection.ConnectionString,
                     ["Identity:Issuer"] = "metron-test",
+                    ["Usage:Judge:Enabled"] = "false",
                     ["Identity:Audience"] = "metron-test",
                     ["Identity:SigningKey"] = TestSigningKey,
                     ["Identity:AllowedOrigins:0"] = "https://localhost:5173"
@@ -496,7 +501,10 @@ public sealed partial class ChatsAndReportsEndToEndTests : IAsyncLifetime
                 services.RemoveAll<IDbContextOptionsConfiguration<HrAssistantDbContext>>();
                 services.RemoveAll<DbContextOptions<HrAssistantDbContext>>();
                 services.RemoveAll<HrAssistantDbContext>();
-                services.AddDbContext<HrAssistantDbContext>(options => options.UseSqlite(connection));
+                services.AddDbContext<HrAssistantDbContext>(options => options.UseSqlite(connection.ConnectionString));
+
+                services.RemoveAll<IDistributedCache>();
+                if (answerCache is not null) services.AddSingleton(answerCache);
 
                 services.RemoveAll<IAiAgent>();
                 services.AddSingleton<IAiAgent>(FakeAgent);
@@ -509,6 +517,9 @@ public sealed partial class ChatsAndReportsEndToEndTests : IAsyncLifetime
 
     private sealed class FakeAiAgent : IAiAgent
     {
+        public int CallCount { get; private set; }
+        public bool ClarifyFirstQuestion { get; set; } = true;
+        public bool Fail { get; set; }
         public IReadOnlyList<ConversationTurn> LastHistory { get; private set; } = [];
         public string? RefreshPlan { get; set; }
         public string SuggestedReportTitle { get; set; } = "Численность ТМК за 2025 год";
@@ -521,10 +532,16 @@ public sealed partial class ChatsAndReportsEndToEndTests : IAsyncLifetime
             IReadOnlyList<ConversationTurn> history,
             [EnumeratorCancellation] CancellationToken cancellationToken)
         {
+            CallCount++;
             LastHistory = history;
             await Task.Yield();
 
-            if (history.Count == 0)
+            if (Fail)
+            {
+                throw new InvalidOperationException("Ошибка тестового агента.");
+            }
+
+            if (ClarifyFirstQuestion && history.Count == 0)
             {
                 yield return new AgentStreamCompleted(new AiAgentResult(
                     "Уточните период: за какой год показать численность?",

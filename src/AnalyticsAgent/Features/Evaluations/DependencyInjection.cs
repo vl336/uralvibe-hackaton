@@ -6,6 +6,9 @@ namespace HrAssistant.Features.Evaluations;
 
 public static class DependencyInjection
 {
+    public static IServiceCollection AddTypicalQuestions(this IServiceCollection services) =>
+        services.AddSingleton<ITypicalQuestions, EvaluationSuite>();
+
     public static IServiceCollection AddEvaluations(this IServiceCollection services)
     {
         services.AddJudgeClient();

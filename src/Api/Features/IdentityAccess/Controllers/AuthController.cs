@@ -167,7 +167,8 @@ public sealed class AuthController(
                 currentUser.Id, currentUser.Email, currentUser.Name, currentUser.Role,
                 currentUser.Permissions, currentUser.Access.AllOrganizations,
                 currentUser.Access.Organizations.Select(scope =>
-                    new OrganizationScopeResponse(scope.OrganizationUnitId, scope.IncludeChildren)).ToArray()));
+                    new OrganizationScopeResponse(scope.OrganizationUnitId, scope.IncludeChildren)).ToArray(),
+                currentUser.CanViewUsage));
     }
 
     private bool HasTrustedOrigin()

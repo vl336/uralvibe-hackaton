@@ -1,0 +1,24 @@
+.details { border-block: 1px solid var(--border-default); font-size: 13px; }
+.details summary { padding: 18px 0; cursor: pointer; }
+.details summary::marker { color: var(--accent-primary); }
+.details summary span:first-child { padding-inline-start: 6px; font-size: 15px; font-weight: 500; }
+.details summary span + span { float: right; color: var(--text-secondary); }
+.grid { display: grid; grid-template-columns: 1.4fr 1.2fr 0.9fr; gap: 28px; padding-block: 8px 24px; }
+.grid h3 { margin: 0 0 10px; font: 500 17px/1.2 var(--font-heading); }
+.grid table { inline-size: 100%; border-collapse: collapse; }
+.grid th, .grid td { text-align: end; padding-block: 6px; font-weight: 400; }
+.grid th:first-child { text-align: start; }
+.grid td, .grid dd { font-weight: 500; overflow-wrap: anywhere; }
+.grid thead { color: var(--text-secondary); }
+.grid p { margin: 8px 0 0; color: var(--text-secondary); line-height: 1.55; }
+.grid dl, .grid dd { margin: 0; }
+.grid dl div { display: flex; justify-content: space-between; gap: 8px; padding-block: 5px; }
+.grid dl div + div, .grid tr { border-block-start: 1px solid var(--border-card); }
+
+@container (max-width: 920px) {
+  .grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+@container (max-width: 540px) {
+  .details summary span + span { float: none; display: block; margin: 6px 0 0 20px; }
+}

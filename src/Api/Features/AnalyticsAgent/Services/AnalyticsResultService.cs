@@ -15,6 +15,7 @@ namespace HrAssistant.Features.AnalyticsAgent.Services;
 
 internal sealed class AnalyticsResultService(
     ConversationRepository conversations,
+    AnswerCacheRepository cache,
     IReportDraftCreator reportDraftCreator,
     ICurrentUserContext user,
     HrAssistantDbContext db)
@@ -44,7 +45,6 @@ internal sealed class AnalyticsResultService(
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         run.Result = saved;
         run.Status = result.NeedsClarification ? "needs_clarification" : "completed";
-        run.FinishedAt = DateTimeOffset.UtcNow;
         await conversations.AppendAsync(conversation, entry, cancellationToken);
 
         var primaryChart = formatted.Charts.FirstOrDefault();
@@ -62,10 +62,13 @@ internal sealed class AnalyticsResultService(
                 cancellationToken);
         }
 
+        var usage = conversations.Finish(run);
+        await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+        await cache.PublishAsync(cancellationToken);
         return new CompletedResponse(conversation.Id, saved.Id, formatted.Answer, result.NeedsClarification,
             user.CanViewSql ? result.ExecutedSql : [], charts, saved.SuggestedReportTitle, run.Id, reportId,
-            primaryDataSet?.DataSetId, primaryChart?.ChartSpec);
+            primaryDataSet?.DataSetId, primaryChart?.ChartSpec, usage, run.DurationMs, run.TypicalQuestionId, run.CacheHit);
     }
 
     private static List<ChartResponse> BindCharts(AnalyticsResult saved, IReadOnlyList<BoundChart> bindings)

@@ -16,21 +16,22 @@ internal sealed class LangfuseTracing(IOptions<LangfuseConfig> configOptions, IL
 
     public Task StartAsync(CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(config.ProjectId) && string.IsNullOrWhiteSpace(config.SecretKey))
+        if (!config.UseLite && string.IsNullOrWhiteSpace(config.ProjectId) && string.IsNullOrWhiteSpace(config.SecretKey))
         {
             return Task.CompletedTask;
         }
 
-        if (string.IsNullOrWhiteSpace(config.ProjectId) || string.IsNullOrWhiteSpace(config.SecretKey))
+        if (!config.UseLite && (string.IsNullOrWhiteSpace(config.ProjectId) || string.IsNullOrWhiteSpace(config.SecretKey)))
         {
             logger.LogWarning("Для экспорта трасс в Langfuse укажите ProjectId и SecretKey.");
             return Task.CompletedTask;
         }
 
         if (!Uri.TryCreate(config.BaseUrl.TrimEnd('/') + "/api/public/otel/v1/traces", UriKind.Absolute, out var endpoint)
-            || endpoint.Scheme is not ("http" or "https"))
+            || endpoint.Scheme is not ("http" or "https") || !string.IsNullOrEmpty(endpoint.UserInfo)
+            || !endpoint.IsLoopback && (config.UseLite || endpoint.Scheme != "https"))
         {
-            logger.LogWarning("Для экспорта трасс в Langfuse укажите адрес HTTP или HTTPS в BaseUrl.");
+            logger.LogWarning("Для Langfuse Lite укажите локальный адрес. Для удалённого Langfuse требуется HTTPS.");
             return Task.CompletedTask;
         }
 
@@ -41,8 +42,10 @@ internal sealed class LangfuseTracing(IOptions<LangfuseConfig> configOptions, IL
             {
                 options.Endpoint = endpoint;
                 options.Protocol = OtlpExportProtocol.HttpProtobuf;
-                options.Headers = $"Authorization=Bearer {config.SecretKey.Trim()}," +
-                    $"langfuse-project-id={config.ProjectId.Trim()},x-langfuse-ingestion-version=4";
+                options.Headers = config.UseLite
+                    ? "x-langfuse-ingestion-version=4"
+                    : $"Authorization=Bearer {config.SecretKey.Trim()}," +
+                      $"langfuse-project-id={config.ProjectId.Trim()},x-langfuse-ingestion-version=4";
             })
             .Build();
 

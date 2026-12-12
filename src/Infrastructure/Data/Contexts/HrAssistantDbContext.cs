@@ -146,8 +146,24 @@ public sealed class HrAssistantDbContext(DbContextOptions<HrAssistantDbContext> 
         modelBuilder.Entity<AnalyticsRun>(entity =>
         {
             entity.ToTable("analytics_runs", "public");
+            entity.Property(run => run.CostUnit).HasMaxLength(24);
+            entity.Property(run => run.TypicalQuestionId).HasMaxLength(64);
             entity.HasKey(run => run.Id);
             entity.HasIndex(run => new { run.ConversationId, run.StartedAt }, "ix_analytics_runs_conversation");
+            entity.Property(run => run.CacheHit).HasColumnName("cache_hit");
+            entity.Property(run => run.CachedFromRunId).HasColumnName("cached_from_run_id");
+            entity.HasIndex(run => run.CachedFromRunId, "ix_analytics_runs_cached_from_run_id")
+                .HasFilter("cached_from_run_id IS NOT NULL");
+            entity.HasOne<AnalyticsRun>().WithMany().HasForeignKey(run => run.CachedFromRunId)
+                .OnDelete(DeleteBehavior.SetNull);
+            if (!isNpgsql)
+            {
+                entity.Property(run => run.StartedAt).HasConversion(
+                    value => value.UtcTicks, ticks => new DateTimeOffset(ticks, TimeSpan.Zero));
+                entity.Property(run => run.JudgeStartedAt).HasConversion(
+                    value => value.HasValue ? value.Value.UtcTicks : (long?)null,
+                    ticks => ticks.HasValue ? new DateTimeOffset(ticks.Value, TimeSpan.Zero) : null);
+            }
             entity.HasOne<Conversation>().WithMany().HasForeignKey(run => run.ConversationId)
                 .OnDelete(DeleteBehavior.Cascade);
             entity.HasOne(run => run.Result).WithMany().HasForeignKey(run => run.ResultId)

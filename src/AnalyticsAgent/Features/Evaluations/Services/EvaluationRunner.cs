@@ -9,6 +9,7 @@ namespace HrAssistant.Features.Evaluations.Services;
 internal sealed class EvaluationRunner(
     EvaluationSuite suite,
     IAiAgent agent,
+    IAnswerUsage usage,
     AnswerJudge judge,
     ILogger<EvaluationRunner> logger) : IEvaluationRunner
 {
@@ -37,12 +38,15 @@ internal sealed class EvaluationRunner(
 
     private async Task<EvaluationResult> EvaluateAsync(ReferenceCase item, CancellationToken cancellationToken)
     {
+        usage.Reset();
         var timer = Stopwatch.StartNew();
+        long? answerDuration = null;
         var partialAnswer = new StringBuilder();
         AiAgentResult? answer = null;
         try
         {
             answer = await AskAsync(item, partialAnswer, cancellationToken);
+            answerDuration = timer.ElapsedMilliseconds;
             if (answer is null)
             {
                 var expected = item.Intent == "clarify" ? "уточняющий вопрос" : "отказ";
@@ -51,6 +55,17 @@ internal sealed class EvaluationRunner(
             }
 
             var (verdict, failure) = await judge.EvaluateAsync(item, answer, cancellationToken);
+            var measured = usage.Snapshot();
+            if (measured is { CostLimit: not null, WithinBudget: null })
+            {
+                return Result(EvaluationStatus.Error,
+                    $"Не удалось проверить лимит стоимости ответа. Не хватает данных о расходе токенов. {failure}".Trim(),
+                    verdict);
+            }
+            if (measured.WithinBudget == false)
+            {
+                failure = $"Превышен лимит стоимости ответа. {failure}".Trim();
+            }
             return Result(failure is null ? EvaluationStatus.Passed : EvaluationStatus.Failed,
                 failure ?? verdict.Reason, verdict);
         }
@@ -78,6 +93,8 @@ internal sealed class EvaluationRunner(
                 timer.ElapsedMilliseconds, answer?.Model)
             {
                 Question = item.Question,
+                AnswerDurationMs = answerDuration ?? timer.ElapsedMilliseconds,
+                Usage = usage.Snapshot(),
                 ExpectedAnswer = item.Answer ?? item.Expected,
                 ActualAnswer = answer?.Answer,
                 PartialAnswer = answer is null && partialAnswer.Length > 0 ? partialAnswer.ToString() : null,
