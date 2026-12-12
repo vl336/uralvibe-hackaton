@@ -9,5 +9,5 @@ public sealed class LlmClientConfig
 
     public string Model { get; set; } = "gpt-5.2";
 
-    public int MaxOutputTokens { get; set; } = 1_500;
+    public int MaxOutputTokens { get; set; } = 8_000;
 }
