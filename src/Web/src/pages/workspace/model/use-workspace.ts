@@ -375,16 +375,11 @@ export function useWorkspace() {
     setConversationId(nextId);
     setMessages([]);
     clearResult();
-    setParams(
-      (current) => {
-        const next = new URLSearchParams();
-        if (current.get('theme') === 'white') next.set('theme', 'white');
-        next.set('conversationId', nextId);
-        return next;
-      },
-      { replace: true },
-    );
-  }, [cancelStream, clearResult, setParams]);
+    const { pathname, search } = latestLocation.current;
+    const next = new URLSearchParams({ conversationId: nextId });
+    if (new URLSearchParams(search).get('theme') === 'white') next.set('theme', 'white');
+    void navigate({ pathname, search: next.toString() }, { replace: true });
+  }, [cancelStream, clearResult, navigate]);
 
   const rawRows: readonly ChartRow[] = useMemo(() => {
     if (reportState.report?.currentSnapshot?.rows) return reportState.report.currentSnapshot.rows;

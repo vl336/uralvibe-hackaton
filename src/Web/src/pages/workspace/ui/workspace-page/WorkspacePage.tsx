@@ -95,9 +95,9 @@ export function WorkspacePage() {
     void copy(shareTarget, 'Ссылка на отчёт скопирована.');
   }
 
-  function closeHistory(restoreFocus: boolean) {
+  function closeHistory() {
     void navigate({ pathname, search }, { replace: true });
-    if (restoreFocus) historyLink.current?.focus({ preventScroll: true });
+    historyLink.current?.focus({ preventScroll: true });
   }
 
   function openChat() {
@@ -189,16 +189,14 @@ export function WorkspacePage() {
           <ConversationHistory
             conversations={recentDialogs}
             activeId={workspace.conversationId}
-            onClose={() => closeHistory(true)}
+            onClose={closeHistory}
             onCreate={() => {
               workspace.startNewChat();
-              closeHistory(false);
               openChat();
             }}
             onSelect={(id) => {
               const themeParam = workspace.white ? '&theme=white' : '';
               void navigate(`/workspace?conversationId=${encodeURIComponent(id)}${themeParam}`);
-              closeHistory(false);
               openChat();
             }}
           />
