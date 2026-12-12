@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useLocation } from 'react-router';
+import { getUserRoleLabel } from '@/entities/user';
 import { useAuth } from '@/features/auth';
 import grain from '@/shared/styles/page-grain.module.css';
 import { Button } from '@/shared/ui/button/Button';
@@ -75,7 +76,7 @@ export function WorkspacePage() {
       <SectionSidebar
         section="workspace"
         white={workspace.white}
-        role={user?.role ?? 'MEMBER'}
+        role={user ? getUserRoleLabel(user.role) : ''}
       />
       <div className={styles.workArea}>
         <main

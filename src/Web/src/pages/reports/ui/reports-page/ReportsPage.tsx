@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import type { ReportSummary } from '@/entities/report';
+import { getUserRoleLabel } from '@/entities/user';
+import { useAuth } from '@/features/auth';
 import { Button } from '@/shared/ui/button/Button';
 import { SegmentedControl } from '@/shared/ui/segmented-control/SegmentedControl';
 import { AppSectionLayout } from '@/widgets/app-section-layout';
@@ -17,6 +19,7 @@ const scopes = [
 ] as const;
 
 export function ReportsPage() {
+  const { user } = useAuth();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const [selectedFilters, setFilters] = useState(defaultFilters);
@@ -56,7 +59,7 @@ export function ReportsPage() {
       section="reports"
       breadcrumb="Отчёты"
       white={white}
-      role="HR-аналитик"
+      role={user ? getUserRoleLabel(user.role) : ''}
       notice={notice}
       onDismissNotice={() => setNotice('')}
       onNotifications={() => setNotice('Уведомления пока не подключены.')}

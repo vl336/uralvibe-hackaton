@@ -1,5 +1,6 @@
 import { useId, useState } from 'react';
 import { Link } from 'react-router';
+import { getUserRoleLabel } from '@/entities/user';
 import { useAuth } from '@/features/auth';
 import lock from '@/shared/assets/icons/lock.svg';
 import report from '@/shared/assets/icons/report.svg';
@@ -86,7 +87,7 @@ export function SectionSidebar({ section, white, role }: Props) {
           </Link>
         ))}
       </nav>
-      <p className={styles.role}>{role}</p>
+      <p className={styles.role}>{getUserRoleLabel(role)}</p>
     </aside>
   );
 }

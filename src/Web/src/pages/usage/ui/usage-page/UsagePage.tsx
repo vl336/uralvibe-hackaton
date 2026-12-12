@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router';
+import { getUserRoleLabel } from '@/entities/user';
 import { useAuth } from '@/features/auth';
 import { Button } from '@/shared/ui/button/Button';
 import { SegmentedControl } from '@/shared/ui/segmented-control/SegmentedControl';
@@ -36,7 +37,7 @@ export function UsagePage() {
       section="usage"
       breadcrumb="Статистика"
       white={params.get('theme') === 'white'}
-      role={user?.role ?? ''}
+      role={user ? getUserRoleLabel(user.role) : ''}
       notice={notice}
       onDismissNotice={() => setNotice('')}
       onNotifications={() => setNotice('Новых уведомлений нет.')}

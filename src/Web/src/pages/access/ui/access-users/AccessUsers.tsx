@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { getUserInitials } from '@/entities/user';
+import { getUserInitials, getUserRoleLabel } from '@/entities/user';
 import type { AccessRole, AdminUser } from '@/features/access-admin';
 import { Select } from '@/shared/ui/select/Select';
 import { TextField } from '@/shared/ui/text-field/TextField';
@@ -58,7 +58,7 @@ export function AccessUsers({ users, roles, selectedId, disabled, onSelect }: Pr
                     <span>{user.name}<small>{user.email}</small></span>
                   </button>
                 </td>
-                <td>{roleNames.get(user.roleCode) ?? user.roleCode}</td>
+                <td>{roleNames.get(user.roleCode) ?? getUserRoleLabel(user.roleCode)}</td>
                 <td>{scopeLabel(user)}</td>
               </tr>
             ))}
