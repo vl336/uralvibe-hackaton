@@ -62,9 +62,10 @@ type Props = {
   spec: ChartSpec;
   rows: readonly ChartRow[];
   hideTitle?: boolean;
+  donutSummary?: { value: string; caption: string; colors: readonly string[] };
 };
 
-export function ChartRenderer({ spec, rows, hideTitle = false }: Props) {
+export function ChartRenderer({ spec, rows, hideTitle = false, donutSummary }: Props) {
   if (rows.length === 0 || spec.series.length === 0) {
     return <p className={styles.empty}>Нет данных для построения графика.</p>;
   }
@@ -86,7 +87,7 @@ export function ChartRenderer({ spec, rows, hideTitle = false }: Props) {
           {spec.subtitle && <p className={styles.subtitle}>{spec.subtitle}</p>}
         </header>
       )}
-      <div className={styles.canvas}>
+      <div className={styles.canvas} data-summary={donutSummary ? true : undefined}>
         <ResponsiveContainer width="100%" height="100%">
           {spec.type === 'bar' ? (
             spec.orientation === 'horizontal' ? (
@@ -171,24 +172,32 @@ export function ChartRenderer({ spec, rows, hideTitle = false }: Props) {
           ) : (
             <PieChart>
               <Tooltip contentStyle={tooltipStyle} />
-              <Legend />
+              {!donutSummary && <Legend />}
               <Pie
                 data={data}
                 dataKey={spec.series[0].dataKey}
                 nameKey={spec.categoryKey}
                 cx="50%"
                 cy="50%"
-                innerRadius="52%"
-                outerRadius="80%"
+                innerRadius={donutSummary ? '67%' : '52%'}
+                outerRadius={donutSummary ? '95%' : '80%'}
                 paddingAngle={2}
+                isAnimationActive={donutSummary ? false : 'auto'}
+                stroke={donutSummary ? 'var(--chart-surface)' : undefined}
               >
                 {data.map((_, index) => (
-                  <Cell key={`cell-${index}`} fill={getSeriesColor(index)} />
+                  <Cell key={`cell-${index}`} fill={donutSummary?.colors[index] ?? getSeriesColor(index)} />
                 ))}
               </Pie>
             </PieChart>
           )}
         </ResponsiveContainer>
+        {donutSummary && (
+          <div className={styles.summary}>
+            <strong>{donutSummary.value}</strong>
+            <span>{donutSummary.caption}</span>
+          </div>
+        )}
       </div>
     </div>
   );

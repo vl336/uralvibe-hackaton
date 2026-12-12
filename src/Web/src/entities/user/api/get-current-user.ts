@@ -7,6 +7,7 @@ const currentUserSchema = z.object({
   email: z.string().email(),
   name: z.string().min(1),
   role: z.string().min(1),
+  canViewUsage: z.boolean().default(false),
 });
 
 export async function getCurrentUser(
@@ -25,5 +26,6 @@ export async function getCurrentUser(
     email: dto.email,
     name: dto.name,
     role: dto.role,
+    canViewUsage: dto.canViewUsage,
   };
 }
