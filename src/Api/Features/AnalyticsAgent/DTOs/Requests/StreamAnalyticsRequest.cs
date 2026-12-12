@@ -2,29 +2,21 @@ using System.ComponentModel.DataAnnotations;
 
 namespace HrAssistant.Features.AnalyticsAgent.DTOs.Requests;
 
+/// <summary>Вопрос и идентификатор диалога. Без идентификатора сервер начинает новый диалог.</summary>
 public sealed record StreamAnalyticsRequest(
     [Required(ErrorMessage = "Задайте вопрос для анализа.")] string Question,
-    IReadOnlyList<ConversationTurnRequest>? History = null) : IValidatableObject
+    Guid? ConversationId = null) : IValidatableObject
 {
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
-        if (History is null)
+        if (ConversationId == Guid.Empty)
         {
-            yield break;
+            yield return new ValidationResult("Идентификатор диалога не может быть пустым.", [nameof(ConversationId)]);
         }
 
-        for (var index = 0; index < History.Count; index++)
+        if (Question.Contains('\0'))
         {
-            if (History[index] is null)
-            {
-                yield return new ValidationResult(
-                    "Укажите реплику пользователя и ответ агента.",
-                    [$"history[{index}]"]);
-            }
+            yield return new ValidationResult("Вопрос содержит недопустимый символ.", [nameof(Question)]);
         }
     }
 }
-
-public sealed record ConversationTurnRequest(
-    [Required(ErrorMessage = "Укажите реплику пользователя.")] string Question,
-    [Required(ErrorMessage = "Укажите ответ агента.")] string Answer);

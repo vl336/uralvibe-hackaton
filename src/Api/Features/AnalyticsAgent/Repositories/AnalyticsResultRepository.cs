@@ -1,19 +1,12 @@
 using HrAssistant.Api.Features.Common.Contracts;
 using HrAssistant.Api.Features.Common.Services;
 using HrAssistant.Data.Contexts;
-using HrAssistant.Data.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace HrAssistant.Features.AnalyticsAgent.Repositories;
 
 internal sealed class AnalyticsResultRepository(HrAssistantDbContext db, LocalWorkspace workspace) : IResultChartReader
 {
-    public async Task SaveAsync(AnalyticsResult result, CancellationToken cancellationToken)
-    {
-        db.AnalyticsResults.Add(result);
-        await db.SaveChangesAsync(cancellationToken);
-    }
-
     public Task<SavedResult?> FindResultAsync(string resultId, CancellationToken cancellationToken) =>
         db.AnalyticsResults
             .Where(result => result.Id == resultId && result.OwnerId == workspace.OwnerId)
