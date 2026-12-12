@@ -23,10 +23,10 @@ public static class DependencyInjection
         services.AddHostedService<LangfuseTracing>();
 
         services.AddSingleton<ConnectionFactory>();
-        services.AddSingleton<DbSchemaReader>();
+        services.AddSingleton<SemanticCatalog>();
         services.AddSingleton<SqlQueryResultReader>();
         services.AddSingleton<SqlQueryExecutor>();
-        services.AddSingleton<GetSchemaTool>();
+        services.AddSingleton<SemanticTools>();
         services.AddSingleton<QueryAnalyticsTool>();
         services.AddSingleton<ToolRegistry>(ToolConfigurator.CreateRegistry);
         services.AddSingleton<ToolRunner>();

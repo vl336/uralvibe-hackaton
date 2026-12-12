@@ -51,7 +51,7 @@ internal sealed class AgentCore(
 
         for (var round = 0; round <= config.MaxToolRounds; round++)
         {
-            var tools = toolRegistry.GetDefinitions(context.Schema is not null);
+            var tools = toolRegistry.GetDefinitions(context.Schema.Relations.Count > 0);
             LlmTurn? turn = null;
             await foreach (var update in llmClient.StreamAsync(messages, tools, traceContext, timeout.Token))
             {

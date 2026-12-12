@@ -98,7 +98,6 @@ internal sealed class ConnectionFactory(
             || config.MaxColumns is < 1 or > 200
             || config.MaxCellCharacters is < 1 or > 10_000
             || config.MaxQueryResultCharacters is < 1_000 or > 200_000
-            || config.MaxSchemaCharacters is < 1_000 or > 100_000
             || config.CommandTimeoutSeconds is < 1 or > 120
             || config.StatementTimeoutMilliseconds is < 100 or > 120_000)
         {

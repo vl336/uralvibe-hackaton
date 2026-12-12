@@ -1,5 +1,7 @@
 using System.Diagnostics;
+using System.Text.Encodings.Web;
 using System.Text.Json;
+using System.Text.Unicode;
 using HrAssistant.Features.AnalyticsAgent.Models;
 using HrAssistant.Features.Common.Telemetry;
 using OpenAI.Chat;
@@ -8,6 +10,11 @@ namespace HrAssistant.Features.AnalyticsAgent.Services;
 
 internal sealed class ToolRunner(ToolRegistry registry)
 {
+    private static readonly JsonSerializerOptions ToolJson = new()
+    {
+        Encoder = JavaScriptEncoder.Create(UnicodeRanges.BasicLatin, UnicodeRanges.Cyrillic, UnicodeRanges.GeneralPunctuation)
+    };
+
     public async Task<ToolRunResult> RunAsync(
         ChatToolCall call,
         ToolExecutionContext context,
@@ -18,7 +25,7 @@ internal sealed class ToolRunner(ToolRegistry registry)
         var toolName = tool?.Function.Name ?? "unknown_tool";
         using var trace = AgentTrace.Start(toolName, "tool", traceContext, cancellationToken);
         var result = await InvokeAsync(tool, call, context, cancellationToken);
-        var message = ChatMessage.CreateToolMessage(call.Id, JsonSerializer.Serialize(result.Payload));
+        var message = ChatMessage.CreateToolMessage(call.Id, JsonSerializer.Serialize(result.Payload, ToolJson));
         trace?.Complete(result.Succeeded);
         return new ToolRunResult(message, result.DataSet, result.Clarification, result.Succeeded);
     }

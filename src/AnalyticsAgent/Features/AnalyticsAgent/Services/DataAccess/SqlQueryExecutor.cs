@@ -18,7 +18,7 @@ internal sealed class SqlQueryExecutor(
 
     public async Task<SqlQueryResult> ExecuteAsync(
         string sql,
-        DbSchemaSnapshot schema,
+        QuerySchema schema,
         CancellationToken cancellationToken)
     {
         string safeSql;
