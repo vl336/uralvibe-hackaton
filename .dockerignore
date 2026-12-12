@@ -1,5 +1,8 @@
 .git
 .github
+.gitverse
+.ci-context
+.ci-registry
 .vs
 .idea
 **/.env
