@@ -1,0 +1,56 @@
+.viewport {
+  min-block-size: 0;
+  overflow: auto;
+}
+
+.table {
+  inline-size: 100%;
+  block-size: 100%;
+  min-inline-size: 360px;
+  border-spacing: 0;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.table :is(th, td) {
+  block-size: 45px;
+  padding: 6px 18px 6px 0;
+  text-align: start;
+  vertical-align: middle;
+}
+
+.table thead {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  background: var(--surface-selected);
+}
+
+.table th { font-weight: 500; }
+.table tbody tr:not(:nth-last-child(-n + 2)) td { border-block-end: 1px solid var(--border-default); }
+.table .filler td { block-size: auto; padding: 0; }
+.table .numeric { text-align: end; inline-size: 112px; }
+.table th[aria-sort] { inline-size: 144px; }
+.table .name { inline-size: auto; }
+.table .index { inline-size: 52px; padding: 0; color: var(--text-secondary); font-size: 12px; text-align: center; }
+
+.table tfoot {
+  position: sticky;
+  inset-block-end: 0;
+  background: var(--surface-card);
+}
+
+.table tfoot :is(th, td) { border-block-start: 1px solid var(--border-default); }
+
+.table tfoot th { padding-inline-end: 0; }
+
+.footer {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  column-gap: 12px;
+}
+
+.dash { inline-size: 40px; margin-inline-end: 0; text-align: center; }
+.footer small { display: inline-flex; gap: 6px; align-items: center; color: var(--text-secondary); font-size: 12px; font-weight: 400; }
+.table button { padding: 0; border: 0; color: inherit; background: none; font: inherit; white-space: nowrap; cursor: pointer; }

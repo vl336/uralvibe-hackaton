@@ -1,0 +1,62 @@
+.parameters {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  min-inline-size: 0;
+  min-block-size: 0;
+}
+
+.card {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--border-card);
+  border-radius: 8px;
+  background: var(--surface-card);
+  font-size: 14px;
+  overflow: hidden;
+}
+
+.card::before {
+  position: absolute;
+  z-index: -1;
+  inset: -2px -3px -6px;
+  background: var(--card-paper) center / 100% 100% no-repeat;
+  opacity: var(--appearance-paper-grain);
+  pointer-events: none;
+  content: '';
+}
+
+.conditions { --card-paper: url('../../assets/conditions-paper.png'); }
+.columns { --card-paper: url('../../assets/columns-paper.png'); }
+
+.card header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.card h2 { margin: 0; font: 400 22px/30px var(--font-heading); }
+.card p { margin: 0; color: var(--text-secondary); font-size: 12px; }
+
+.card header button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-primary);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.options {
+  display: grid;
+  gap: 8px;
+  padding-block-start: 10px;
+  border-block-start: 1px solid var(--border-default);
+}

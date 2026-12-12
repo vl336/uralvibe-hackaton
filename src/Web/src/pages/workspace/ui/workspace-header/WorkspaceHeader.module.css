@@ -1,0 +1,36 @@
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-inline-size: 0;
+  min-block-size: 36px;
+}
+
+.identity {
+  display: grid;
+  min-inline-size: 0;
+  gap: 1px;
+}
+
+.identity h1 { margin: 0; font: 400 18px/1.2 var(--font-heading); overflow-wrap: anywhere; }
+.identity > span { color: var(--text-secondary); font-size: 10px; }
+.actions { display: flex; align-items: center; gap: 12px; min-inline-size: 0; }
+.actions .save { inline-size: 188px; }
+.actions .share { padding: 0; inline-size: 36px; }
+.actions .bell, .account button[popoverTarget] { min-block-size: 36px; padding: 0; border: 0; background: transparent; }
+.actions .bell:hover, .account button[popoverTarget]:hover { background: var(--surface-selected); }
+.bell { position: relative; inline-size: 44px; }
+.unread { position: absolute; inset-block-start: 2px; inset-inline-end: 6px; }
+.account { margin-inline-end: 16px; }
+.account button[popoverTarget] { gap: 12px; }
+
+.avatar { display: grid; place-items: center; inline-size: 42px; block-size: 36px; font: 400 17px var(--font-heading); }
+.avatar > * { grid-area: 1 / 1; }
+
+@media (max-width: 860px) {
+  .header { flex-wrap: wrap; }
+  .actions { flex-wrap: wrap; gap: 8px; }
+  .actions .save { inline-size: auto; }
+  .account { margin-inline-end: 0; }
+}

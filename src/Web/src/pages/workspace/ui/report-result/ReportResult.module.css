@@ -1,0 +1,28 @@
+.result {
+  display: grid;
+  min-block-size: 0;
+  min-inline-size: 0;
+  overflow: hidden;
+  border: 1px solid var(--border-card);
+  border-radius: 8px;
+  background: var(--surface-card);
+}
+
+.inner {
+  min-inline-size: 0;
+  min-block-size: 0;
+  overflow: auto;
+  padding: 20px;
+  font-size: 14px;
+}
+
+.inner h2 { margin: 0; font: 400 20px/26px var(--font-heading); }
+.inner p { line-height: 1.6; }
+.chart { display: grid; gap: 12px; margin: 24px 0 0; padding: 0; list-style: none; }
+.chart li { display: grid; grid-template-columns: minmax(85px, 120px) minmax(30px, 1fr) 4ch; align-items: center; gap: 12px; }
+.chart strong { text-align: end; font-weight: 500; font-variant-numeric: tabular-nums; }
+.track { min-inline-size: 0; }
+.bar { block-size: 24px; border-radius: 0 3px 3px 0; background: var(--chart-series-01); }
+.sqlHeader { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+.inner pre { padding: 16px; background: var(--surface-page); border: 1px solid var(--border-card); border-radius: 7px; overflow: auto; }
+.inner code { font: 400 13px/1.6 var(--font-code); }
