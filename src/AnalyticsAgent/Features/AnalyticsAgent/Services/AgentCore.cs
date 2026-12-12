@@ -1,12 +1,10 @@
 using System.Runtime.CompilerServices;
 using HrAssistant.Features.AnalyticsAgent.Configs;
-using HrAssistant.Features.AnalyticsAgent.Constants;
 using HrAssistant.Features.AnalyticsAgent.Models;
 using HrAssistant.Features.Common.Contracts;
 using HrAssistant.Features.Common.Exceptions;
 using HrAssistant.Features.Common.Telemetry;
 using Microsoft.Extensions.Options;
-using OpenAI.Chat;
 
 namespace HrAssistant.Features.AnalyticsAgent.Services;
 
@@ -46,7 +44,7 @@ internal sealed class AgentCore(
         var traceContext = trace?.Context ?? default;
 
         var context = new ToolExecutionContext();
-        var messages = CreateMessages(question, history);
+        var conversation = new AgentConversation(question, history);
         var dataSets = new List<QueryDataSet>();
         var toolCallCount = 0;
 
@@ -54,7 +52,7 @@ internal sealed class AgentCore(
         {
             var tools = toolRegistry.GetDefinitions(!context.Schema.IsEmpty);
             LlmTurn? turn = null;
-            await foreach (var update in llmClient.StreamAsync(messages, tools, traceContext, timeout.Token))
+            await foreach (var update in llmClient.StreamAsync(conversation.GetMessages(), tools, traceContext, timeout.Token))
             {
                 switch (update)
                 {
@@ -81,7 +79,7 @@ internal sealed class AgentCore(
 
             toolCallCount += toolMessage.ToolCalls.Count;
             CheckToolLimits(round, toolCallCount);
-            messages.Add(toolMessage);
+            conversation.BeginToolRound(toolMessage);
 
             foreach (var call in toolMessage.ToolCalls)
             {
@@ -98,7 +96,7 @@ internal sealed class AgentCore(
                     yield break;
                 }
 
-                messages.Add(result.Message);
+                conversation.AddToolResult(result);
                 if (result.DataSet is { } dataSet)
                 {
                     dataSets.Add(dataSet with { Name = $"Результат {dataSets.Count + 1}" });
@@ -107,22 +105,6 @@ internal sealed class AgentCore(
         }
 
         throw new AgentException("Агент не завершил анализ в пределах заданных ограничений.", 502);
-    }
-
-    private static List<ChatMessage> CreateMessages(string question, IReadOnlyList<ConversationTurn> history)
-    {
-        var messages = new List<ChatMessage>
-        {
-            ChatMessage.CreateSystemMessage(Prompts.System + "\n\n" + AnswerFormat.Instructions)
-        };
-        foreach (var turn in history)
-        {
-            messages.Add(ChatMessage.CreateUserMessage(turn.Question));
-            messages.Add(ChatMessage.CreateAssistantMessage(turn.Answer));
-        }
-
-        messages.Add(ChatMessage.CreateUserMessage(question.Trim()));
-        return messages;
     }
 
     private void CheckToolLimits(int round, int callCount)

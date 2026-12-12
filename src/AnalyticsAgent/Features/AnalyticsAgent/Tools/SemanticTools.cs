@@ -9,7 +9,7 @@ namespace HrAssistant.Features.AnalyticsAgent.Tools;
 
 internal sealed class SemanticTools(SemanticCatalog catalog)
 {
-    public object GetSqlInstructions() => new
+    public ToolExecutionResult GetSqlInstructions() => new(new
     {
         instructions = SqlInstructions.Sqlite,
         allowed_schemas = new[] { "main" },
@@ -20,7 +20,7 @@ internal sealed class SemanticTools(SemanticCatalog catalog)
         }),
         metrics = catalog.Metrics.ToDictionary(item => item.Key, item => item.Value.Text("business_name")),
         dimensions = catalog.Dimensions.ToDictionary(item => item.Key, item => item.Value.Text("business_name"))
-    };
+    }, AnswerPayload: new { instructions = SqlInstructions.Sqlite });
 
     public ToolExecutionResult GetTableSchema(
         [Description("Точный ID или физическое имя таблицы без схемы.")] string table_name,
@@ -33,11 +33,16 @@ internal sealed class SemanticTools(SemanticCatalog catalog)
         }
 
         context.Schema.Include(table);
+        var rules = NewRules(context, "get_table_schema", [table]);
         return new ToolExecutionResult(new
         {
             table = table.Project("id", "physical_name", "business_name", "description", "grain",
                 "primary_key", "unique_keys", "columns", "temporal_columns", "hierarchy_levels", "required_rule_ids"),
-            required_rules = NewRules(context, "get_table_schema", [table])
+            required_rules = rules
+        }, AnswerPayload: new
+        {
+            table = table.Project("physical_name", "business_name", "grain"),
+            required_rules = rules
         });
     }
 
