@@ -79,8 +79,8 @@ internal static class DependencyInjection
             return new JwtBearerEvents { OnTokenValidated = context => ValidateAccountAsync(context, mediator) };
         });
         services.AddScoped<IIdentityRepository, IdentityRepository>();
-        services.AddScoped<IValidator<RegisterCommand>, RegisterCommandValidator>();
-        services.AddScoped<IValidator<LoginCommand>, LoginCommandValidator>();
+        services.AddScoped<IAccessRepository, AccessRepository>();
+        services.AddValidatorsFromAssemblyContaining<ReplaceUserRoleCommandValidator>(includeInternalTypes: true);
         services.AddScoped<IPasswordHasher<UserAccount>, PasswordHasher<UserAccount>>();
         services.AddScoped<TokenIssuer>();
         return services;
@@ -95,7 +95,7 @@ internal static class DependencyInjection
         }
 
         var profile = await mediator.Send(new GetCurrentUserQuery(userId), context.HttpContext.RequestAborted);
-        if (profile?.Role is not (UserAccount.UserRole or UserAccount.AdminRole))
+        if (profile is null || !AccessRoleCatalog.RoleCodes.Contains(profile.Role, StringComparer.Ordinal))
         {
             context.Fail("Учётная запись недоступна.");
             return;

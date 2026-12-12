@@ -8,6 +8,8 @@ public sealed class HrAssistantDbContext(DbContextOptions<HrAssistantDbContext> 
 {
     public DbSet<UserAccount> UserAccounts => Set<UserAccount>();
     public DbSet<RefreshSession> RefreshSessions => Set<RefreshSession>();
+    public DbSet<AccessRole> AccessRoles => Set<AccessRole>();
+    public DbSet<UserRoleScope> UserRoleScopes => Set<UserRoleScope>();
     public DbSet<AnalyticsResult> AnalyticsResults => Set<AnalyticsResult>();
     public DbSet<Conversation> Conversations => Set<Conversation>();
     public DbSet<ConversationEntry> ConversationEntries => Set<ConversationEntry>();
@@ -43,6 +45,25 @@ public sealed class HrAssistantDbContext(DbContextOptions<HrAssistantDbContext> 
             entity.HasOne<UserAccount>().WithMany().HasForeignKey(session => session.UserId).OnDelete(DeleteBehavior.Cascade);
             entity.HasOne<RefreshSession>().WithMany().HasForeignKey(session => session.ReplacedBySessionId)
                 .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<AccessRole>(entity =>
+        {
+            entity.ToTable("access_roles");
+            entity.HasKey(role => role.Code);
+            entity.Property(role => role.Code).HasMaxLength(64).IsRequired();
+            entity.Property(role => role.Name).HasMaxLength(160).IsRequired();
+            entity.Property(role => role.Permissions).HasColumnType("text[]").IsRequired();
+            entity.Property(role => role.DataGrants).HasColumnType("jsonb").IsRequired();
+        });
+
+        modelBuilder.Entity<UserRoleScope>(entity =>
+        {
+            entity.ToTable("user_role_scopes");
+            entity.HasKey(scope => scope.UserId);
+            entity.Property(scope => scope.OrganizationScopes).HasColumnType("jsonb").IsRequired();
+            entity.HasOne<UserAccount>().WithMany().HasForeignKey(scope => scope.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<AnalyticsResult>(entity =>
