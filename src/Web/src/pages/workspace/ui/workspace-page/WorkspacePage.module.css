@@ -34,6 +34,10 @@
 .header { grid-area: header; margin-block-end: -4px; }
 .toolbar { grid-area: toolbar; }
 .parameters { grid-area: parameters; min-inline-size: 0; min-block-size: 0; margin-block-start: 10px; overflow: auto; }
+.parameters:where([data-theme='paper'] *) {
+  margin: 7px -3px -6px;
+  padding: 3px 3px 6px;
+}
 .result { grid-area: result; display: grid; min-inline-size: 0; min-block-size: 0; margin-block-start: 10px; }
 .chat { grid-area: chat; display: grid; min-inline-size: 0; min-block-size: 0; }
 .chat[hidden], .parameters[hidden] { display: none; }
