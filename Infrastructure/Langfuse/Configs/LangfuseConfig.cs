@@ -1,0 +1,10 @@
+namespace HrAssistant.Infrastructure.Langfuse.Configs;
+
+public sealed class LangfuseConfig
+{
+    public string BaseUrl { get; set; } = "http://localhost:3000";
+
+    public string ProjectId { get; set; } = string.Empty;
+
+    public string SecretKey { get; set; } = string.Empty;
+}
