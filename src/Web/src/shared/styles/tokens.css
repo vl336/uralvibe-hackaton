@@ -20,8 +20,10 @@
   --data-series-4: #DED6C5;
   --data-series-5: #8D9A83;
   --data-series-6: #C3B9A9;
-  --font-ui: Inter, system-ui, sans-serif;
-  --font-heading: Lora, Georgia, serif;
+  --font-ui: 'Inter Variable', system-ui, sans-serif;
+  --font-heading: 'Lora Variable', Georgia, serif;
+  --font-code: 'Roboto Mono Variable', monospace;
+  --shadow-menu: 0 4px 6px color-mix(in srgb, var(--text-primary) 12%, transparent);
 }
 [data-theme="white"] {
   --surface-page: #FFFFFF;

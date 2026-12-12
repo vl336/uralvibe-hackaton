@@ -1,0 +1,8 @@
+.link {
+  color: var(--accent-primary);
+  font: 500 15px var(--font-ui);
+  text-decoration: underline;
+  text-decoration-thickness: from-font;
+  text-underline-position: from-font;
+  overflow-wrap: anywhere;
+}

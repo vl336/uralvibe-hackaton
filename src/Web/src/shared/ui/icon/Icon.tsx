@@ -1,0 +1,33 @@
+import check from '@/shared/assets/icons/check.svg';
+import chevronDown from '@/shared/assets/icons/chevron-down.svg';
+import eyeOff from '@/shared/assets/icons/eye-off.svg';
+import send from '@/shared/assets/icons/send.svg';
+import user from '@/shared/assets/icons/user.svg';
+import styles from './Icon.module.css';
+
+const icons = {
+  check: { src: check, size: 24 },
+  'chevron-down': { src: chevronDown, size: 20 },
+  'eye-off': { src: eyeOff, size: 24 },
+  send: { src: send, size: 28 },
+  user: { src: user, size: 24 },
+};
+
+type IconProps = {
+  name: keyof typeof icons;
+  className?: string;
+};
+
+export function Icon({ name, className }: IconProps) {
+  const { src, size } = icons[name];
+
+  return (
+    <img
+      alt=""
+      className={[styles.icon, className].filter(Boolean).join(' ')}
+      src={src}
+      width={size}
+      height={size}
+    />
+  );
+}

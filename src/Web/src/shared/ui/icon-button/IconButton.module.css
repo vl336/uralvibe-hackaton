@@ -1,0 +1,65 @@
+.button {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  padding: 0;
+  color: var(--text-primary);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  font: 400 24px/28px var(--font-ui);
+  cursor: pointer;
+}
+
+.button[data-icon='send'] {
+  inline-size: 57px;
+  block-size: 50px;
+  background: var(--accent-primary);
+}
+
+.button[data-icon='send'][data-compact] {
+  inline-size: 48px;
+  block-size: 40px;
+}
+
+.button[data-icon='more'] {
+  inline-size: 42px;
+  block-size: 36px;
+  background: var(--surface-card);
+  border-color: var(--border-card);
+  font-weight: 500;
+}
+
+.button[data-icon='more'][data-compact] {
+  inline-size: 34px;
+  block-size: 32px;
+}
+
+.button[data-icon='close'] {
+  inline-size: 32px;
+  block-size: 32px;
+  border-radius: 6px;
+}
+
+.button[data-icon='eye-off'] {
+  inline-size: 24px;
+  block-size: 24px;
+  border: 0;
+  border-radius: 4px;
+}
+
+.button:enabled:hover {
+  background: var(--surface-selected);
+}
+
+.button[data-icon='send']:enabled:hover {
+  background: color-mix(in srgb, var(--accent-primary) 88%, var(--text-primary));
+}
+
+.button:enabled:active { filter: brightness(0.94); }
+.button[aria-pressed='true'] { background: var(--surface-selected); }
+
+.button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}

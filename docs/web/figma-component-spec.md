@@ -80,7 +80,7 @@
 
 ## Карта компонентов и размеры первого этапа
 
-В текущем React-коде есть [точка композиции App](../../src/Web/src/app/ui/app/App.tsx) и CSS-токены. `shared/ui` пока содержит архитектурные инструкции. Code Connect для целевого холста и мастера Primary вернул пустое сопоставление. Имена React-компонентов, пропсы и пути ниже описывают план. Пути начинаются от `src/Web/src/`. Размеры приведены в px. Графа «перенос» указывает места, где размер экземпляра важнее размера мастера.
+В [точке композиции App](../../src/Web/src/app/ui/app/App.tsx) доступен локальный просмотр уже перенесённых компонентов. Их фактические пути указаны ниже. Остальные имена, пропсы и пути в карте описывают план. Code Connect для целевого холста и мастера Primary вернул пустое сопоставление. Пути в карте начинаются от `src/Web/src/`. Размеры приведены в px. Графа «перенос» указывает места, где размер экземпляра важнее размера мастера.
 
 | Узел | Геометрия макета | Перенос в React |
 | --- | --- | --- |
@@ -97,6 +97,29 @@
 | [Assistant panel](https://www.figma.com/design/aqqrptxsUZVfCT1wUxCSTO/Untitled?node-id=42-2630) · [Chat composer](https://www.figma.com/design/aqqrptxsUZVfCT1wUxCSTO/Untitled?node-id=42-2619) | Composer 304 × 87, radius 8, padding 10, gap 8, строка действий 40. Сообщения: padding 12, gap 6, пользовательский bubble radius 8. | `pages/workspace/ui/`. Ввод и список сообщений растут внутри контейнера. В состояние диалога входят сообщения и черновик. |
 | [Horizontal bars](https://www.figma.com/design/aqqrptxsUZVfCT1wUxCSTO/Untitled?node-id=60-3578) · [Tooltip](https://www.figma.com/design/aqqrptxsUZVfCT1wUxCSTO/Untitled?node-id=60-3569) · [Legend item](https://www.figma.com/design/aqqrptxsUZVfCT1wUxCSTO/Untitled?node-id=60-3564) | Каталог графиков 540 × 340 для каждого типа. У горизонтальных столбцов padding 20, gap 12. Legend item высотой 24, маркер 12, gap 8. Tooltip 236 × 75, padding 12, gap 8, radius 8. | `shared/ui/charts/`, responsive plot, общие легенда и tooltip. Сохранить соответствие цветов сериям при изменении порядка данных и темы. |
 | [Registration form](https://www.figma.com/design/aqqrptxsUZVfCT1wUxCSTO/Untitled?node-id=16-521) · [Access editor](https://www.figma.com/design/aqqrptxsUZVfCT1wUxCSTO/Untitled?node-id=96-4611) | Формы собирают общие поля, кнопки, выбор и поверхности с геометрией соответствующего экрана. | `pages/registration/ui/`, `pages/admin/ui/`. Поля, роли и permissions определяются контрактом приложения. |
+
+## Перенесённые компоненты
+
+Локальный просмотр открывается по `/?ui-kit` при запуске `pnpm --dir src/Web run dev`. На одной странице можно сравнить обе темы и проверить управление с клавиатуры.
+
+| Компонент | Путь | Реализованные варианты |
+| --- | --- | --- |
+| Button | [Button.tsx](../../src/Web/src/shared/ui/button/Button.tsx) | Primary и Secondary. Высоты 36, 38, 42, 54 px и заполнение доступной ширины. |
+| Icon и IconButton | [Icon.tsx](../../src/Web/src/shared/ui/icon/Icon.tsx), [IconButton.tsx](../../src/Web/src/shared/ui/icon-button/IconButton.tsx) | Send и More в обычном и компактном размерах, Close и кнопка показа пароля. |
+| TextField | [TextField.tsx](../../src/Web/src/shared/ui/text-field/TextField.tsx) | Подпись, штатный input, ведущий глиф, показ пароля, disabled и оформление `aria-invalid`. |
+| Select и Checkbox | [Select.tsx](../../src/Web/src/shared/ui/select/Select.tsx), [Checkbox.tsx](../../src/Web/src/shared/ui/checkbox/Checkbox.tsx) | Нативные form controls с оформлением Metron и доступными подписями. |
+| SegmentedControl | [SegmentedControl.tsx](../../src/Web/src/shared/ui/segmented-control/SegmentedControl.tsx) | Радиогруппа, выбор стрелками, перенос сегментов при нехватке ширины. |
+| ActionMenu и TextLink | [ActionMenu.tsx](../../src/Web/src/shared/ui/action-menu/ActionMenu.tsx), [TextLink.tsx](../../src/Web/src/shared/ui/text-link/TextLink.tsx) | Привязанный к кнопке popover, закрытие по Escape и возврат фокуса. TextLink для навигации. |
+
+| Оригинал Figma | SVG | Размер и место |
+| --- | --- | --- |
+| [Send](https://www.figma.com/design/aqqrptxsUZVfCT1wUxCSTO/Untitled?node-id=23-957) | [send.svg](../../src/Web/src/shared/assets/icons/send.svg) | 28 × 28, кнопка отправки |
+| [User](https://www.figma.com/design/aqqrptxsUZVfCT1wUxCSTO/Untitled?node-id=16-484) | [user.svg](../../src/Web/src/shared/assets/icons/user.svg) | 24 × 24, поле имени |
+| [EyeOff](https://www.figma.com/design/aqqrptxsUZVfCT1wUxCSTO/Untitled?node-id=16-496) | [eye-off.svg](../../src/Web/src/shared/assets/icons/eye-off.svg) | 24 × 24, переключатель видимости пароля |
+| [Chevron down](https://www.figma.com/design/aqqrptxsUZVfCT1wUxCSTO/Untitled?node-id=23-969) | [chevron-down.svg](../../src/Web/src/shared/assets/icons/chevron-down.svg) | 20 × 20, выбор фильтра |
+| [Check](https://www.figma.com/design/aqqrptxsUZVfCT1wUxCSTO/Untitled?node-id=16-499) | [check.svg](../../src/Web/src/shared/assets/icons/check.svg) | 24 × 24, отметка в рамке Checkbox 22 × 22 |
+
+На локальном просмотре в Microsoft Edge проверены размеры контролов при 1440 × 960 в Paper и White, размеры загруженных SVG, выбор радиопункта стрелками, Checkbox и показ пароля клавишей Space, меню с Tab и Escape. Ширины от 320 до 1440 px проверены на горизонтальное переполнение страницы и попадание меню в viewport. Экранные коллажи, фактура и вёрстка маршрутов относятся к следующему этапу.
 
 ## План реализации
 
