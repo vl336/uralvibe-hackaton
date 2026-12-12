@@ -74,7 +74,7 @@ internal sealed class AgentCore(
             if (turn.ToolMessage is not { } toolMessage)
             {
                 trace?.Complete();
-                yield return Complete(turn.Text.Trim(), false, dataSets);
+                yield return Complete(turn.Text.Trim(), false, dataSets, context);
                 yield break;
             }
 
@@ -93,7 +93,7 @@ internal sealed class AgentCore(
                 {
                     trace?.SetTag("langfuse.observation.metadata.needs_clarification", true);
                     trace?.Complete();
-                    yield return Complete(clarification, true, dataSets);
+                    yield return Complete(clarification, true, dataSets, context);
                     yield break;
                 }
 
@@ -137,6 +137,13 @@ internal sealed class AgentCore(
         }
     }
 
-    private AgentStreamCompleted Complete(string answer, bool needsClarification, List<QueryDataSet> dataSets) =>
-        new(new AiAgentResult(answer, needsClarification, llmClient.Model, dataSets));
+    private AgentStreamCompleted Complete(
+        string answer,
+        bool needsClarification,
+        List<QueryDataSet> dataSets,
+        ToolExecutionContext context) =>
+        new(new AiAgentResult(answer, needsClarification, llmClient.Model, dataSets)
+        {
+            ExecutedSql = context.ExecutedSql.ToArray()
+        });
 }
