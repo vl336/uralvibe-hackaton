@@ -3,6 +3,7 @@ using HrAssistant.Api.Features.Common.Interfaces;
 using HrAssistant.Api.Features.Common.Services;
 using HrAssistant.Data.Contexts;
 using HrAssistant.Data.Entities;
+using HrAssistant.Features.IdentityAccess.Constants;
 using HrAssistant.Features.Reports.DTOs.Responses;
 using HrAssistant.Features.Reports.Exceptions;
 using HrAssistant.Features.Reports.Models;
@@ -24,7 +25,7 @@ internal sealed class ReportAccessPolicy(
     HrAssistantDbContext dbContext) : IReportAccessPolicy
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
-    private static readonly HashSet<string> AllowedSyntheticSources = new(StringComparer.OrdinalIgnoreCase) { "hr" };
+    private static readonly HashSet<string> AllowedSyntheticSources = new(StringComparer.OrdinalIgnoreCase) { "hr", "hr-synthetic" };
 
     public async Task<ReportAccessEvaluation> EvaluateAsync(Report report, CancellationToken cancellationToken)
     {
@@ -118,7 +119,7 @@ internal sealed class ReportAccessPolicy(
     {
         if (string.IsNullOrWhiteSpace(dataScopeJson))
         {
-            return userRole is UserAccount.UserRole or UserAccount.AdminRole;
+            return AccessRoleCatalog.RoleCodes.Contains(userRole, StringComparer.Ordinal);
         }
 
         ReportDataScope? scope;
@@ -141,7 +142,7 @@ internal sealed class ReportAccessPolicy(
             return allowedRoles.Contains(userRole, StringComparer.OrdinalIgnoreCase);
         }
 
-        return userRole is UserAccount.UserRole or UserAccount.AdminRole;
+        return AccessRoleCatalog.RoleCodes.Contains(userRole, StringComparer.Ordinal);
     }
 
     private static ReportAccessEvaluation Denied() =>

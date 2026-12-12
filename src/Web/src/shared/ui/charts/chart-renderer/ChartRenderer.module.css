@@ -1,0 +1,38 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  inline-size: 100%;
+}
+
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.title {
+  margin: 0;
+  color: var(--chart-text);
+  font-family: var(--chart-heading-font);
+  font-size: var(--chart-title-size);
+  font-weight: 500;
+}
+
+.subtitle {
+  margin: 0;
+  color: var(--chart-muted);
+  font-size: var(--chart-label-size);
+}
+
+.canvas {
+  inline-size: 100%;
+  block-size: 320px;
+  min-inline-size: 0;
+}
+
+.empty {
+  padding: 24px 0;
+  color: var(--chart-muted);
+  font-size: var(--chart-label-size);
+}

@@ -44,6 +44,21 @@ internal sealed class ConversationRepository(HrAssistantDbContext db, LocalWorks
         return conversation;
     }
 
+    public async Task<Dictionary<string, string>> GetReportIdsByResultIdsAsync(
+        IEnumerable<string> resultIds, CancellationToken cancellationToken)
+    {
+        var ids = resultIds.Where(id => !string.IsNullOrWhiteSpace(id)).Distinct().ToArray();
+        if (ids.Length == 0)
+        {
+            return [];
+        }
+
+        return await db.Reports.AsNoTracking()
+            .Where(report => report.ResultId != null && ids.Contains(report.ResultId))
+            .Select(report => new { ResultId = report.ResultId!, report.Id })
+            .ToDictionaryAsync(item => item.ResultId, item => item.Id, cancellationToken);
+    }
+
     public async Task<Conversation?> OpenAsync(Guid? conversationId, CancellationToken cancellationToken)
     {
         if (conversationId is { } id)

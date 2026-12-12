@@ -12,24 +12,43 @@ import styles from './WorkspaceHeader.module.css';
 type Props = {
   title: string;
   saved: boolean;
+  hasReport: boolean;
+  isSaving: boolean;
   white: boolean;
+  userInitials: string;
   onSave: () => void;
   onShare: () => void;
   onExport: (format: 'csv' | 'sql') => void;
   onTheme: () => void;
+  onLogout: () => void;
   onNotifications: () => void;
 };
 
-export function WorkspaceHeader({ title, saved, white, onSave, onShare, onExport, onTheme, onNotifications }: Props) {
+export function WorkspaceHeader({
+  title,
+  saved,
+  hasReport,
+  isSaving,
+  white,
+  userInitials,
+  onSave,
+  onShare,
+  onExport,
+  onTheme,
+  onLogout,
+  onNotifications,
+}: Props) {
+  const statusText = saved ? 'Сохранён' : hasReport ? 'Черновик' : 'Не сохранён';
+
   return (
     <header className={styles.header}>
       <div className={styles.identity}>
         <h1>{title}</h1>
-        <span>{saved ? 'Сохранён' : 'Не сохранён'} · Демоданные</span>
+        <span>{statusText}</span>
       </div>
       <div className={styles.actions}>
-        <Button variant="secondary" size="compact" className={styles.save} onClick={onSave}>
-          {saved ? 'Сохранить изменения' : 'Сохранить отчёт'}
+        <Button variant="secondary" size="compact" className={styles.save} onClick={onSave} disabled={isSaving}>
+          {isSaving ? 'Сохранение…' : saved ? 'Сохранить изменения' : 'Сохранить отчёт'}
         </Button>
         <Button variant="secondary" size="compact" className={styles.share} aria-label="Поделиться отчётом" onClick={onShare}>
           <img alt="" src={share} />
@@ -44,15 +63,22 @@ export function WorkspaceHeader({ title, saved, white, onSave, onShare, onExport
           <img alt="" className={styles.unread} src={white ? unreadWhite : unreadPaper} />
         </Button>
         <div className={styles.account}>
-          <ActionMenu label="Аккаунт" triggerContent={
-            <>
-              <span className={styles.avatar}>
-                <img alt="" src={white ? avatarWhite : avatarPaper} />
-                <span>АВ</span>
-              </span>
-              <img alt="" src={chevron} />
-            </>
-          } items={[{ id: 'theme', label: white ? 'Тема Paper' : 'Тема White', onSelect: onTheme }]} />
+          <ActionMenu
+            label="Аккаунт"
+            triggerContent={
+              <>
+                <span className={styles.avatar}>
+                  <img alt="" src={white ? avatarWhite : avatarPaper} />
+                  <span>{userInitials}</span>
+                </span>
+                <img alt="" src={chevron} />
+              </>
+            }
+            items={[
+              { id: 'theme', label: white ? 'Тема Paper' : 'Тема White', onSelect: onTheme },
+              { id: 'logout', label: 'Выйти', onSelect: onLogout },
+            ]}
+          />
         </div>
       </div>
     </header>

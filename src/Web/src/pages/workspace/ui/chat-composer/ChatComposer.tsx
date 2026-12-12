@@ -10,16 +10,17 @@ import styles from './ChatComposer.module.css';
 
 type Props = {
   white: boolean;
+  disabled?: boolean;
   onSend: (question: string) => void;
 };
 
-export function ChatComposer({ white, onSend }: Props) {
+export function ChatComposer({ white, disabled = false, onSend }: Props) {
   const [text, setText] = useState('');
   const dictation = useDictation((phrase) => setText((draft) => draft ? `${draft.trimEnd()} ${phrase}` : phrase));
 
   function submit() {
     const question = text.trim();
-    if (!question || dictation.recording) return;
+    if (!question || dictation.recording || disabled) return;
     onSend(question);
     setText('');
   }
@@ -32,8 +33,9 @@ export function ChatComposer({ white, onSend }: Props) {
       <textarea
         rows={1}
         aria-label="Уточнить запрос"
-        placeholder="Уточнить запрос…"
+        placeholder={disabled ? 'Metron формирует ответ…' : 'Задайте или уточните запрос…'}
         value={text}
+        disabled={disabled}
         onChange={(event) => setText(event.target.value)}
         onKeyDown={(event) => {
           if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
@@ -51,6 +53,7 @@ export function ChatComposer({ white, onSend }: Props) {
           aria-label={dictation.recording ? 'Остановить запись' : 'Голосовой ввод'}
           aria-pressed={dictation.recording}
           onClick={dictation.toggle}
+          disabled={disabled}
         >
           <img alt="" src={dictation.recording ? stopRecording : microphone} />
         </Button>
@@ -60,7 +63,7 @@ export function ChatComposer({ white, onSend }: Props) {
           iconContent={<img alt="" src={white ? sendWhite : sendPaper} />}
           compact
           aria-label="Отправить сообщение"
-          aria-disabled={!text.trim() || dictation.recording}
+          aria-disabled={!text.trim() || dictation.recording || disabled}
         />
       </div>
     </form>

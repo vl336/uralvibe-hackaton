@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router';
 import grain from '@/shared/styles/page-grain.module.css';
 import chevron from '../../assets/chevron-left.svg';
 import history from '../../assets/history.svg';
@@ -19,19 +20,20 @@ type Props = {
 
 export function WorkspaceSidebar({ white, chatOpen, onToggleChat, onReport, onTheme }: Props) {
   const [expanded, setExpanded] = useState(false);
+  const homeHref = white ? '/?theme=white' : '/';
 
   return (
     <nav className={`${styles.sidebar} ${grain.grain}`} data-expanded={expanded} aria-label="Навигация Metron">
-      <a className={styles.logo} aria-label="Metron" href={white ? '/?theme=white' : '/'}>M.</a>
+      <Link className={styles.logo} aria-label="Metron" to={homeHref}>M.</Link>
       <button type="button" className={styles.toggle} aria-label="Развернуть навигацию" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
         <img alt="" className={styles.toggleBackground} src={white ? toggleWhite : togglePaper} />
         <img alt="" className={styles.arrow} src={chevron} />
       </button>
       <div className={styles.items}>
-        <a className={styles.item} data-selected href={white ? '/?theme=white' : '/'} aria-label="Главная">
+        <Link className={styles.item} to={homeHref} aria-label="Главная">
           <img alt="" src={home} /><span>Главная</span>
-        </a>
-        <button type="button" className={styles.item} aria-label={chatOpen ? 'Скрыть чат' : 'Показать чат'}
+        </Link>
+        <button type="button" className={styles.item} data-selected={chatOpen || undefined} aria-label={chatOpen ? 'Скрыть чат' : 'Показать чат'}
           aria-controls="workspace-chat" aria-expanded={chatOpen} onClick={onToggleChat}>
           <img alt="" src={history} /><span>Чат</span>
         </button>

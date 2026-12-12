@@ -1,48 +1,39 @@
 import { useRef, useState } from 'react';
-import { useSearchParams } from 'react-router';
-import { downloadResultFile } from '@/features/export-result';
+import { useAuth } from '@/features/auth';
 import grain from '@/shared/styles/page-grain.module.css';
 import { Button } from '@/shared/ui/button/Button';
 import { TextField } from '@/shared/ui/text-field/TextField';
-import { allColumns, demoMessages, departments, reportSql, reportTitle, type ColumnId, type Message } from '../../model/demo-report';
+import { useWorkspace } from '../../model/use-workspace';
 import { ChatPanel } from '../chat-panel/ChatPanel';
 import { ReportParameters } from '../report-parameters/ReportParameters';
-import { ReportResult, type ReportView } from '../report-result/ReportResult';
+import { ReportResult } from '../report-result/ReportResult';
 import { ReportToolbar } from '../report-toolbar/ReportToolbar';
 import { WorkspaceHeader } from '../workspace-header/WorkspaceHeader';
 import { WorkspaceSidebar } from '../workspace-sidebar/WorkspaceSidebar';
 import styles from './WorkspacePage.module.css';
 
+function getInitials(name?: string | null): string {
+  if (!name) return 'МТ';
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'МТ';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+}
+
 export function WorkspacePage() {
-  const [params, setParams] = useSearchParams();
-  const white = params.get('theme') === 'white';
-  const [title, setTitle] = useState(reportTitle);
-  const [saved, setSaved] = useState(false);
-  const [department, setDepartment] = useState('');
-  const [visibleColumns, setVisibleColumns] = useState<ColumnId[]>(allColumns);
-  const [view, setView] = useState<ReportView>('table');
+  const { user, logout } = useAuth();
+  const workspace = useWorkspace();
   const [parametersOpen, setParametersOpen] = useState(true);
   const [chatOpen, setChatOpen] = useState(true);
-  const [messages, setMessages] = useState<readonly Message[]>(demoMessages);
-  const [notice, setNotice] = useState('');
   const saveDialog = useRef<HTMLDialogElement>(null);
   const shareAfterSave = useRef(false);
-  const rows = departments.filter((row) => department === '' || row.name === department);
-
-  function toggleTheme() {
-    setParams((current) => {
-      const next = new URLSearchParams(current);
-      next.set('theme', white ? 'paper' : 'white');
-      return next;
-    }, { replace: true });
-  }
 
   async function copy(text: string, success: string) {
     try {
       await navigator.clipboard.writeText(text);
-      setNotice(success);
+      workspace.setNotice(success);
     } catch {
-      setNotice('Не удалось скопировать в буфер обмена.');
+      workspace.setNotice('Не удалось скопировать в буфер обмена.');
     }
   }
 
@@ -51,8 +42,11 @@ export function WorkspacePage() {
     saveDialog.current?.showModal();
   }
 
-  function shareDemo() {
-    void copy(window.location.href, 'Ссылка на пример отчёта скопирована.');
+  function shareCurrentReport() {
+    const shareTarget = workspace.report?.shareUrl
+      ? new URL(workspace.report.shareUrl, window.location.origin).toString()
+      : window.location.href;
+    void copy(shareTarget, 'Ссылка на отчёт скопирована.');
   }
 
   function toggleChat() {
@@ -64,76 +58,132 @@ export function WorkspacePage() {
     document.querySelector<HTMLButtonElement>('[aria-controls="workspace-chat"]')?.focus();
   }
 
-  function exportFile(format: 'csv' | 'sql') {
-    const body = format === 'sql' ? reportSql : '\uFEFF' + [
-      'Подразделение;Сотрудники;Доля',
-      ...rows.map(({ name, headcount, share }) => `${name};${headcount};${share}%`),
-    ].join('\r\n');
-    const contentType = format === 'sql' ? 'text/plain' : 'text/csv';
-    downloadResultFile(new Blob([body], { type: `${contentType};charset=utf-8` }), `metron-report.${format}`);
-  }
-
   return (
     <div className={`${styles.shell} ${grain.grain}`}>
-      <WorkspaceSidebar white={white} chatOpen={chatOpen} onToggleChat={toggleChat}
-        onReport={() => setView('table')} onTheme={toggleTheme} />
+      <WorkspaceSidebar
+        white={workspace.white}
+        chatOpen={chatOpen}
+        onToggleChat={toggleChat}
+        onReport={() => workspace.setView('table')}
+        onTheme={workspace.toggleTheme}
+      />
       <main className={styles.workspace} data-parameters={parametersOpen} data-chat={chatOpen}>
         <div className={styles.header}>
-          <WorkspaceHeader title={title} saved={saved} white={white}
+          <WorkspaceHeader
+            title={workspace.title}
+            saved={workspace.saved}
+            hasReport={Boolean(workspace.report)}
+            isSaving={workspace.isSaving}
+            white={workspace.white}
+            userInitials={getInitials(user?.name)}
             onSave={() => openSave(false)}
-            onShare={() => saved ? shareDemo() : openSave(true)}
-            onExport={exportFile}
-            onTheme={toggleTheme}
-            onNotifications={() => setNotice('Новых уведомлений в демоверсии нет.')}
+            onShare={() => (workspace.saved ? shareCurrentReport() : openSave(true))}
+            onExport={workspace.exportFile}
+            onTheme={workspace.toggleTheme}
+            onLogout={() => void logout()}
+            onNotifications={() => workspace.setNotice('Новых уведомлений нет.')}
           />
         </div>
         <div className={styles.toolbar}>
-          <ReportToolbar parametersOpen={parametersOpen} view={view}
+          <ReportToolbar
+            parametersOpen={parametersOpen}
+            view={workspace.view}
+            canRefresh={Boolean(workspace.report?.id)}
+            isRefreshing={workspace.isRefreshing}
             onToggleParameters={() => setParametersOpen((open) => !open)}
-            onView={setView} onRefresh={() => setNotice('Демоданные актуальны.')} />
+            onView={workspace.setView}
+            onRefresh={() => void workspace.refreshCurrentReport()}
+          />
         </div>
         <div className={styles.parameters} hidden={!parametersOpen}>
-          <ReportParameters department={department} visibleColumns={visibleColumns}
-            onDepartment={setDepartment} onColumns={setVisibleColumns} />
+          <ReportParameters
+            allColumns={workspace.allColumns}
+            visibleColumns={workspace.visibleColumns}
+            filterColumn={workspace.filterColumn}
+            filterValue={workspace.filterValue}
+            onFilter={workspace.setFilter}
+            onColumns={workspace.setVisibleColumns}
+          />
         </div>
         <div className={styles.result}>
-          <ReportResult view={view} rows={rows} visibleColumns={visibleColumns}
-            onCopySql={() => void copy(reportSql, 'SQL скопирован.')} />
+          <ReportResult
+            view={workspace.view}
+            rows={workspace.filteredRows}
+            totalRowsCount={workspace.rawRows.length}
+            visibleColumns={workspace.visibleColumns}
+            chartSpec={workspace.activeChartSpec}
+            answerText={workspace.answerText}
+            executedSql={workspace.executedSql}
+            truncated={workspace.truncated}
+            onCopySql={() => void copy(workspace.executedSql, 'SQL скопирован.')}
+          />
         </div>
         <div className={styles.chat} hidden={!chatOpen}>
-          <ChatPanel title={title} white={white} messages={messages} onClose={closeChat}
-            onReset={() => setMessages(demoMessages)}
-            onSend={(text) => setMessages((previous) => [
-              ...previous,
-              { role: 'user', text },
-              { role: 'assistant', text: 'Это демоверсия. Можно изменить выборку в параметрах отчёта.' },
-            ])} />
+          <ChatPanel
+            title={workspace.title}
+            white={workspace.white}
+            messages={workspace.messages}
+            isStreaming={workspace.isStreaming}
+            streamingAnswer={workspace.streamingAnswer}
+            activeTool={workspace.activeTool}
+            loadingHistory={workspace.loadingHistory}
+            hasSql={Boolean(workspace.executedSql)}
+            onSend={(text) => void workspace.sendMessage(text)}
+            onCancel={workspace.cancelStream}
+            onNewChat={workspace.startNewChat}
+            onClose={closeChat}
+          />
         </div>
       </main>
-      <dialog ref={saveDialog} className={styles.dialog} aria-labelledby="save-report-title"
-        onClose={() => { shareAfterSave.current = false; }}>
-        <form onSubmit={(event) => {
-          event.preventDefault();
-          const value = new FormData(event.currentTarget).get('title');
-          if (typeof value !== 'string' || !value.trim()) return;
-          const share = shareAfterSave.current;
-          setTitle(value.trim());
-          setSaved(true);
-          saveDialog.current?.close();
-          if (share) shareDemo();
-          else setNotice('Пример отчёта сохранён в этой вкладке.');
-        }}>
+      <dialog
+        ref={saveDialog}
+        className={styles.dialog}
+        aria-labelledby="save-report-title"
+        onClose={() => {
+          shareAfterSave.current = false;
+        }}
+      >
+        <form
+          onSubmit={async (event) => {
+            event.preventDefault();
+            const value = new FormData(event.currentTarget).get('title');
+            if (typeof value !== 'string' || !value.trim()) return;
+            const share = shareAfterSave.current;
+            const ok = await workspace.saveReport(value.trim());
+            if (ok) {
+              saveDialog.current?.close();
+              if (share) {
+                shareCurrentReport();
+              }
+            }
+          }}
+        >
           <h2 id="save-report-title">Сохранить отчёт</h2>
-          <TextField name="title" label="Название отчёта" key={title} defaultValue={title} required maxLength={120} />
+          <TextField
+            name="title"
+            label="Название отчёта"
+            key={workspace.title}
+            defaultValue={workspace.title}
+            required
+            maxLength={120}
+          />
           <div className={styles.dialogActions}>
-            <Button variant="secondary" size="compact" onClick={() => saveDialog.current?.close()}>Отмена</Button>
-            <Button type="submit" size="compact">Сохранить</Button>
+            <Button variant="secondary" size="compact" onClick={() => saveDialog.current?.close()}>
+              Отмена
+            </Button>
+            <Button type="submit" size="compact" disabled={workspace.isSaving}>
+              {workspace.isSaving ? 'Сохранение…' : 'Сохранить'}
+            </Button>
           </div>
         </form>
       </dialog>
-      <div className={styles.status} data-visible={Boolean(notice)}>
-        <span role="status">{notice}</span>
-        {notice && <button type="button" aria-label="Закрыть уведомление" onClick={() => setNotice('')}>×</button>}
+      <div className={styles.status} data-visible={Boolean(workspace.notice)}>
+        <span role="status">{workspace.notice}</span>
+        {workspace.notice && (
+          <button type="button" aria-label="Закрыть уведомление" onClick={() => workspace.setNotice('')}>
+            ×
+          </button>
+        )}
       </div>
     </div>
   );

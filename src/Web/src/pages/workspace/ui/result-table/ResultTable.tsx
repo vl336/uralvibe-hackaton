@@ -1,23 +1,89 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import type { ChartRow } from '@/shared/ui/charts';
 import check from '../../assets/check.svg';
-import { columns, departments, formatCount, formatShare, type ColumnId, type Department } from '../../model/demo-report';
 import styles from './ResultTable.module.css';
 
+const numberFormatter = new Intl.NumberFormat('ru-RU');
+
+function formatCell(value: unknown): string {
+  if (value == null) return '—';
+  if (typeof value === 'number') {
+    return Number.isFinite(value) ? numberFormatter.format(value) : '—';
+  }
+  if (typeof value === 'boolean') {
+    return value ? 'Да' : 'Нет';
+  }
+  return String(value);
+}
+
+function isNumericColumn(rows: readonly ChartRow[], column: string): boolean {
+  let sawValue = false;
+  for (const row of rows) {
+    const value = row[column];
+    if (value == null) continue;
+    sawValue = true;
+    if (typeof value !== 'number') {
+      return false;
+    }
+  }
+  return sawValue;
+}
+
+function compareValues(left: unknown, right: unknown, ascending: boolean): number {
+  if (left == null && right == null) return 0;
+  if (left == null) return 1;
+  if (right == null) return -1;
+
+  let diff: number;
+  if (typeof left === 'number' && typeof right === 'number') {
+    diff = left - right;
+  } else {
+    diff = String(left).localeCompare(String(right), 'ru-RU', { numeric: true });
+  }
+  return ascending ? diff : -diff;
+}
+
 type Props = {
-  rows: readonly Department[];
-  visibleColumns: readonly ColumnId[];
+  rows: readonly ChartRow[];
+  totalRowsCount: number;
+  visibleColumns: readonly string[];
+  truncated?: boolean;
 };
 
-export function ResultTable({ rows, visibleColumns }: Props) {
+export function ResultTable({ rows, totalRowsCount, visibleColumns, truncated = false }: Props) {
+  const [sortColumn, setSortColumn] = useState<string | null>(null);
   const [ascending, setAscending] = useState(false);
-  const fields = columns.filter(({ id }) => visibleColumns.includes(id));
-  const sorted = [...rows].sort((left, right) => ascending
-    ? left.headcount - right.headcount
-    : right.headcount - left.headcount);
-  const totals = rows.reduce((sum, row) => ({
-    headcount: sum.headcount + row.headcount,
-    share: sum.share + row.share,
-  }), { headcount: 0, share: 0 });
+
+  useEffect(() => {
+    if (sortColumn && !visibleColumns.includes(sortColumn)) {
+      setSortColumn(null);
+    }
+  }, [sortColumn, visibleColumns]);
+
+  if (visibleColumns.length === 0 || rows.length === 0) {
+    return (
+      <div className={styles.viewport} role="region" aria-label="Таблица результата" tabIndex={0}>
+        <p style={{ padding: '24px', margin: 0, color: 'var(--text-secondary)' }}>
+          {totalRowsCount === 0
+            ? 'Задайте вопрос в чате, чтобы получить табличный результат.'
+            : 'Нет строк, подходящих под выбранные условия.'}
+        </p>
+      </div>
+    );
+  }
+
+  const sorted = sortColumn
+    ? [...rows].sort((a, b) => compareValues(a[sortColumn], b[sortColumn], ascending))
+    : rows;
+
+  function toggleSort(column: string) {
+    if (sortColumn === column) {
+      setAscending((prev) => !prev);
+    } else {
+      setSortColumn(column);
+      setAscending(false);
+    }
+  }
 
   return (
     <div className={styles.viewport} role="region" aria-label="Таблица результата" tabIndex={0}>
@@ -25,51 +91,54 @@ export function ResultTable({ rows, visibleColumns }: Props) {
         <thead>
           <tr>
             <th scope="col" className={styles.index}>№</th>
-            {fields.map(({ id, heading }) => (
-              <th
-                scope="col"
-                key={id}
-                className={id === 'name' ? styles.name : styles.numeric}
-                aria-sort={id === 'headcount' ? (ascending ? 'ascending' : 'descending') : undefined}
-              >
-                {id === 'headcount' ? (
-                  <button type="button" onClick={() => setAscending((active) => !active)}>
-                    {heading} <span aria-hidden="true">{ascending ? '↑' : '↓'}</span>
+            {visibleColumns.map((column) => {
+              const numeric = isNumericColumn(rows, column);
+              const isSorted = sortColumn === column;
+              return (
+                <th
+                  scope="col"
+                  key={column}
+                  className={numeric ? styles.numeric : styles.name}
+                  aria-sort={isSorted ? (ascending ? 'ascending' : 'descending') : undefined}
+                >
+                  <button type="button" onClick={() => toggleSort(column)}>
+                    {column} {isSorted && <span aria-hidden="true">{ascending ? '↑' : '↓'}</span>}
                   </button>
-                ) : heading}
-              </th>
-            ))}
+                </th>
+              );
+            })}
           </tr>
         </thead>
         <tbody>
-          {sorted.map(({ name, headcount, share }, index) => {
-            const values = { name, headcount: formatCount(headcount), share: formatShare(share) };
-            return (
-              <tr key={name}>
-                <td className={styles.index}>{index + 1}</td>
-                {fields.map(({ id }) => (
-                  <td key={id} className={id === 'name' ? styles.name : styles.numeric}>{values[id]}</td>
-                ))}
-              </tr>
-            );
-          })}
-          <tr aria-hidden="true" className={styles.filler}><td colSpan={fields.length + 1} /></tr>
+          {sorted.map((row, index) => (
+            <tr key={index}>
+              <td className={styles.index}>{index + 1}</td>
+              {visibleColumns.map((column) => {
+                const value = row[column];
+                const numeric = typeof value === 'number';
+                return (
+                  <td key={column} className={numeric ? styles.numeric : styles.name}>
+                    {formatCell(value)}
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+          <tr aria-hidden="true" className={styles.filler}><td colSpan={visibleColumns.length + 1} /></tr>
         </tbody>
         <tfoot>
           <tr>
-            <th scope="row" colSpan={fields.some(({ id }) => id === 'name') ? 2 : 1}>
+            <th scope="row" colSpan={visibleColumns.length + 1}>
               <div className={styles.footer}>
                 <span aria-hidden="true" className={styles.dash}>—</span>
-                <span>Всего</span>
-                <small>{rows.length} из {departments.length} строк</small>
-                {rows.length === departments.length && <small><img alt="" src={check} />Итоги сходятся</small>}
+                <span>Строки</span>
+                <small>{rows.length} из {totalRowsCount} строк</small>
+                {truncated && <small>Показана ограниченная выборка</small>}
+                {!truncated && rows.length === totalRowsCount && (
+                  <small><img alt="" src={check} />Полная выборка</small>
+                )}
               </div>
             </th>
-            {fields.filter(({ id }) => id !== 'name').map(({ id }) => (
-              <td className={styles.numeric} key={id}>
-                {id === 'headcount' ? formatCount(totals.headcount) : `${totals.share}%`}
-              </td>
-            ))}
           </tr>
         </tfoot>
       </table>

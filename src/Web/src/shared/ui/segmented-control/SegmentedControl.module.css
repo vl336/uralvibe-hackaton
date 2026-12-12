@@ -12,7 +12,7 @@
 
 .option {
   position: relative;
-  flex: 0 1 92px;
+  flex: 1 0 auto;
   max-inline-size: 100%;
   cursor: pointer;
 }
@@ -36,7 +36,7 @@
   border-radius: 6px;
   font: 500 14px var(--font-ui);
   text-align: center;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
 }
 
 .input:checked + .segment,
