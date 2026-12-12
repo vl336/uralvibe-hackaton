@@ -28,9 +28,11 @@ internal sealed class StreamAnalyticsCommandHandler(
         var history = conversation.Entries.OrderBy(entry => entry.Position)
             .Select(entry => new ConversationTurn(entry.Question, entry.Answer))
             .ToArray();
+        var run = await conversations.StartRunAsync(conversation, cancellationToken);
         var updates = agent.StreamAsync(request.Question, history, cancellationToken);
         return stream.ReadAsync(updates,
-            (result, token) => results.SaveAsync(conversation, request.Question, result, token),
+            (result, token) => results.SaveAsync(conversation, run, request.Question, result, token),
+            (status, error, token) => conversations.FinishUnsuccessfulRunAsync(run.Id, status, error, token),
             cancellationToken);
     }
 }

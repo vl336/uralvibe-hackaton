@@ -15,21 +15,34 @@ internal sealed class ConversationRepository(HrAssistantDbContext db, LocalWorks
     private IQueryable<Conversation> Owned => db.Conversations.Where(c => c.OwnerId == workspace.UserId);
 
     public Task<List<ConversationSummaryResponse>> ListAsync(int offset, int limit, CancellationToken cancellationToken) =>
-        Owned.OrderByDescending(c => c.UpdatedAt).ThenBy(c => c.Id)
+        Owned.Where(c => c.Entries.Any()).OrderByDescending(c => c.UpdatedAt).ThenBy(c => c.Id)
             .Skip(offset).Take(limit)
             .Select(c => new ConversationSummaryResponse(c.Id,
                 c.Entries.OrderBy(entry => entry.Position).Select(entry => entry.Question).First(),
                 c.UpdatedAt))
             .ToListAsync(cancellationToken);
 
-    public Task<Conversation?> GetAsync(
-        Guid id, int? beforePosition, int limit, CancellationToken cancellationToken) =>
-        Owned.AsNoTracking()
-            .Include(c => c.Entries.Where(entry => beforePosition == null || entry.Position < beforePosition)
-                .OrderByDescending(entry => entry.Position).Take(limit))
-            .ThenInclude(entry => entry.Result)
-            .ThenInclude(result => result.ResultCharts)
-            .SingleOrDefaultAsync(c => c.Id == id, cancellationToken);
+    public async Task<Conversation?> GetAsync(
+        Guid id, int? beforePosition, int limit, CancellationToken cancellationToken)
+    {
+        var conversation = await Owned.AsNoTracking().SingleOrDefaultAsync(c => c.Id == id, cancellationToken);
+        if (conversation is null)
+        {
+            return null;
+        }
+
+        var entries = await db.ConversationEntries.AsNoTracking()
+            .Where(entry => entry.ConversationId == id && (beforePosition == null || entry.Position < beforePosition))
+            .OrderByDescending(entry => entry.Position).Take(limit)
+            .Include(entry => entry.Result).ThenInclude(result => result.ResultCharts)
+            .ToListAsync(cancellationToken);
+        foreach (var entry in entries)
+        {
+            conversation.Entries.Add(entry);
+        }
+
+        return conversation;
+    }
 
     public async Task<Conversation?> OpenAsync(Guid? conversationId, CancellationToken cancellationToken)
     {
@@ -53,6 +66,37 @@ internal sealed class ConversationRepository(HrAssistantDbContext db, LocalWorks
         db.Conversations.Add(created);
         return created;
     }
+
+    public async Task<AnalyticsRun> StartRunAsync(Conversation conversation, CancellationToken cancellationToken)
+    {
+        var run = new AnalyticsRun
+        {
+            Id = $"run_{Guid.NewGuid():N}",
+            ConversationId = conversation.Id,
+            Status = "running",
+            StartedAt = DateTimeOffset.UtcNow
+        };
+        db.AnalyticsRuns.Add(run);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException exception) when (exception.InnerException is PostgresException
+               { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "conversations_pkey" })
+        {
+            throw new AgentException("Диалог уже изменился. Обновите историю и повторите вопрос.", 409, exception);
+        }
+
+        return run;
+    }
+
+    public Task FinishUnsuccessfulRunAsync(
+        string runId, string status, string? error, CancellationToken cancellationToken) =>
+        db.AnalyticsRuns.Where(run => run.Id == runId && run.Status == "running")
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(run => run.Status, status)
+                .SetProperty(run => run.ErrorMessage, error)
+                .SetProperty(run => run.FinishedAt, DateTimeOffset.UtcNow), cancellationToken);
 
     public async Task AppendAsync(Conversation conversation, ConversationEntry entry, CancellationToken cancellationToken)
     {

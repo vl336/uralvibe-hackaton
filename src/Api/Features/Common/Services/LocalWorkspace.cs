@@ -8,6 +8,8 @@ namespace HrAssistant.Api.Features.Common.Services;
 
 internal sealed class LocalWorkspace(IHostEnvironment environment, IConfiguration configuration) : IAuthorizationFilter
 {
+    public const string LegacyOwnerId = "local-synthetic";
+
     private Guid? userId;
 
     public Guid UserId => userId ?? throw new InvalidOperationException("Не определён владелец рабочего пространства.");

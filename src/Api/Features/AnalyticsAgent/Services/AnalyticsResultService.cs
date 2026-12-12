@@ -6,13 +6,19 @@ using HrAssistant.Features.AnalyticsAgent.Helpers;
 using HrAssistant.Features.AnalyticsAgent.Models;
 using HrAssistant.Features.AnalyticsAgent.Repositories;
 using HrAssistant.Features.Common.Contracts;
+using HrAssistant.Features.Reports.Contracts;
+using Microsoft.EntityFrameworkCore;
+using HrAssistant.Data.Contexts;
 
 namespace HrAssistant.Features.AnalyticsAgent.Services;
 
-internal sealed class AnalyticsResultService(ConversationRepository conversations)
+internal sealed class AnalyticsResultService(
+    ConversationRepository conversations,
+    IReportDraftCreator reportDraftCreator,
+    HrAssistantDbContext db)
 {
     public async Task<CompletedResponse> SaveAsync(
-        Conversation conversation, string question, AiAgentResult result, CancellationToken cancellationToken)
+        Conversation conversation, AnalyticsRun run, string question, AiAgentResult result, CancellationToken cancellationToken)
     {
         var formatted = ChartAnswerFormatter.Format(result.Answer, result.DataSets);
         var saved = new AnalyticsResult
@@ -20,6 +26,7 @@ internal sealed class AnalyticsResultService(ConversationRepository conversation
             Id = $"res_{Guid.NewGuid():N}",
             OwnerId = conversation.OwnerId.ToString(),
             SuggestedReportTitle = formatted.SuggestedReportTitle
+                ?? (!result.NeedsClarification && result.DataSets.Count > 0 ? BuildFallbackTitle(question) : null)
         };
         var charts = BindCharts(saved, formatted.Charts);
         var entry = new ConversationEntry
@@ -31,9 +38,35 @@ internal sealed class AnalyticsResultService(ConversationRepository conversation
             ResultId = saved.Id,
             Result = saved
         };
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        run.Result = saved;
+        run.Status = result.NeedsClarification ? "needs_clarification" : "completed";
+        run.FinishedAt = DateTimeOffset.UtcNow;
         await conversations.AppendAsync(conversation, entry, cancellationToken);
+
+        var primaryChart = formatted.Charts.FirstOrDefault();
+        var primaryDataSet = primaryChart?.DataSet
+            ?? result.DataSets.LastOrDefault(dataSet => dataSet.Rows.Count > 0)
+            ?? result.DataSets.LastOrDefault();
+        string? reportId = null;
+        if (!result.NeedsClarification && primaryDataSet is not null)
+        {
+            reportId = await reportDraftCreator.CreateDraftAsync(conversation.Id, run.Id, saved.OwnerId, saved.Id,
+                formatted.Answer, saved.SuggestedReportTitle, primaryChart?.ChartSpec, primaryDataSet,
+                cancellationToken);
+        }
+
+        await transaction.CommitAsync(cancellationToken);
         return new CompletedResponse(conversation.Id, saved.Id, formatted.Answer, result.NeedsClarification,
-            result.ExecutedSql, charts, saved.SuggestedReportTitle);
+            result.ExecutedSql, charts, saved.SuggestedReportTitle, run.Id, reportId,
+            primaryDataSet?.DataSetId, primaryChart?.ChartSpec);
+    }
+
+    private static string BuildFallbackTitle(string question)
+    {
+        const int maxLength = 120;
+        var title = string.Join(' ', question.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        return title.Length <= maxLength ? title : title[..(maxLength - 1)].TrimEnd() + "…";
     }
 
     private static List<ChartResponse> BindCharts(AnalyticsResult saved, IReadOnlyList<BoundChart> bindings)

@@ -57,8 +57,7 @@ internal static class DependencyInjection
                 .RequireAuthenticatedUser()
                 .Build();
             options.AddPolicy(IdentityPolicies.Analytics, policy => policy
-                .RequireAuthenticatedUser()
-                .RequireAssertion(_ => false));
+                .RequireAuthenticatedUser());
         });
         services.AddRateLimiter(options =>
         {
