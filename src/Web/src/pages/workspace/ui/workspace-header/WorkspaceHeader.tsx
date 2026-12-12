@@ -1,4 +1,5 @@
 import type { Ref } from 'react';
+import { ReportFavoriteButton, type Report } from '@/entities/report';
 import type { ExportFormat } from '@/features/export-result';
 import { ActionMenu } from '@/shared/ui/action-menu/ActionMenu';
 import { Button } from '@/shared/ui/button/Button';
@@ -9,9 +10,10 @@ import styles from './WorkspaceHeader.module.css';
 
 type Props = {
   title: string;
-  saved: boolean;
-  hasReport: boolean;
+  report: Pick<Report, 'status' | 'isFavorite' | 'capabilities'> | null;
   isSaving: boolean;
+  isUpdatingFavorite: boolean;
+  onToggleFavorite: () => void;
   onOpenChat?: () => void;
   chatButtonRef: Ref<HTMLButtonElement>;
   onSave: () => void;
@@ -22,9 +24,10 @@ type Props = {
 
 export function WorkspaceHeader({
   title,
-  saved,
-  hasReport,
+  report,
   isSaving,
+  isUpdatingFavorite,
+  onToggleFavorite,
   onOpenChat,
   chatButtonRef,
   onSave,
@@ -32,13 +35,25 @@ export function WorkspaceHeader({
   onExport,
   onNotifications,
 }: Props) {
-  const statusText = saved ? 'Сохранён' : hasReport ? 'Черновик' : 'Не сохранён';
+  const saved = report?.status === 'saved';
+  const readOnly = report?.capabilities?.canEdit === false;
+  const statusText = readOnly ? 'Только просмотр' : saved ? 'Сохранён' : report ? 'Черновик' : 'Не сохранён';
 
   return (
     <header className={styles.header}>
       <div className={styles.identity}>
-        <h1>{title}</h1>
-        <span>{statusText}</span>
+        <div className={styles.heading}>
+          <h1>{title}</h1>
+          <span>{statusText}</span>
+        </div>
+        {saved && (
+          <ReportFavoriteButton
+            title={title}
+            isFavorite={report.isFavorite}
+            disabled={isSaving || isUpdatingFavorite}
+            onToggle={onToggleFavorite}
+          />
+        )}
       </div>
       <div className={styles.actions}>
         {onOpenChat && (
@@ -53,9 +68,11 @@ export function WorkspaceHeader({
             Открыть чат
           </Button>
         )}
-        <Button variant="secondary" size="compact" className={styles.save} onClick={onSave} disabled={isSaving}>
-          {isSaving ? 'Сохранение…' : saved ? 'Сохранить изменения' : 'Сохранить отчёт'}
-        </Button>
+        {!readOnly && (
+          <Button variant="secondary" size="compact" className={styles.save} onClick={onSave} disabled={isSaving || isUpdatingFavorite}>
+            {isSaving ? 'Сохранение…' : saved ? 'Сохранить изменения' : 'Сохранить отчёт'}
+          </Button>
+        )}
         <Button variant="secondary" size="compact" className={styles.share} aria-label="Поделиться отчётом" onClick={onShare}>
           <img alt="" src={share} />
         </Button>
