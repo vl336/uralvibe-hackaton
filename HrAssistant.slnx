@@ -2,4 +2,5 @@
   <Project Path="src/Api/Api.csproj" />
   <Project Path="src/AnalyticsAgent/AnalyticsAgent.csproj" />
   <Project Path="src/Infrastructure/Infrastructure.csproj" />
+  <Project Path="tools/Evaluations/Evaluations.csproj" />
 </Solution>

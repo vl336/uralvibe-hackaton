@@ -9,13 +9,14 @@
 | `Infrastructure` | Контекст EF Core и каталог версионированных миграций базы приложения. |
 | `Web` | React, TypeScript и Vite. Организация кода по [FSD](docs/web/architecture.md). |
 
-`HrAssistant.slnx` собирает три .NET-проекта. API ссылается на обе библиотеки через `ProjectReference`. Между библиотеками нет зависимости. Web собирается через pnpm и обращается к ASP.NET по HTTP.
+`HrAssistant.slnx` собирает три .NET-проекта в `src/` и [консольный запуск оценок](docs/engineering/evaluations.md) в `tools/Evaluations`. API ссылается на обе библиотеки через `ProjectReference`. Между библиотеками нет зависимости. Консоль подключает только `AnalyticsAgent`. Web собирается через pnpm и обращается к ASP.NET по HTTP.
 
 ```mermaid
 flowchart LR
   Web["Web"] -->|HTTP / SSE| Api["Api"]
   Api -->|MediatR → IAiAgent in-process| Agent["AnalyticsAgent"]
   Api --> Infra["Infrastructure"]
+  CLI["tools/Evaluations"] -->|IEvaluationRunner| Agent
   Agent --> LLM["OpenAI"]
   Agent --> HR[("Аналитическая БД")]
 ```
