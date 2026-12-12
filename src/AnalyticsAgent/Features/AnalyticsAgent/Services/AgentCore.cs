@@ -14,6 +14,7 @@ internal sealed class AgentCore(
     ILlmClient llmClient,
     ToolRegistry toolRegistry,
     ToolRunner toolRunner,
+    AgentTraceFactory traces,
     IOptions<AiAgentConfig> configOptions) : IAiAgent
 {
     private readonly AiAgentConfig config = configOptions.Value;
@@ -41,7 +42,7 @@ internal sealed class AgentCore(
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(config.MaxAgentDurationSeconds));
-        using var trace = AgentTrace.StartAgent(cancellationToken);
+        using var trace = traces.StartAgent(question.Trim(), cancellationToken);
         var traceContext = trace?.Context ?? default;
 
         var context = new ToolExecutionContext();
@@ -73,7 +74,7 @@ internal sealed class AgentCore(
 
             if (turn.ToolMessage is not { } toolMessage)
             {
-                trace?.Complete();
+                trace?.Complete(turn.Text.Trim());
                 yield return Complete(turn.Text.Trim(), false, dataSets, context);
                 yield break;
             }
@@ -92,7 +93,7 @@ internal sealed class AgentCore(
                 if (result.Clarification is { } clarification)
                 {
                     trace?.SetTag("langfuse.observation.metadata.needs_clarification", true);
-                    trace?.Complete();
+                    trace?.Complete(clarification);
                     yield return Complete(clarification, true, dataSets, context);
                     yield break;
                 }

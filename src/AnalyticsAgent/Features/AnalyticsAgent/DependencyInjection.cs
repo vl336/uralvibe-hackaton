@@ -3,6 +3,7 @@ using HrAssistant.Features.AnalyticsAgent.Services;
 using HrAssistant.Features.AnalyticsAgent.Services.DataAccess;
 using HrAssistant.Features.AnalyticsAgent.Tools;
 using HrAssistant.Features.Common.Contracts;
+using HrAssistant.Features.Common.Telemetry;
 using HrAssistant.Infrastructure.Langfuse;
 using HrAssistant.Infrastructure.Langfuse.Configs;
 using HrAssistant.Infrastructure.Llm;
@@ -34,11 +35,14 @@ public static class DependencyInjection
         services.AddSingleton(provider =>
         {
             var tracing = provider.GetRequiredService<IOptions<LangfuseConfig>>().Value;
-            var capturePayloads = tracing.CaptureToolPayloads
+            var captureTools = tracing.CaptureToolPayloads
                 && Uri.TryCreate(tracing.BaseUrl, UriKind.Absolute, out var endpoint)
+                && endpoint.Scheme is "http" or "https"
                 && endpoint.IsLoopback;
-            return new ToolRunner(provider.GetRequiredService<ToolRegistry>(), capturePayloads);
+            // История модели содержит аргументы и результаты инструментов.
+            return new AgentTraceFactory(captureTools, captureTools && tracing.CaptureModelPayloads);
         });
+        services.AddSingleton<ToolRunner>();
         return services.AddSingleton<IAiAgent, AgentCore>();
     }
 }

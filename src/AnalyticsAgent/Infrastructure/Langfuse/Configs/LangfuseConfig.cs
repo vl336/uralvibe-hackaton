@@ -9,4 +9,6 @@ public sealed class LangfuseConfig
     public string SecretKey { get; set; } = string.Empty;
 
     public bool CaptureToolPayloads { get; set; }
+
+    public bool CaptureModelPayloads { get; set; }
 }

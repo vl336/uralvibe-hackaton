@@ -1,3 +1,4 @@
+using System.ClientModel.Primitives;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Text;
@@ -8,7 +9,7 @@ using OpenAI.Chat;
 
 namespace HrAssistant.Infrastructure.Llm;
 
-internal sealed class LlmClient(ChatClient? chatClient, string model, int maxOutputTokens) : ILlmClient
+internal sealed class LlmClient(ChatClient? chatClient, string model, int maxOutputTokens, AgentTraceFactory traces) : ILlmClient
 {
     public string Model { get; } = model;
 
@@ -18,8 +19,12 @@ internal sealed class LlmClient(ChatClient? chatClient, string model, int maxOut
         ActivityContext traceContext,
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        using var trace = AgentTrace.Start("openai.chat", "generation", traceContext, cancellationToken);
+        using var trace = traces.StartGeneration(traceContext, cancellationToken);
         trace?.SetTag("gen_ai.request.model", Model);
+        if (trace is { CapturePayloads: true })
+        {
+            trace.SetInput("[" + string.Join(",", messages.Select(SerializeMessage)) + "]");
+        }
 
         if (chatClient is null)
         {
@@ -77,10 +82,15 @@ internal sealed class LlmClient(ChatClient? chatClient, string model, int maxOut
             }
         }
 
+        trace?.SetTag("gen_ai.response.finish_reasons", finishReason?.ToString());
         var turn = CompleteTurn(text.ToString(), finishReason, toolCalls.Values);
-        trace?.Complete();
+        trace?.Complete(trace.CapturePayloads
+            ? SerializeMessage(turn.ToolMessage ?? ChatMessage.CreateAssistantMessage(turn.Text))
+            : null);
         yield return turn;
     }
+
+    private static string SerializeMessage(ChatMessage message) => ModelReaderWriter.Write(message).ToString();
 
     private static async ValueTask<bool> ReadNextAsync(
         IAsyncEnumerator<StreamingChatCompletionUpdate> stream,
