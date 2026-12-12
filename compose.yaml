@@ -53,6 +53,15 @@ services:
       Speech__FolderId: ${Speech__FolderId:-}
       Identity__SigningKey: ${Identity__SigningKey:-}
       Identity__AllowedOrigins__0: https://${PUBLIC_HOST:?Set PUBLIC_HOST in .env}
+      Smtp__Enabled: ${Smtp__Enabled:-false}
+      Smtp__Host: ${Smtp__Host:-}
+      Smtp__Port: ${Smtp__Port:-587}
+      Smtp__SecurityMode: ${Smtp__SecurityMode:-StartTls}
+      Smtp__Username: ${Smtp__Username:-}
+      Smtp__Password: ${Smtp__Password:-}
+      Smtp__FromAddress: ${Smtp__FromAddress:-}
+      Smtp__FromName: ${Smtp__FromName:-Metron}
+      Smtp__FrontendBaseUrl: ${Smtp__FrontendBaseUrl:-https://${PUBLIC_HOST:?Set PUBLIC_HOST in .env}}
       ForwardedHeaders__KnownProxies__0: ${CADDY_IP:-172.30.240.10}
     volumes:
       - ./yandex-postgresql-ca.pem:/etc/metron/postgresql-ca.pem:ro

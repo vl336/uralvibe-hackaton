@@ -1,3 +1,4 @@
+using System.Data;
 using HrAssistant.Data.Contexts;
 using HrAssistant.Data.Entities;
 using HrAssistant.Features.IdentityAccess.Helpers;
@@ -121,6 +122,82 @@ internal sealed class IdentityRepository(HrAssistantDbContext dbContext) : IIden
     public Task RevokeSessionAsync(string tokenHash, DateTimeOffset revokedAt, CancellationToken cancellationToken) =>
         dbContext.RefreshSessions.Where(item => item.TokenHash == tokenHash && item.RevokedAt == null)
             .ExecuteUpdateAsync(update => update.SetProperty(item => item.RevokedAt, revokedAt), cancellationToken);
+
+    public async Task<bool> CreatePasswordResetTokenAsync(
+        Guid userId,
+        string tokenHash,
+        DateTimeOffset createdAt,
+        DateTimeOffset expiresAt,
+        TimeSpan cooldown,
+        CancellationToken cancellationToken)
+    {
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
+
+        var activeTokens = await dbContext.PasswordResetTokens.AsNoTracking()
+            .Where(token => token.UserId == userId && token.UsedAt == null)
+            .ToListAsync(cancellationToken);
+
+        if (cooldown > TimeSpan.Zero && activeTokens.Any(token => token.CreatedAt > createdAt - cooldown && token.ExpiresAt > createdAt))
+        {
+            return false;
+        }
+
+        await dbContext.PasswordResetTokens
+            .Where(token => token.UserId == userId && token.UsedAt == null)
+            .ExecuteUpdateAsync(update => update.SetProperty(token => token.UsedAt, createdAt), cancellationToken);
+
+        dbContext.PasswordResetTokens.Add(new PasswordResetToken
+        {
+            Id = Guid.NewGuid(),
+            UserId = userId,
+            TokenHash = tokenHash,
+            CreatedAt = createdAt,
+            ExpiresAt = expiresAt
+        });
+        await dbContext.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return true;
+    }
+
+    public async Task<bool> ResetPasswordAsync(
+        string tokenHash,
+        DateTimeOffset now,
+        Func<UserAccount, string> hashPassword,
+        CancellationToken cancellationToken)
+    {
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+
+        var token = await dbContext.PasswordResetTokens.AsNoTracking()
+            .SingleOrDefaultAsync(item => item.TokenHash == tokenHash, cancellationToken);
+        if (token is null || token.UsedAt is not null || token.ExpiresAt <= now)
+        {
+            return false;
+        }
+
+        var account = await dbContext.UserAccounts.AsNoTracking()
+            .SingleOrDefaultAsync(user => user.Id == token.UserId && user.Status == "active", cancellationToken);
+        if (account is null)
+        {
+            return false;
+        }
+
+        var updatedCount = await dbContext.PasswordResetTokens
+            .Where(item => item.Id == token.Id && item.UsedAt == null)
+            .ExecuteUpdateAsync(update => update.SetProperty(item => item.UsedAt, now), cancellationToken);
+        if (updatedCount != 1)
+        {
+            return false;
+        }
+
+        var newPasswordHash = hashPassword(account);
+        await dbContext.UserAccounts
+            .Where(user => user.Id == account.Id)
+            .ExecuteUpdateAsync(update => update.SetProperty(user => user.PasswordHash, newPasswordHash), cancellationToken);
+
+        await RevokeUserSessionsAsync(account.Id, now, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return true;
+    }
 
     private Task RevokeUserSessionsAsync(Guid userId, DateTimeOffset revokedAt, CancellationToken cancellationToken) =>
         dbContext.RefreshSessions.Where(item => item.UserId == userId && item.RevokedAt == null)

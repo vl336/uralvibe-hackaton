@@ -3,7 +3,7 @@ using HrAssistant.Features.Common.Contracts;
 
 namespace HrAssistant.Features.AnalyticsAgent.Models;
 
-internal sealed record SqlQueryResult(QueryDataSet? DataSet, string? Error, string? ExecutedSql = null)
+internal sealed record SqlQueryResult(QueryDataSet? DataSet, string? Error, string? ExecutedSql = null, string? Clarification = null)
 {
     public static SqlQueryResult Success(QueryDataSet dataSet) => new(dataSet, null);
 

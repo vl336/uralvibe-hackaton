@@ -9,7 +9,14 @@ internal sealed record AnalyticsPlan(
     AnalyticsFilter[] Filters,
     string? StartDate,
     string? EndDate,
-    int? Top);
+    int? Top)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? ShareCategory { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool ResolveOrganization { get; init; }
+}
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 internal sealed record AnalyticsFilter(

@@ -8,6 +8,7 @@ public sealed class HrAssistantDbContext(DbContextOptions<HrAssistantDbContext> 
 {
     public DbSet<UserAccount> UserAccounts => Set<UserAccount>();
     public DbSet<RefreshSession> RefreshSessions => Set<RefreshSession>();
+    public DbSet<PasswordResetToken> PasswordResetTokens => Set<PasswordResetToken>();
     public DbSet<AccessRole> AccessRoles => Set<AccessRole>();
     public DbSet<UserRoleScope> UserRoleScopes => Set<UserRoleScope>();
     public DbSet<AnalyticsResult> AnalyticsResults => Set<AnalyticsResult>();
@@ -46,6 +47,24 @@ public sealed class HrAssistantDbContext(DbContextOptions<HrAssistantDbContext> 
             entity.HasOne<UserAccount>().WithMany().HasForeignKey(session => session.UserId).OnDelete(DeleteBehavior.Cascade);
             entity.HasOne<RefreshSession>().WithMany().HasForeignKey(session => session.ReplacedBySessionId)
                 .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<PasswordResetToken>(entity =>
+        {
+            entity.ToTable("password_reset_tokens");
+            entity.HasKey(token => token.Id);
+            entity.Property(token => token.TokenHash).HasMaxLength(64).IsRequired();
+            entity.HasIndex(token => token.TokenHash).IsUnique();
+            entity.HasIndex(token => new { token.UserId, token.ExpiresAt });
+            if (!isNpgsql)
+            {
+                entity.Property(token => token.CreatedAt).HasConversion(
+                    value => value.UtcTicks, ticks => new DateTimeOffset(ticks, TimeSpan.Zero));
+                entity.Property(token => token.ExpiresAt).HasConversion(
+                    value => value.UtcTicks, ticks => new DateTimeOffset(ticks, TimeSpan.Zero));
+            }
+            entity.HasOne<UserAccount>().WithMany().HasForeignKey(token => token.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<AccessRole>(entity =>

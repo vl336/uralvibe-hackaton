@@ -108,6 +108,48 @@ public sealed class AuthController(
         return NoContent();
     }
 
+    [AllowAnonymous]
+    [EnableRateLimiting("password-reset")]
+    [HttpPost("forgot-password")]
+    [ProducesResponseType(StatusCodes.Status202Accepted)]
+    public async Task<IActionResult> ForgotPassword(
+        [FromBody] ForgotPasswordRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (!HasTrustedOrigin())
+        {
+            return OriginNotAllowed();
+        }
+
+        await mediator.Send(new ForgotPasswordCommand(request.Email ?? ""), cancellationToken);
+        return Accepted();
+    }
+
+    [AllowAnonymous]
+    [EnableRateLimiting("password-reset")]
+    [HttpPost("reset-password")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> ResetPassword(
+        [FromBody] ResetPasswordRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (!HasTrustedOrigin())
+        {
+            return OriginNotAllowed();
+        }
+
+        var reset = await mediator.Send(
+            new ResetPasswordCommand(request.Token ?? "", request.NewPassword ?? ""), cancellationToken);
+        if (!reset)
+        {
+            return ProblemWithCode(StatusCodes.Status400BadRequest,
+                "Ссылка для сброса пароля недействительна или устарела.",
+                "INVALID_OR_EXPIRED_RESET_TOKEN");
+        }
+
+        return NoContent();
+    }
+
     [Authorize]
     [HttpGet("~/api/users/me")]
     [ProducesResponseType<CurrentUserResponse>(StatusCodes.Status200OK)]

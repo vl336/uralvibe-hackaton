@@ -2,11 +2,13 @@ import type { ReactNode } from 'react';
 import { Navigate, Route, Routes, useSearchParams } from 'react-router';
 import { useAuth } from '@/features/auth';
 import { ResultExport } from '@/features/export-result';
+import { ForgotPasswordPage } from '@/pages/forgot-password';
 import { HomePage } from '@/pages/home';
 import { LoginPage } from '@/pages/login';
 import { ProfilePage } from '@/pages/profile';
 import { RegistrationPage } from '@/pages/registration';
 import { ReportsPage } from '@/pages/reports';
+import { ResetPasswordPage } from '@/pages/reset-password';
 import { UsagePage } from '@/pages/usage';
 import { WorkspacePage } from '@/pages/workspace';
 
@@ -57,6 +59,7 @@ export function AppRouter() {
   const homeHref = `/${themeSearch}`;
   const loginHref = `/login${themeSearch}`;
   const registrationHref = `/registration${themeSearch}`;
+  const forgotPasswordHref = `/forgot-password${themeSearch}`;
 
   return (
     <div data-theme={theme}>
@@ -73,7 +76,11 @@ export function AppRouter() {
           path="/login"
           element={
             <GuestOnlyRoute homeHref={homeHref}>
-              <LoginPage registrationHref={registrationHref} successHref={homeHref} />
+              <LoginPage
+                registrationHref={registrationHref}
+                forgotPasswordHref={forgotPasswordHref}
+                successHref={homeHref}
+              />
             </GuestOnlyRoute>
           }
         />
@@ -83,6 +90,20 @@ export function AppRouter() {
             <GuestOnlyRoute homeHref={homeHref}>
               <RegistrationPage loginHref={loginHref} successHref={homeHref} />
             </GuestOnlyRoute>
+          }
+        />
+        <Route
+          path="/forgot-password"
+          element={
+            <GuestOnlyRoute homeHref={homeHref}>
+              <ForgotPasswordPage loginHref={loginHref} />
+            </GuestOnlyRoute>
+          }
+        />
+        <Route
+          path="/reset-password"
+          element={
+            <ResetPasswordPage loginHref={loginHref} forgotPasswordHref={forgotPasswordHref} />
           }
         />
         <Route

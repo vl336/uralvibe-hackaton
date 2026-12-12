@@ -66,3 +66,25 @@ export async function logoutRequest(): Promise<void> {
     method: 'POST',
   });
 }
+
+export async function forgotPasswordRequest(
+  email: string,
+  signal?: AbortSignal,
+): Promise<void> {
+  await requestVoid('/api/auth/forgot-password', {
+    method: 'POST',
+    body: { email },
+    signal,
+  });
+}
+
+export async function resetPasswordRequest(
+  payload: { token: string; newPassword: string },
+  signal?: AbortSignal,
+): Promise<void> {
+  await requestVoid('/api/auth/reset-password', {
+    method: 'POST',
+    body: payload,
+    signal,
+  });
+}

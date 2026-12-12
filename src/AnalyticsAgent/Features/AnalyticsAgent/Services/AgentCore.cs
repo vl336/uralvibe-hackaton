@@ -57,7 +57,7 @@ internal sealed class AgentCore(
 
         for (var round = 0; round <= config.MaxToolRounds; round++)
         {
-            var tools = toolRegistry.GetDefinitions(context);
+            var tools = toolRegistry.GetDefinitions(context, includeCatalogDetails: round > 0);
             LlmTurn? turn = null;
             await foreach (var update in llmClient.StreamAsync(conversation.GetMessages(), tools, traceContext, timeout.Token))
             {
@@ -107,6 +107,13 @@ internal sealed class AgentCore(
                 if (result.DataSet is { } dataSet)
                 {
                     dataSets.Add(dataSet with { Name = $"Результат {dataSets.Count + 1}" });
+                    if (round == 0 && toolMessage.ToolCalls.Count == 1 && result.DirectAnswer is { } answer)
+                    {
+                        trace?.Complete(answer);
+                        yield return new AgentTextDelta(answer, round);
+                        yield return Complete(answer, false, dataSets, context);
+                        yield break;
+                    }
                 }
             }
         }
