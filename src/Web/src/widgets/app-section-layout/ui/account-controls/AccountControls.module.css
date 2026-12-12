@@ -1,0 +1,24 @@
+.controls { display: flex; flex: none; align-items: center; gap: 12px; }
+.notifications, .account[data-variant] {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 44px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 7px;
+  cursor: pointer;
+}
+.notifications { inline-size: 44px; }
+.notifications:hover, .account[data-variant]:hover { background: var(--surface-selected); }
+.unread { position: absolute; inset-block-start: 5px; inset-inline-start: 29px; }
+.account[data-variant] { justify-content: flex-start; inline-size: 96px; min-block-size: 48px; gap: 11px; padding-inline-start: 4px; }
+.avatar { position: relative; display: grid; place-items: center; inline-size: 42px; block-size: 42px; color: var(--text-primary); font: 400 17px/1 var(--font-heading); }
+.avatar > * { grid-area: 1 / 1; }
+
+@media (max-width: 520px) {
+  .controls { gap: 2px; }
+  .account[data-variant] { inline-size: auto; gap: 2px; }
+}

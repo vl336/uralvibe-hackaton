@@ -16,6 +16,7 @@
 }
 
 .panel[data-compact] { inline-size: min(244px, calc(100vw - 16px)); }
+.panel[data-align='end'] { justify-self: end; }
 
 .trigger { gap: 6px; white-space: nowrap; }
 

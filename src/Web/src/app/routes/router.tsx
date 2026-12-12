@@ -4,7 +4,9 @@ import { useAuth } from '@/features/auth';
 import { ResultExport } from '@/features/export-result';
 import { HomePage } from '@/pages/home';
 import { LoginPage } from '@/pages/login';
+import { ProfilePage } from '@/pages/profile';
 import { RegistrationPage } from '@/pages/registration';
+import { ReportsPage } from '@/pages/reports';
 import { WorkspacePage } from '@/pages/workspace';
 
 function SessionLoading() {
@@ -90,6 +92,8 @@ export function AppRouter() {
             </ProtectedRoute>
           }
         />
+        <Route path="/settings" element={<ProtectedRoute loginHref={loginHref}><ProfilePage /></ProtectedRoute>} />
+        <Route path="/reports" element={<ProtectedRoute loginHref={loginHref}><ReportsPage /></ProtectedRoute>} />
         <Route path="/export" element={<main><ResultExport /></main>} />
         <Route path="*" element={<Navigate to={homeHref} replace />} />
       </Routes>

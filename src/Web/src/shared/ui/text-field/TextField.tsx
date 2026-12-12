@@ -6,6 +6,7 @@ type TextFieldProps = ComponentProps<'input'> & {
   label: string;
   leadingIcon?: ReactNode;
   passwordToggle?: boolean;
+  compact?: boolean;
   error?: string;
 };
 
@@ -13,6 +14,7 @@ export function TextField({
   label,
   leadingIcon,
   passwordToggle = false,
+  compact = false,
   error,
   className,
   id,
@@ -30,7 +32,7 @@ export function TextField({
   const describedBy = [ariaDescribedBy, error ? errorId : undefined].filter(Boolean).join(' ') || undefined;
 
   return (
-    <div className={[styles.field, className].filter(Boolean).join(' ')}>
+    <div className={[styles.field, className].filter(Boolean).join(' ')} data-compact={compact || undefined}>
       <label className={styles.label} htmlFor={fieldId}>{label}</label>
       <div className={styles.control} data-disabled={disabled || undefined}>
         {leadingIcon && <span className={styles.icon} aria-hidden="true">{leadingIcon}</span>}

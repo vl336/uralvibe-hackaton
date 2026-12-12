@@ -1,0 +1,6 @@
+.session { min-block-size: 232px; }
+.status { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-block-size: 34px; font-size: 14px; font-weight: 500; }
+.status > :last-child { color: var(--status-positive); font-size: 13px; }
+.caption { color: var(--text-secondary); font-size: 12px; }
+.actions { border-block-start: 1px solid var(--border-default); padding-block-start: 14px; }
+.actions button { inline-size: min(190px, 100%); }

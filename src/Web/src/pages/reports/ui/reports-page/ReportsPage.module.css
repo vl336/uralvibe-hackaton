@@ -1,0 +1,13 @@
+.page { display: grid; gap: 20px; margin-block-start: 20px; min-inline-size: 0; }
+.heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-block-size: 78px; }
+.heading h1 { margin: 0 0 6px; font: 400 34px/1.2 var(--font-heading); }
+.heading p { margin: 0; color: var(--text-secondary); font-size: 14px; }
+.newRequest { inline-size: 190px; flex: none; }
+.scope { --segmented-control-width: 380px; --segmented-option-width: 188px; }
+.count { margin: 0; color: var(--text-secondary); font-size: 12px; }
+
+@media (max-width: 650px) {
+  .heading { flex-wrap: wrap; }
+  .heading h1 { font-size: 30px; }
+  .scope { flex-wrap: nowrap; }
+}

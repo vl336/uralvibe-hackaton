@@ -1,0 +1,16 @@
+.filters { display: grid; min-inline-size: 0; gap: 8px; }
+.controls {
+  display: grid;
+  grid-template-columns: minmax(100px, 1fr) minmax(110px, 184px) minmax(100px, 144px) minmax(100px, 136px) minmax(135px, 190px);
+  gap: 8px;
+  min-inline-size: 0;
+}
+.controls[data-scope='shared'] {
+  grid-template-columns: minmax(100px, 1fr) minmax(110px, 184px) minmax(100px, 144px) minmax(100px, 136px) minmax(100px, 144px) minmax(135px, 190px);
+}
+.reset { justify-self: start; }
+
+@media (max-width: 1180px) {
+  .controls, .controls[data-scope='shared'] { grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); }
+  .controls > :first-child { grid-column: 1 / -1; }
+}
