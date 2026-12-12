@@ -31,7 +31,7 @@
 .workspace[data-parameters='false'] { grid-template-columns: 0 minmax(0, 1fr) var(--chat-width); }
 .workspace[data-chat='false'] { grid-template-columns: var(--parameters-width) minmax(0, 1fr) 0; }
 .workspace[data-parameters='false'][data-chat='false'] { grid-template-columns: 0 minmax(0, 1fr) 0; }
-.header { grid-area: header; margin-block-end: -4px; }
+.header { grid-area: header; margin-block-end: 10px; }
 .toolbar { grid-area: toolbar; }
 .parameters { grid-area: parameters; min-inline-size: 0; min-block-size: 0; margin-block-start: 10px; overflow: auto; }
 .parameters:where([data-theme='paper'] *) {
@@ -94,7 +94,6 @@
 
 @media (max-width: 900px) {
   .shell { block-size: auto; min-block-size: 100dvh; }
-  .header { margin-block-end: 10px; }
   .workspace[data-chat][data-parameters] {
     grid-template:
       'header header' auto
