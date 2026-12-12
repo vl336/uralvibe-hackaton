@@ -1,0 +1,36 @@
+.form {
+  display: grid;
+  flex: none;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--border-card);
+  border-radius: 8px;
+  background: var(--surface-card);
+}
+
+.form textarea {
+  inline-size: 100%;
+  min-block-size: 18px;
+  max-block-size: 110px;
+  padding: 0;
+  field-sizing: content;
+  resize: none;
+  background: none;
+  border: 0;
+  color: var(--text-primary);
+  font: inherit;
+}
+
+.form textarea::placeholder { color: var(--text-secondary); opacity: 1; }
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.actions small { margin-inline-end: auto; font-size: 11px; color: var(--text-secondary); }
+.actions .voice { inline-size: 44px; block-size: 40px; padding: 0; border-radius: 5px; }
+.actions .voice[aria-pressed='true'] { background: var(--surface-selected); }
+.actions [aria-disabled='true'] { cursor: default; }
+.error { font-size: 12px; }

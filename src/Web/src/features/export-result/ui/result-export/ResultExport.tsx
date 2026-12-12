@@ -1,4 +1,5 @@
 import { useId, useState, type SubmitEvent } from 'react';
+import { downloadResultFile } from '../../lib/download-result-file';
 import { exportFormats, type ExportFormat } from '../../model/export-format';
 import styles from './ResultExport.module.css';
 
@@ -22,17 +23,7 @@ export function ResultExport({ download }: ResultExportProps) {
     setIsDownloading(true);
     try {
       const { blob, filename } = await download(format);
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = filename;
-      document.body.append(link);
-      try {
-        link.click();
-      } finally {
-        link.remove();
-        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-      }
+      downloadResultFile(blob, filename);
     } catch {
       setError('Не удалось скачать файл. Попробуйте ещё раз.');
     } finally {

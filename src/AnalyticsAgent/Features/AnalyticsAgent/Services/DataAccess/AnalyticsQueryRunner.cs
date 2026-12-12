@@ -21,7 +21,7 @@ internal sealed class AnalyticsQueryRunner(
         var schema = new QuerySchema();
         foreach (var table in catalog.Tables.Values)
         {
-            schema.Include(config.Value.AllowedSchemas, table);
+            schema.Include(table);
         }
 
         var result = await executor.ExecuteAsync(sql, schema, cancellationToken);

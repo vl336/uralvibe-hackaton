@@ -1,20 +1,15 @@
 # База данных
 
 ## 1. Владение и типы
-App DB работает на PostgreSQL. API читает и записывает данные через EF Core, схему меняет Evolve. Между App DB и HR DB нет внешних ключей. Идентификаторы аккаунтов имеют тип UUID, HR `ou_id` имеет целочисленный тип. [Миграция V1](../../src/Infrastructure/Data/Migrations/V1__identity_access.sql) создаёт `user_accounts` и `refresh_sessions`; [V2](../../src/Infrastructure/Data/Migrations/V2__analytics_results_and_reports.sql) создаёт таблицы результатов и отчётов. Остальные строки таблицы описывают будущие этапы.
+App DB работает на PostgreSQL. API читает и записывает данные через EF Core, схему меняет Evolve. Между App DB и HR DB нет внешних ключей. Идентификаторы аккаунтов имеют тип UUID, HR `ou_id` имеет целочисленный тип. [Миграция V1](../../src/Infrastructure/Data/Migrations/V1__identity_access.sql) создаёт `user_accounts` и `refresh_sessions`; [V2](../../src/Infrastructure/Data/Migrations/V2__analytics_results_and_reports.sql) создаёт результаты и отчёты; [V3](../../src/Infrastructure/Data/Migrations/V3__access_roles.sql) обновляет роли аккаунтов и добавляет каталог ролей и области доступа.
 
 ## 2. Application DB
 | Таблица (владелец) | Поля (NN по умолчанию) | Ограничения/индексы |
 |---|---|---|
-| user_accounts (Identity) | id uuid PK, email, display_name, password_hash, role, status, created_at | unique `lower(email)`, состояние `active/disabled`, роль `user/admin` |
+| user_accounts (Identity) | id uuid PK, email, display_name, password_hash, role, status, created_at | unique `lower(email)`, состояние `active/disabled`, роль `HR/MANAGER/ADMIN/MEMBER`; регистрация → `MEMBER` |
 | refresh_sessions (Identity) | id, user_id FK, token_hash, expires_at, revoked_at?, replaced_by_session_id?, created_at | unique token_hash; index `(user_id,expires_at)`; rotation and replay revocation |
-| roles (Access) | id, code, name | unique code |
-| permissions (Access) | id, code | unique code |
-| user_roles (Access) | id, user_id FK, role_id FK, all_orgs bool | unique(user_id,role_id); all_orgs только явный grant |
-| role_permissions (Access) | role_id FK, permission_id FK | composite PK |
-| role_data_permissions (Access) | id, role_id FK, source_key, allowed_columns jsonb, allowed_metrics jsonb, operation | unique(role_id,source_key,operation); catalog mapping agent |
-| user_role_scopes (Access) | user_role_id FK, ou_id int, include_children bool | composite PK; no HR FK; пустой scope != all |
-| access_policy_state (Access) | id singleton, version bigint | bump атомарно при любом изменении grants/roles/scopes; версия не заменяет проверку |
+| access_roles (Access) | code PK, name, permissions text[], data_grants jsonb | каталог `ADMIN`, `HR`, `MANAGER`, `MEMBER`; `ADMIN` управляет ролями, но не имеет HR-grants по умолчанию |
+| user_role_scopes (Access) | user_id PK/FK, all_organizations, organization_scopes jsonb | область для единственной роли аккаунта; пустая область означает отсутствие доступа |
 | conversations (Chat) | id, owner_id FK, title, created_at, updated_at, deleted_at? | index(owner_id,updated_at); soft delete |
 | messages (Chat) | id, conversation_id FK, sequence_no bigint, role, content, client_message_id?, reply_to_id?, data_scope jsonb?, created_at | unique(conversation_id,sequence_no); partial unique(conversation_id,client_message_id) where not null; assistant provenance обязательна для data-bearing ответа |
 | analytics_runs (Analytics) | id, user_message_id FK, conversation_id FK, user_id FK, policy_version, status, error_code?, started_at, finished_at?, version bigint | partial unique(conversation_id) where status in ('pending','running'); unique user_message_id для MVP без retries |
@@ -28,21 +23,16 @@ App DB работает на PostgreSQL. API читает и записывае�
 
 ```mermaid
 erDiagram
- USERS ||--o{ USER_ROLES : assigned
- ROLES ||--o{ USER_ROLES : role
- ROLES ||--o{ ROLE_PERMISSIONS : permits
- PERMISSIONS ||--o{ ROLE_PERMISSIONS : permission
- ROLES ||--o{ ROLE_DATA_PERMISSIONS : grants
- USER_ROLES ||--o{ USER_ROLE_SCOPES : scopes
- USERS ||--o{ CONVERSATIONS : owns
+ USER_ACCOUNTS ||--o| USER_ROLE_SCOPES : scoped
+ USER_ACCOUNTS ||--o{ CONVERSATIONS : owns
  CONVERSATIONS ||--o{ MESSAGES : contains
  MESSAGES ||--o| ANALYTICS_RUNS : starts
  ANALYTICS_RUNS ||--o| ANALYTICS_RESULTS : produces
  ANALYTICS_RESULTS ||--o{ RESULT_DATASETS : contains
  ANALYTICS_RESULTS ||--o{ REPORTS : reused_by
- USERS ||--o{ REPORTS : owns
+ USER_ACCOUNTS ||--o{ REPORTS : owns
  REPORTS ||--o{ REPORT_ACCESS : grants
- USERS ||--o{ REPORT_ACCESS : receives
+ USER_ACCOUNTS ||--o{ REPORT_ACCESS : receives
 ```
 
 ## 3. HR Database (реальные поля стартового пакета)

@@ -7,11 +7,11 @@ namespace HrAssistant.Features.AnalyticsAgent.Tools;
 internal sealed class QueryAnalyticsTool(SqlQueryExecutor queryExecutor)
 {
     public async Task<ToolExecutionResult> ExecuteAsync(
-        [Description("Один запрос PostgreSQL SELECT.")] string sql,
+        [Description("Один запрос SQLite SELECT.")] string sql,
         ToolExecutionContext context,
         CancellationToken cancellationToken)
     {
-        if (context.Schema.Relations.Count == 0)
+        if (context.Schema.IsEmpty)
         {
             return ToolExecutionResult.Failure("Сначала вызовите get_table_schema для каждого доступного источника запроса.");
         }

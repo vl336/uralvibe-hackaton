@@ -38,6 +38,13 @@ ScaffoldingReadMe.txt
 
 # dotenv environment variables file
 .env
+.env.*
+!.env.example
+
+# SQLite создаёт служебные файлы рядом с базой
+*.sqlite-shm
+*.sqlite-wal
+*.sqlite-journal
 
 # Others
 ~$*

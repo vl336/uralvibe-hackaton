@@ -2,8 +2,8 @@ namespace HrAssistant.Data.Entities;
 
 public sealed class UserAccount
 {
-    public const string UserRole = "user";
-    public const string AdminRole = "admin";
+    public const string UserRole = "MEMBER";
+    public const string AdminRole = "ADMIN";
 
     public Guid Id { get; set; }
     public string Email { get; set; } = string.Empty;

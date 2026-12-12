@@ -5,6 +5,7 @@ import { ResultExport } from '@/features/export-result';
 import { HomePage } from '@/pages/home';
 import { LoginPage } from '@/pages/login';
 import { RegistrationPage } from '@/pages/registration';
+import { WorkspacePage } from '@/pages/workspace';
 
 function SessionLoading() {
   return (
@@ -79,6 +80,14 @@ export function AppRouter() {
             <GuestOnlyRoute homeHref={homeHref}>
               <RegistrationPage loginHref={loginHref} successHref={homeHref} />
             </GuestOnlyRoute>
+          }
+        />
+        <Route
+          path="/workspace"
+          element={
+            <ProtectedRoute loginHref={loginHref}>
+              <WorkspacePage />
+            </ProtectedRoute>
           }
         />
         <Route path="/export" element={<main><ResultExport /></main>} />

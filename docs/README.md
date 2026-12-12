@@ -6,6 +6,7 @@
 - [Локальный запуск](../README.md#локальный-запуск)
 - [План фронтенда и границы FSD](web/architecture.md)
 - [Текущий HTTP/SSE-контракт](web/integration.md)
+- [Оценка агента на открытом наборе](engineering/evaluations.md)
 - [Правила репозитория](../AGENTS.md) и [правила фронтенда](../src/Web/AGENTS.md)
 
 ## В разработке
