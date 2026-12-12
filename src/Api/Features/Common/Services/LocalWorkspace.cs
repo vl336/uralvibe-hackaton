@@ -1,13 +1,17 @@
+using System.IdentityModel.Tokens.Jwt;
 using System.Net;
+using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 
 namespace HrAssistant.Api.Features.Common.Services;
 
-// До подключения авторизации в локальной песочнице один владелец всех синтетических данных.
 internal sealed class LocalWorkspace(IHostEnvironment environment, IConfiguration configuration) : IAuthorizationFilter
 {
-    public const string OwnerId = "local-synthetic";
+    private Guid? userId;
+
+    public Guid UserId => userId ?? throw new InvalidOperationException("Не определён владелец рабочего пространства.");
+    public string OwnerId => UserId.ToString();
 
     public void OnAuthorization(AuthorizationFilterContext context)
     {
@@ -16,6 +20,10 @@ internal sealed class LocalWorkspace(IHostEnvironment environment, IConfiguratio
         {
             context.Result = new StatusCodeResult(StatusCodes.Status403Forbidden);
         }
+        else if (!Guid.TryParse(context.HttpContext.User.FindFirstValue(JwtRegisteredClaimNames.Sub), out var id))
+        {
+            context.Result = new UnauthorizedResult();
+        }
         else if (string.IsNullOrWhiteSpace(configuration.GetConnectionString("Application")))
         {
             context.Result = new ObjectResult(new ProblemDetails
@@ -23,6 +31,10 @@ internal sealed class LocalWorkspace(IHostEnvironment environment, IConfiguratio
                 Status = StatusCodes.Status503ServiceUnavailable,
                 Title = "Не настроена база приложения. Задайте ConnectionStrings__Application."
             }) { StatusCode = StatusCodes.Status503ServiceUnavailable };
+        }
+        else
+        {
+            userId = id;
         }
     }
 }

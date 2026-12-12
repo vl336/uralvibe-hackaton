@@ -9,7 +9,7 @@ using HrAssistant.Features.Common.Contracts;
 
 namespace HrAssistant.Features.AnalyticsAgent.Services;
 
-internal sealed class AnalyticsResultService(AnalyticsResultRepository repository)
+internal sealed class AnalyticsResultService(AnalyticsResultRepository repository, LocalWorkspace workspace)
 {
     public async Task<CompletedResponse> SaveAsync(AiAgentResult result, CancellationToken cancellationToken)
     {
@@ -17,7 +17,7 @@ internal sealed class AnalyticsResultService(AnalyticsResultRepository repositor
         var saved = new AnalyticsResult
         {
             Id = $"res_{Guid.NewGuid():N}",
-            OwnerId = LocalWorkspace.OwnerId,
+            OwnerId = workspace.OwnerId,
             SuggestedReportTitle = formatted.SuggestedReportTitle
         };
         var charts = new List<ChartResponse>(formatted.Charts.Count);
