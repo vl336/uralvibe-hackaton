@@ -131,6 +131,12 @@ public sealed class HrAssistantDbContext(DbContextOptions<HrAssistantDbContext> 
             entity.Property(run => run.TypicalQuestionId).HasMaxLength(64);
             entity.HasKey(run => run.Id);
             entity.HasIndex(run => new { run.ConversationId, run.StartedAt }, "ix_analytics_runs_conversation");
+            entity.Property(run => run.CacheHit).HasColumnName("cache_hit");
+            entity.Property(run => run.CachedFromRunId).HasColumnName("cached_from_run_id");
+            entity.HasIndex(run => run.CachedFromRunId, "ix_analytics_runs_cached_from_run_id")
+                .HasFilter("cached_from_run_id IS NOT NULL");
+            entity.HasOne<AnalyticsRun>().WithMany().HasForeignKey(run => run.CachedFromRunId)
+                .OnDelete(DeleteBehavior.SetNull);
             entity.HasOne<Conversation>().WithMany().HasForeignKey(run => run.ConversationId)
                 .OnDelete(DeleteBehavior.Cascade);
             entity.HasOne(run => run.Result).WithMany().HasForeignKey(run => run.ResultId)

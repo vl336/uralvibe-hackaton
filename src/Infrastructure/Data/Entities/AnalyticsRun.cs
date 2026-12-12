@@ -8,6 +8,8 @@ public sealed class AnalyticsRun
     public string? ResultId { get; set; }
     public AnalyticsResult? Result { get; set; }
     public string? ErrorMessage { get; set; }
+    public bool CacheHit { get; set; }
+    public string? CachedFromRunId { get; set; }
     public DateTimeOffset StartedAt { get; set; }
     public DateTimeOffset? FinishedAt { get; set; }
     public int? LlmCalls { get; set; }

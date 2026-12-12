@@ -19,6 +19,7 @@ internal sealed record CompletedResponse(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ChartSpec? ChartSpec = null,
     ModelUsage? Usage = null,
     long? DurationMs = null,
-    string? TypicalQuestionId = null);
+    string? TypicalQuestionId = null,
+    bool CacheHit = false);
 
 internal sealed record ChartResponse(string Id, ChartSpec ChartSpec, ChartData Data);
