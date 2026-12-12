@@ -31,7 +31,9 @@ namespace Api.Tests;
 public sealed partial class ChatsAndReportsEndToEndTests : IAsyncLifetime
 {
     private const string TestSigningKey = "test-signing-key-with-sufficient-length-32-chars-minimum";
-    private readonly SqliteConnection sqliteConnection = new("DataSource=:memory:");
+    // Удерживаем базу открытой, но каждый параллельный запрос получает своё соединение.
+    private readonly SqliteConnection sqliteConnection =
+        new($"Data Source={Guid.NewGuid():N};Mode=Memory;Cache=Shared;Pooling=False");
     private TestWebApplicationFactory factory = null!;
     private Guid userAId;
     private Guid userBId;
@@ -498,7 +500,7 @@ public sealed partial class ChatsAndReportsEndToEndTests : IAsyncLifetime
                 services.RemoveAll<IDbContextOptionsConfiguration<HrAssistantDbContext>>();
                 services.RemoveAll<DbContextOptions<HrAssistantDbContext>>();
                 services.RemoveAll<HrAssistantDbContext>();
-                services.AddDbContext<HrAssistantDbContext>(options => options.UseSqlite(connection));
+                services.AddDbContext<HrAssistantDbContext>(options => options.UseSqlite(connection.ConnectionString));
 
                 services.RemoveAll<IDistributedCache>();
                 if (answerCache is not null) services.AddSingleton(answerCache);
