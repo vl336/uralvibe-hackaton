@@ -2,6 +2,11 @@ import { z } from 'zod';
 import { requestJson } from '@/shared/api';
 import type { User } from '../model/user';
 
+const organizationScopesSchema = z.array(z.object({
+  organizationUnitId: z.number().int().positive(),
+  includeChildren: z.boolean(),
+}));
+
 const currentUserSchema = z.object({
   id: z.string().min(1),
   email: z.string().email(),
@@ -9,10 +14,13 @@ const currentUserSchema = z.object({
   role: z.string().min(1),
   permissions: z.array(z.string()).optional(),
   allOrganizations: z.boolean().optional(),
-  organizationScopes: z.array(z.object({
-    organizationUnitId: z.number().int().positive(),
-    includeChildren: z.boolean(),
-  })).optional(),
+  organizationScopes: organizationScopesSchema.optional(),
+});
+
+const accountAccessSchema = z.object({
+  role: z.object({ permissions: z.array(z.string()) }),
+  allOrganizations: z.boolean(),
+  organizationScopes: organizationScopesSchema,
 });
 
 export async function getCurrentUser(
@@ -24,7 +32,26 @@ export async function getCurrentUser(
     signal,
     schema: currentUserSchema,
   });
-  return toUser(dto);
+  return withAccountAccess(toUser(dto), accessToken, signal);
+}
+
+async function withAccountAccess(user: User, accessToken: string, signal?: AbortSignal): Promise<User> {
+  if (user.access) return user;
+
+  try {
+    const access = await requestJson('/api/users/me/access', { accessToken, signal, schema: accountAccessSchema });
+    return {
+      ...user,
+      access: {
+        permissions: access.role.permissions,
+        allOrganizations: access.allOrganizations,
+        organizationScopes: access.organizationScopes,
+      },
+    };
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    return user;
+  }
 }
 
 function toUser(dto: z.infer<typeof currentUserSchema>): User {
@@ -47,5 +74,5 @@ export async function updateCurrentUserName(name: string, accessToken: string): 
     accessToken,
     schema: currentUserSchema,
   });
-  return toUser(dto);
+  return withAccountAccess(toUser(dto), accessToken);
 }
