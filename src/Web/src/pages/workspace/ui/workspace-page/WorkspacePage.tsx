@@ -23,7 +23,7 @@ const dateFormatter = new Intl.DateTimeFormat('ru-RU', {
 });
 
 export function WorkspacePage() {
-  const { user, getAccessToken, logout } = useAuth();
+  const { user, getAccessToken } = useAuth();
   const workspace = useWorkspace();
   const { hash, pathname, search } = useLocation();
   const navigate = useNavigate();
@@ -39,7 +39,6 @@ export function WorkspacePage() {
   const shareAfterSave = useRef(false);
 
   const historyOpen = hash === '#workspace-dialogs';
-  const settingsHref = workspace.white ? '/settings?theme=white' : '/settings';
   const hasResult = workspace.rawRows.length > 0 || Boolean(workspace.executedSql);
 
   useEffect(() => {
@@ -127,15 +126,11 @@ export function WorkspacePage() {
               saved={workspace.saved}
               hasReport={Boolean(workspace.report)}
               isSaving={workspace.isSaving}
-              white={workspace.white}
               onOpenChat={chatOpen ? undefined : openChat}
               chatButtonRef={chatOpenButton}
               onSave={() => openSave(false)}
               onShare={() => (workspace.saved ? shareCurrentReport() : openSave(true))}
               onExport={workspace.exportFile}
-              onTheme={workspace.toggleTheme}
-              onProfile={() => void navigate(settingsHref)}
-              onLogout={() => void logout()}
               onNotifications={() => workspace.setNotice('Новых уведомлений нет.')}
             />
           </div>

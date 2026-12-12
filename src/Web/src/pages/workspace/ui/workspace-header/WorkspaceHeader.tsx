@@ -11,15 +11,11 @@ type Props = {
   saved: boolean;
   hasReport: boolean;
   isSaving: boolean;
-  white: boolean;
   onOpenChat?: () => void;
   chatButtonRef: Ref<HTMLButtonElement>;
   onSave: () => void;
   onShare: () => void;
   onExport: (format: 'csv' | 'sql') => void;
-  onTheme: () => void;
-  onProfile: () => void;
-  onLogout: () => void;
   onNotifications: () => void;
 };
 
@@ -28,15 +24,11 @@ export function WorkspaceHeader({
   saved,
   hasReport,
   isSaving,
-  white,
   onOpenChat,
   chatButtonRef,
   onSave,
   onShare,
   onExport,
-  onTheme,
-  onProfile,
-  onLogout,
   onNotifications,
 }: Props) {
   const statusText = saved ? 'Сохранён' : hasReport ? 'Черновик' : 'Не сохранён';
@@ -75,15 +67,7 @@ export function WorkspaceHeader({
             { id: 'sql', label: 'SQL', onSelect: () => onExport('sql') },
           ]}
         />
-        <AccountControls
-          white={white}
-          onNotifications={onNotifications}
-          items={[
-            { id: 'profile', label: 'Личный кабинет', onSelect: onProfile },
-            { id: 'theme', label: white ? 'Тема Paper' : 'Тема White', onSelect: onTheme },
-            { id: 'logout', label: 'Выйти', onSelect: onLogout },
-          ]}
-        />
+        <AccountControls onNotifications={onNotifications} />
       </div>
     </header>
   );

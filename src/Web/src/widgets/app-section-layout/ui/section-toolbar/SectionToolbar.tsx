@@ -3,18 +3,14 @@ import styles from './SectionToolbar.module.css';
 
 type Props = {
   breadcrumb: string;
-  white: boolean;
-  accountInitials?: string;
   onNotifications?: () => void;
-  onSignOut: () => void;
 };
 
-export function SectionToolbar({ breadcrumb, white, accountInitials, onNotifications, onSignOut }: Props) {
+export function SectionToolbar({ breadcrumb, onNotifications }: Props) {
   return (
     <header className={styles.toolbar}>
       <p className={styles.breadcrumb}>{breadcrumb}</p>
-      <AccountControls white={white} accountInitials={accountInitials} onNotifications={onNotifications}
-        items={[{ id: 'sign-out', label: 'Выйти из аккаунта', onSelect: onSignOut }]} />
+      <AccountControls onNotifications={onNotifications} />
     </header>
   );
 }

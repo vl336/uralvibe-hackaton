@@ -5,6 +5,7 @@ import { useAuth } from '@/features/auth';
 import { ApiError } from '@/shared/api';
 import grain from '@/shared/styles/page-grain.module.css';
 import { Button } from '@/shared/ui/button/Button';
+import { AccountControls } from '@/widgets/app-section-layout';
 import { QueryComposer } from '../query-composer/QueryComposer';
 import styles from './HomePage.module.css';
 
@@ -21,14 +22,13 @@ function formatUpdatedAt(iso: string): string {
 }
 
 export function HomePage() {
-  const { user, getAccessToken, logout } = useAuth();
+  const { user, getAccessToken } = useAuth();
   const navigate = useNavigate();
-  const [params, setParams] = useSearchParams();
+  const [params] = useSearchParams();
   const white = params.get('theme') === 'white';
   const themeSuffix = params.get('theme') === 'white' ? '&theme=white' : '';
   const workspaceBase = white ? '/workspace?theme=white' : '/workspace';
 
-  const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [conversations, setConversations] = useState<ConversationSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -67,26 +67,6 @@ export function HomePage() {
     return () => controller.abort();
   }, [loadConversations]);
 
-  function toggleTheme() {
-    setParams((current) => {
-      const next = new URLSearchParams(current);
-      next.set('theme', white ? 'paper' : 'white');
-      return next;
-    }, { replace: true });
-  }
-
-  async function handleLogout() {
-    if (isLoggingOut) return;
-    setIsLoggingOut(true);
-    try {
-      await logout();
-    } catch {
-      // AuthProvider clears local session even if logout request fails.
-    } finally {
-      setIsLoggingOut(false);
-    }
-  }
-
   function handleAskQuestion(question: string) {
     const conversationId = crypto.randomUUID();
     navigate(`/workspace?conversationId=${conversationId}${themeSuffix}`, {
@@ -106,12 +86,7 @@ export function HomePage() {
               <span className={styles.userName}>{user.name}</span> · {user.role}
             </span>
           )}
-          <Button variant="secondary" size="compact" onClick={toggleTheme}>
-            {white ? 'Тема Paper' : 'Тема White'}
-          </Button>
-          <Button variant="secondary" size="compact" onClick={handleLogout} disabled={isLoggingOut}>
-            {isLoggingOut ? 'Выход…' : 'Выйти'}
-          </Button>
+          <AccountControls />
         </div>
       </header>
 

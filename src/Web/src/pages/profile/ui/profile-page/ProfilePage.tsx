@@ -1,4 +1,5 @@
 import { useSearchParams } from 'react-router';
+import { getUserInitials } from '@/entities/user';
 import { useAuth } from '@/features/auth';
 import { AppSectionLayout } from '@/widgets/app-section-layout';
 import { AccessSummary } from '../access-summary/AccessSummary';
@@ -22,8 +23,7 @@ export function ProfilePage() {
   if (!user) return null;
 
   const role = roleLabels.get(user.role) ?? user.role;
-  const initials = user.name.match(/\S+/gu)?.slice(0, 2)
-    .map((word) => Array.from(word)[0]).join('').toLocaleUpperCase('ru') ?? '';
+  const initials = getUserInitials(user.name);
 
   function changeTheme(nextTheme: 'paper' | 'white') {
     setParams((current) => {
@@ -43,8 +43,6 @@ export function ProfilePage() {
       breadcrumb={'Настройки  /  Личный кабинет'}
       white={theme === 'white'}
       role={role}
-      accountInitials={initials}
-      onSignOut={signOut}
     >
       <div className={styles.title}>
         <h1>Личный кабинет</h1>

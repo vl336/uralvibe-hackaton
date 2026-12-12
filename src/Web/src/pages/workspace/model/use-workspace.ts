@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import {
   getConversation,
@@ -29,6 +29,11 @@ export function useWorkspace() {
   const [params, setParams] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
+  const latestLocation = useRef(location);
+
+  useLayoutEffect(() => {
+    latestLocation.current = location;
+  }, [location]);
 
   const white = params.get('theme') === 'white';
   const urlConversationId = params.get('conversationId');
@@ -253,16 +258,13 @@ export function useWorkspace() {
               }
             }
           }
-          setParams(
-            (current) => {
-              const next = new URLSearchParams(current);
-              next.set('conversationId', completed.conversationId);
-              if (completed.reportId) next.set('reportId', completed.reportId);
-              else next.delete('reportId');
-              return next;
-            },
-            { replace: true },
-          );
+          if (controller.signal.aborted) return;
+          const { pathname, search, hash } = latestLocation.current;
+          const next = new URLSearchParams(search);
+          next.set('conversationId', completed.conversationId);
+          if (completed.reportId) next.set('reportId', completed.reportId);
+          else next.delete('reportId');
+          void navigate({ pathname, search: next.toString(), hash }, { replace: true });
         }
       } catch (err) {
         if (controller.signal.aborted && !completedResult) {
@@ -281,7 +283,7 @@ export function useWorkspace() {
         }
       }
     },
-    [clearReport, conversationId, getAccessToken, loadConversationHistory, loadReportById, setParams],
+    [clearReport, conversationId, getAccessToken, loadConversationHistory, loadReportById, navigate],
   );
 
   useEffect(() => {
@@ -292,11 +294,8 @@ export function useWorkspace() {
     if (initialQuestion && consumedInitialKeyRef.current !== location.key) {
       consumedInitialKeyRef.current = location.key;
       const targetId = urlConversationId || conversationId;
-      void sendMessage(initialQuestion, targetId).then(() => {
-        if (!controller.signal.aborted) {
-          navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
-        }
-      });
+      void navigate({ pathname: location.pathname, search: location.search, hash: location.hash }, { replace: true });
+      void sendMessage(initialQuestion, targetId);
       return () => {
         controller.abort();
         streamAbortRef.current?.abort();
@@ -415,17 +414,6 @@ export function useWorkspace() {
     suggestedTitle ??
     'Новый отчёт';
 
-  const toggleTheme = useCallback(() => {
-    setParams(
-      (current) => {
-        const next = new URLSearchParams(current);
-        next.set('theme', white ? 'paper' : 'white');
-        return next;
-      },
-      { replace: true },
-    );
-  }, [setParams, white]);
-
   return {
     white,
     conversationId,
@@ -473,6 +461,5 @@ export function useWorkspace() {
         rows: filteredRows,
         onNotice: setNotice,
       }),
-    toggleTheme,
   };
 }
