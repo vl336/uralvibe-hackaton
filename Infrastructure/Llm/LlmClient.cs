@@ -1,7 +1,9 @@
+using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Text;
 using HrAssistant.Features.Common.Contracts;
 using HrAssistant.Features.Common.Exceptions;
+using HrAssistant.Features.Common.Telemetry;
 using OpenAI.Chat;
 
 namespace HrAssistant.Infrastructure.Llm;
@@ -13,8 +15,12 @@ internal sealed class LlmClient(ChatClient? chatClient, string model, int maxOut
     public async IAsyncEnumerable<LlmStreamUpdate> StreamAsync(
         IReadOnlyList<ChatMessage> messages,
         IReadOnlyList<ChatTool> tools,
+        ActivityContext traceContext,
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
+        using var trace = AgentTrace.Start("openai.chat", "generation", traceContext, cancellationToken);
+        trace?.SetTag("gen_ai.request.model", Model);
+
         if (chatClient is null)
         {
             throw new AgentException(
@@ -44,6 +50,12 @@ internal sealed class LlmClient(ChatClient? chatClient, string model, int maxOut
         {
             var update = stream.Current;
             finishReason = update.FinishReason ?? finishReason;
+            if (trace is not null && update.Usage is { } usage)
+            {
+                trace.SetTag("gen_ai.usage.input_tokens", usage.InputTokenCount);
+                trace.SetTag("gen_ai.usage.output_tokens", usage.OutputTokenCount);
+            }
+
             foreach (var toolCall in update.ToolCallUpdates)
             {
                 if (!toolCalls.TryGetValue(toolCall.Index, out var builder))
@@ -65,7 +77,9 @@ internal sealed class LlmClient(ChatClient? chatClient, string model, int maxOut
             }
         }
 
-        yield return CompleteTurn(text.ToString(), finishReason, toolCalls.Values);
+        var turn = CompleteTurn(text.ToString(), finishReason, toolCalls.Values);
+        trace?.Complete();
+        yield return turn;
     }
 
     private static async ValueTask<bool> ReadNextAsync(

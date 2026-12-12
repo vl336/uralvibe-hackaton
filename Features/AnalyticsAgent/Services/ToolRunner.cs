@@ -1,5 +1,7 @@
+using System.Diagnostics;
 using System.Text.Json;
 using HrAssistant.Features.AnalyticsAgent.Models;
+using HrAssistant.Features.Common.Telemetry;
 using OpenAI.Chat;
 
 namespace HrAssistant.Features.AnalyticsAgent.Services;
@@ -9,11 +11,15 @@ internal sealed class ToolRunner(ToolRegistry registry)
     public async Task<ToolRunResult> RunAsync(
         ChatToolCall call,
         ToolExecutionContext context,
+        ActivityContext traceContext,
         CancellationToken cancellationToken)
     {
         var tool = registry.Find(call.FunctionName);
+        var toolName = tool?.Function.Name ?? "unknown_tool";
+        using var trace = AgentTrace.Start(toolName, "tool", traceContext, cancellationToken);
         var result = await InvokeAsync(tool, call, context, cancellationToken);
         var message = ChatMessage.CreateToolMessage(call.Id, JsonSerializer.Serialize(result.Payload));
+        trace?.Complete(result.Succeeded);
         return new ToolRunResult(message, result.DataSet, result.Clarification, result.Succeeded);
     }
 

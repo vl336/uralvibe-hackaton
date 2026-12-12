@@ -4,6 +4,7 @@ using HrAssistant.Features.AnalyticsAgent.Constants;
 using HrAssistant.Features.AnalyticsAgent.Models;
 using HrAssistant.Features.Common.Contracts;
 using HrAssistant.Features.Common.Exceptions;
+using HrAssistant.Features.Common.Telemetry;
 using Microsoft.Extensions.Options;
 using OpenAI.Chat;
 
@@ -40,6 +41,8 @@ internal sealed class AgentCore(
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(config.MaxAgentDurationSeconds));
+        using var trace = AgentTrace.StartAgent(cancellationToken);
+        var traceContext = trace?.Context ?? default;
 
         var context = new ToolExecutionContext();
         var messages = CreateMessages(question, history);
@@ -50,7 +53,7 @@ internal sealed class AgentCore(
         {
             var tools = toolRegistry.GetDefinitions(context.Schema is not null);
             LlmTurn? turn = null;
-            await foreach (var update in llmClient.StreamAsync(messages, tools, timeout.Token))
+            await foreach (var update in llmClient.StreamAsync(messages, tools, traceContext, timeout.Token))
             {
                 switch (update)
                 {
@@ -70,6 +73,7 @@ internal sealed class AgentCore(
 
             if (turn.ToolMessage is not { } toolMessage)
             {
+                trace?.Complete();
                 yield return Complete(turn.Text.Trim(), false, dataSets);
                 yield break;
             }
@@ -82,11 +86,13 @@ internal sealed class AgentCore(
             {
                 timeout.Token.ThrowIfCancellationRequested();
                 yield return new AgentToolStarted(call.Id, call.FunctionName);
-                var result = await toolRunner.RunAsync(call, context, timeout.Token);
+                var result = await toolRunner.RunAsync(call, context, traceContext, timeout.Token);
                 yield return new AgentToolCompleted(call.Id, call.FunctionName, result.Succeeded);
 
                 if (result.Clarification is { } clarification)
                 {
+                    trace?.SetTag("langfuse.observation.metadata.needs_clarification", true);
+                    trace?.Complete();
                     yield return Complete(clarification, true, dataSets);
                     yield break;
                 }
