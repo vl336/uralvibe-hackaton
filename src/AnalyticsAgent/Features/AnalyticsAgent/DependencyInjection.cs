@@ -31,6 +31,7 @@ public static class DependencyInjection
         services.AddScoped<IAnalyticsQueryRunner, AnalyticsQueryRunner>();
         services.AddSingleton<SemanticTools>();
         services.AddSingleton<QueryAnalyticsTool>();
+        services.AddSingleton<TypicalAnalyticsTools>();
         services.AddSingleton<ToolRegistry>(ToolConfigurator.CreateRegistry);
         services.AddSingleton(provider =>
         {
