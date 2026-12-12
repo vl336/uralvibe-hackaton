@@ -1,5 +1,6 @@
 import { useId, useState } from 'react';
 import { Link } from 'react-router';
+import { useAuth } from '@/features/auth';
 import lock from '@/shared/assets/icons/lock.svg';
 import report from '@/shared/assets/icons/report.svg';
 import grain from '@/shared/styles/page-grain.module.css';
@@ -15,7 +16,7 @@ const items = [
   { section: 'workspace', title: 'Главная', icon: home, pathname: '/' },
   { section: 'dialogs', title: 'Диалоги', icon: message, pathname: '/dialogs' },
   { section: 'reports', title: 'Отчёты', icon: report, pathname: '/reports' },
-  { section: 'access', title: 'Права доступа', icon: lock, pathname: '/access' },
+  { section: 'access', title: 'Роли и доступы', icon: lock, pathname: '/access' },
   { section: 'settings', title: 'Настройки', icon: settings, pathname: '/settings' },
 ] as const;
 
@@ -36,9 +37,11 @@ function readExpanded() {
 }
 
 export function SectionSidebar({ section, white, role }: Props) {
+  const { user } = useAuth();
   const [expanded, setExpanded] = useState(readExpanded);
   const navigationId = useId();
   const search = white ? '?theme=white' : '';
+  const visibleItems = items.filter((item) => item.section !== 'access' || user?.role === 'ADMIN');
 
   function toggleExpanded() {
     setExpanded(!expanded);
@@ -66,7 +69,7 @@ export function SectionSidebar({ section, white, role }: Props) {
         <img className={styles.arrow} alt="" src={chevron} />
       </button>
       <nav className={styles.navigation} id={navigationId} aria-label="Навигация Metron">
-        {items.map((item) => (
+        {visibleItems.map((item) => (
           <Link
             key={item.section}
             className={styles.link}

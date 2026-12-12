@@ -1,0 +1,26 @@
+.card {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  gap: 14px;
+  padding: 23px;
+  margin: 0;
+  border: 1px solid transparent;
+  border-radius: 8px;
+}
+
+.card h2 { margin: 0; font: 400 25px/1.2 var(--font-heading); }
+.card:where([data-theme='white'] *) { background: var(--surface-card); border-color: var(--border-card); }
+.paper { position: absolute; z-index: -1; inset: -2px -4px -6px; opacity: var(--appearance-paper-grain); pointer-events: none; }
+.paper img { display: block; inline-size: 100%; block-size: 100%; }
+.fields { display: grid; gap: 14px; margin: 0; }
+.field + .field { padding-block-start: 14px; border-block-start: 1px solid var(--border-default); }
+.field dt { margin-block-end: 4px; color: var(--text-secondary); font-size: 13px; }
+.field dd { margin: 0; font-size: 15px; overflow-wrap: anywhere; }
+.field ul { margin: 0; padding-inline-start: 18px; }
+.field li + li { margin-block-start: 4px; }
+.status { margin: 0; color: var(--text-secondary); font-size: 14px; }
+
+@media (max-width: 700px) {
+  .card { padding: 17px; }
+}

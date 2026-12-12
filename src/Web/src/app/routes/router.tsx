@@ -20,16 +20,22 @@ function SessionLoading() {
 function ProtectedRoute({
   loginHref,
   children,
+  adminOnly = false,
 }: {
   loginHref: string;
   children: ReactNode;
+  adminOnly?: boolean;
 }) {
-  const { status } = useAuth();
+  const { status, user } = useAuth();
+  const { search } = useLocation();
   if (status === 'loading') {
     return <SessionLoading />;
   }
   if (status === 'unauthenticated') {
     return <Navigate to={loginHref} replace />;
+  }
+  if (adminOnly && user?.role !== 'ADMIN') {
+    return <Navigate to={{ pathname: '/settings', search }} replace />;
   }
   return <>{children}</>;
 }
@@ -106,7 +112,7 @@ export function AppRouter() {
           }
         />
         <Route path="/settings" element={<ProtectedRoute loginHref={loginHref}><ProfilePage /></ProtectedRoute>} />
-        <Route path="/access" element={<ProtectedRoute loginHref={loginHref}><AccessPage /></ProtectedRoute>} />
+        <Route path="/access" element={<ProtectedRoute loginHref={loginHref} adminOnly><AccessPage /></ProtectedRoute>} />
         <Route path="/reports" element={<ProtectedRoute loginHref={loginHref}><ReportsPage /></ProtectedRoute>} />
         <Route path="/export" element={<main><ResultExport /></main>} />
         <Route path="*" element={<Navigate to={homeHref} replace />} />

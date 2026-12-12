@@ -2,74 +2,75 @@ import { useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { getUserRoleLabel } from '@/entities/user';
 import { useAuth } from '@/features/auth';
+import { Button } from '@/shared/ui/button/Button';
 import { AppSectionLayout } from '@/widgets/app-section-layout';
-import paper from '../../assets/access-paper.png';
+import type { AccessAssignment } from '../../api/admin-access-api';
+import rolesPaper from '../../assets/roles-paper.png';
+import { useAdminAccess } from '../../model/use-admin-access';
+import { AccessEditor } from '../access-editor/AccessEditor';
+import { AccessSection } from '../access-section/AccessSection';
+import { AccessUsers } from '../access-users/AccessUsers';
 import styles from './AccessPage.module.css';
 
-const permissionLabels = new Map([
-  ['access.roles.manage', 'Управление ролями'],
-  ['analytics.execute', 'Запуск аналитики'],
-  ['reports.share', 'Предоставление доступа к отчётам'],
+const roleDescriptions = new Map([
+  ['HR', 'Аналитика по всей компании или по назначенным подразделениям.'],
+  ['MANAGER', 'Аналитика по назначенным подразделениям. Можно включить дочерние подразделения.'],
+  ['ADMIN', 'Управление ролями и назначениями.'],
+  ['MEMBER', 'Доступ к личному кабинету.'],
 ]);
 
 export function AccessPage() {
-  const { user } = useAuth();
   const [params] = useSearchParams();
-  const [notice, setNotice] = useState('');
+  const { user } = useAuth();
+  const { data, error, retry, save } = useAdminAccess();
+  const [selectedId, setSelectedId] = useState('');
+  const [saving, setSaving] = useState(false);
+  const white = params.get('theme') === 'white';
+  const selected = data?.users.find(({ id }) => id === selectedId) ?? data?.users[0];
+
   if (!user) return null;
 
-  const role = getUserRoleLabel(user.role);
-  const access = user.access;
+  async function saveSelected(assignment: AccessAssignment) {
+    if (!selected || saving) return;
+    setSaving(true);
+    try {
+      await save(selected.id, assignment);
+      if (selected.id === user?.id && assignment.roleCode !== user.role) {
+        window.location.replace(white ? '/settings?theme=white' : '/settings');
+      }
+    } finally {
+      setSaving(false);
+    }
+  }
 
   return (
-    <AppSectionLayout
-      section="access"
-      breadcrumb="Права доступа"
-      white={params.get('theme') === 'white'}
-      role={role}
-      notice={notice}
-      onDismissNotice={() => setNotice('')}
-      onNotifications={() => setNotice('Уведомления пока недоступны.')}
-    >
+    <AppSectionLayout section="access" breadcrumb="Роли и доступы" white={white} role={getUserRoleLabel(user.role)}>
       <header className={styles.title}>
-        <h1>Мои права доступа</h1>
+        <h1>Роли и доступы</h1>
+        <p>Управляйте тем, какие кадровые данные агент может читать от имени пользователя.</p>
       </header>
-      <section className={styles.card} aria-label="Доступы аккаунта">
-        <div className={styles.paper} aria-hidden="true"><img src={paper} alt="" /></div>
-        <dl className={styles.fields}>
-          <div className={styles.field}>
-            <dt>Роль</dt>
-            <dd>{role}</dd>
+      {error ? (
+        <div className={styles.status} role="alert">
+          <span>{error}</span>
+          <Button variant="secondary" onClick={retry}>Повторить</Button>
+        </div>
+      ) : data ? (
+        <div className={styles.layout}>
+          <div className={styles.directory}>
+            <AccessUsers users={data.users} roles={data.roles} disabled={saving}
+              selectedId={selected?.id} onSelect={setSelectedId} />
+            <AccessSection paper={rolesPaper}>
+              <h2>Права по ролям</h2>
+              <dl className={styles.roles}>
+                {data.roles.map(({ code, name }) => (
+                  <div key={code}><dt>{name}</dt><dd>{roleDescriptions.get(code)}</dd></div>
+                ))}
+              </dl>
+            </AccessSection>
           </div>
-          {access && (
-            <>
-              <div className={styles.field}>
-                <dt>Разрешения</dt>
-                <dd>
-                  {access.permissions.length > 0 ? (
-                    <ul>{access.permissions.map((permission) => (
-                      <li key={permission}>{permissionLabels.get(permission) ?? permission}</li>
-                    ))}</ul>
-                  ) : 'Разрешения не назначены'}
-                </dd>
-              </div>
-              <div className={styles.field}>
-                <dt>Доступные подразделения</dt>
-                <dd>
-                  {access.allOrganizations ? 'Все подразделения' : access.organizationScopes.length > 0 ? (
-                    <ul>{access.organizationScopes.map(({ organizationUnitId, includeChildren }) => (
-                      <li key={organizationUnitId}>
-                        Подразделение №{organizationUnitId}{includeChildren && ' и его дочерние подразделения'}
-                      </li>
-                    ))}</ul>
-                  ) : 'Доступ к подразделениям не предоставлен'}
-                </dd>
-              </div>
-            </>
-          )}
-        </dl>
-        {!access && <p className={styles.status} role="status">Сведения о разрешениях и подразделениях недоступны.</p>}
-      </section>
+          {selected && <AccessEditor key={selected.id} user={selected} roles={data.roles} saving={saving} onSave={saveSelected} />}
+        </div>
+      ) : <p className={styles.status} role="status">Загружаем пользователей и роли…</p>}
     </AppSectionLayout>
   );
 }

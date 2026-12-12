@@ -1,0 +1,13 @@
+.card {
+  position: relative;
+  isolation: isolate;
+  min-inline-size: 0;
+  padding: 22px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+}
+
+[data-theme='white'] .card { background: var(--surface-card); border-color: var(--border-card); }
+.paper { position: absolute; z-index: -1; inset: -2px -3px -5px; inline-size: calc(100% + 6px); block-size: calc(100% + 7px); pointer-events: none; }
+[data-theme='white'] .paper { display: none; }
+.card h2 { margin: 0; font: 400 26px/1.2 var(--font-heading); }

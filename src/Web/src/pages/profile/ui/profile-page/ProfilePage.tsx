@@ -2,6 +2,7 @@ import { useSearchParams } from 'react-router';
 import { getUserInitials, getUserRoleLabel } from '@/entities/user';
 import { useAuth } from '@/features/auth';
 import { AppSectionLayout } from '@/widgets/app-section-layout';
+import { ProfileAccess } from '../profile-access/ProfileAccess';
 import { ProfileAppearance } from '../profile-appearance/ProfileAppearance';
 import { ProfileDetails } from '../profile-details/ProfileDetails';
 import { ProfileSession } from '../profile-session/ProfileSession';
@@ -44,6 +45,7 @@ export function ProfilePage() {
         <ProfileDetails key={user.id} name={user.name} email={user.email} role={role}
           initials={initials} onChangeName={changeName} />
         <ProfileAppearance theme={theme} onTheme={changeTheme} />
+        <ProfileAccess user={user} />
         <ProfileSession onSignOut={signOut} />
       </div>
     </AppSectionLayout>
