@@ -3,11 +3,11 @@
 Фронтенд Metron расположен в [src/Web](../../src/Web). На текущем этапе в проекте есть React/Vite, точка входа, стартовая страница и общие CSS-токены. План ниже задаёт размещение будущих сценариев, которые добавляются по мере реализации.
 
 ## Стек
-- React, TypeScript strict и Vite. Команды запуска и сборки в [README](../../README.md#локальный-запуск).
+- Текущий стек — React, TypeScript strict, Vite и pnpm. Команды запуска и сборки в [README](../../README.md#локальный-запуск).
 - CSS Modules + CSS Variables; если уже есть Tailwind, сохранить единую систему стилей.
-- Recharts + совместимый react-is, Lucide React, React Router (при нескольких маршрутах).
-- Zod для валидации API, TanStack Query для серверных данных при интеграции.
-- ESLint, Prettier, Steiger, Vitest + Testing Library при поддержке среды.
+- По мере реализации подключать Recharts с совместимым `react-is`, Lucide React и React Router при нескольких маршрутах.
+- При интеграции использовать Zod для валидации API. TanStack Query подключать, когда сценариям требуется управление серверными данными.
+- Инструменты линтинга, проверки FSD и тестирования добавлять по задаче. Текущие проверки перечислены в [workflow.md](workflow.md).
 - Не менять рабочую сборку, package manager и lockfile без причины; не добавлять Redux, Zustand, Next.js и лишние зависимости.
 
 ## FSD
