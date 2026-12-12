@@ -489,6 +489,7 @@ public sealed partial class ChatsAndReportsEndToEndTests : IAsyncLifetime
                 {
                     ["ConnectionStrings:Application"] = environment == "Development" ? "" : connection.ConnectionString,
                     ["Identity:Issuer"] = "metron-test",
+                    ["Usage:Judge:Enabled"] = "false",
                     ["Identity:Audience"] = "metron-test",
                     ["Identity:SigningKey"] = TestSigningKey,
                     ["Identity:AllowedOrigins:0"] = "https://localhost:5173"

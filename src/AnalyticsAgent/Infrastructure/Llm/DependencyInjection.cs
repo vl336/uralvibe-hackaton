@@ -11,7 +11,7 @@ using SdkOpenAIClient = OpenAI.OpenAIClient;
 
 namespace HrAssistant.Infrastructure.Llm;
 
-internal static class DependencyInjection
+public static class DependencyInjection
 {
     internal static IServiceCollection AddLlmClient(this IServiceCollection services, string sectionName)
     {
@@ -47,7 +47,7 @@ internal static class DependencyInjection
         });
     }
 
-    internal static IServiceCollection AddJudgeClient(this IServiceCollection services)
+    public static IServiceCollection AddJudgeClient(this IServiceCollection services)
     {
         services.AddOptions<JudgeConfig>().BindConfiguration("Evaluations");
         return services.AddSingleton<IJudgeClient>(provider =>

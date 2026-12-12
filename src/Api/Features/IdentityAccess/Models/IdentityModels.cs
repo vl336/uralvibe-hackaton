@@ -5,6 +5,9 @@ namespace HrAssistant.Features.IdentityAccess.Models;
 
 internal sealed record AccountProfile(Guid Id, string Email, string Name, string Role, AnalyticsAccess Access)
 {
+    public bool CanViewUsage => Role == AccessRoleCatalog.HrRoleCode
+        && Access.IsAllowed && Access.AllOrganizations && Access.Grants.Count == 0;
+
     public IReadOnlyList<string> Permissions => Role switch
     {
         AccessRoleCatalog.AdminRoleCode => [AccessRoleCatalog.ManageRoles],

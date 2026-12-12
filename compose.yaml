@@ -47,6 +47,8 @@ services:
       AnalyticsAgent__Pricing__InputPerMillion: ${AnalyticsAgent__Pricing__InputPerMillion:-}
       AnalyticsAgent__Pricing__OutputPerMillion: ${AnalyticsAgent__Pricing__OutputPerMillion:-}
       AnalyticsAgent__Pricing__LimitPerQuestion: ${AnalyticsAgent__Pricing__LimitPerQuestion:-}
+      Usage__Judge__Enabled: ${Usage__Judge__Enabled:-true}
+      Usage__Judge__MaxCallsPerDay: ${Usage__Judge__MaxCallsPerDay:-200}
       Speech__ApiKey: ${Speech__ApiKey:-}
       Speech__FolderId: ${Speech__FolderId:-}
       Identity__SigningKey: ${Identity__SigningKey:-}

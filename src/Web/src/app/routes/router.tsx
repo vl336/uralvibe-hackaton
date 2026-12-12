@@ -7,6 +7,7 @@ import { LoginPage } from '@/pages/login';
 import { ProfilePage } from '@/pages/profile';
 import { RegistrationPage } from '@/pages/registration';
 import { ReportsPage } from '@/pages/reports';
+import { UsagePage } from '@/pages/usage';
 import { WorkspacePage } from '@/pages/workspace';
 
 function SessionLoading() {
@@ -94,6 +95,7 @@ export function AppRouter() {
         />
         <Route path="/settings" element={<ProtectedRoute loginHref={loginHref}><ProfilePage /></ProtectedRoute>} />
         <Route path="/reports" element={<ProtectedRoute loginHref={loginHref}><ReportsPage /></ProtectedRoute>} />
+        <Route path="/usage" element={<ProtectedRoute loginHref={loginHref}><UsagePage /></ProtectedRoute>} />
         <Route path="/export" element={<main><ResultExport /></main>} />
         <Route path="*" element={<Navigate to={homeHref} replace />} />
       </Routes>

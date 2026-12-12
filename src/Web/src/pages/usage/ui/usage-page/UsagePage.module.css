@@ -1,0 +1,74 @@
+.page {
+  container-type: inline-size;
+  display: grid;
+  gap: 20px;
+  margin-block-start: 20px;
+  max-inline-size: 1340px;
+  font-variant-numeric: tabular-nums;
+}
+
+.heading, .actions, .state {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.heading { min-block-size: 78px; }
+.heading h1 { margin: 0; font: 400 34px/1.2 var(--font-heading); }
+.heading p { margin: 6px 0 0; color: var(--text-secondary); font-size: 14px; }
+.actions { gap: 12px; }
+.actions fieldset { inline-size: auto; }
+
+.highlights, .charts > section, .state {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 22px 24px;
+  border: 1px solid var(--border-card);
+  border-radius: var(--chart-radius);
+  background-color: var(--surface-card);
+}
+
+.highlights {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.highlights div + div { border-inline-start: 1px solid var(--border-default); padding-inline-start: 28px; }
+.highlights dt { font-size: 14px; font-weight: 500; }
+.highlights dd { margin: 6px 0 0; font: 500 38px/1.15 var(--font-heading); overflow-wrap: anywhere; }
+.highlights div:first-child dd:first-of-type { color: var(--accent-primary); }
+
+.charts {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(310px, 1fr);
+  gap: 20px;
+}
+
+.charts h2 { margin: 0; font: 500 var(--chart-title-size)/1.3 var(--chart-heading-font); }
+.charts p, .highlights dd + dd {
+  margin: 6px 0 0;
+  color: var(--chart-muted);
+  font: 400 var(--chart-label-size)/1.45 var(--chart-font);
+}
+
+.state { min-block-size: 120px; justify-content: center; text-align: center; font-size: 15px; }
+
+@container (max-width: 700px) {
+  .charts { grid-template-columns: minmax(0, 1fr); }
+  .charts > section, .highlights { padding: 16px; }
+  .highlights { gap: 12px; }
+  .highlights div + div { padding-inline-start: 12px; }
+  .highlights dd { font-size: 28px; }
+  .heading h1 { font-size: 29px; }
+}
+
+@container (max-width: 520px) {
+  .highlights { grid-template-columns: minmax(0, 1fr); }
+  .highlights div { display: grid; align-items: center; grid-template-columns: 1fr auto; gap: 3px 8px; }
+  .highlights div + div { padding: 12px 0 0; border: 0; border-block-start: 1px solid var(--border-card); }
+  .highlights dd:first-of-type { grid-column: 2; grid-row: 1 / 3; margin: 0; }
+  .highlights dd + dd { margin: 0; }
+}

@@ -20,4 +20,9 @@ public sealed class AnalyticsRun
     public decimal? CostLimit { get; set; }
     public long? DurationMs { get; set; }
     public string? TypicalQuestionId { get; set; }
+    public string? Topic { get; set; }
+    public int JudgeCalls { get; set; }
+    public DateTimeOffset? JudgeStartedAt { get; set; }
+    public DateTimeOffset? JudgeFinishedAt { get; set; }
+    public bool? IsCorrect { get; set; }
 }

@@ -135,13 +135,14 @@ internal sealed class ConversationRepository(
     }
 
     public async Task<AnalyticsRun> StartRunAsync(
-        Conversation conversation, DateTimeOffset startedAt, string? typicalId, CancellationToken cancellationToken)
+        Conversation conversation, DateTimeOffset startedAt, string? typicalId, string topic, CancellationToken cancellationToken)
     {
         var run = new AnalyticsRun
         {
             Id = $"run_{Guid.NewGuid():N}",
             ConversationId = conversation.Id,
             Status = "running",
+            Topic = topic,
             StartedAt = startedAt,
             TypicalQuestionId = typicalId
         };
