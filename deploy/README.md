@@ -1,6 +1,6 @@
 # Тестовый деплой HR Assistant в Yandex Cloud
 
-На VM `89.169.151.14` Docker Compose запускает Caddy и API. Caddy отдаёт Vite SPA и передаёт `/api/*` на `api:8080` с исходным путём. Ответы `text/event-stream` передаются по мере поступления. Caddy слушает TCP 80 и 443, получает и обновляет сертификат Let's Encrypt и перенаправляет HTTP на HTTPS. Для публичного IP используется [профиль сертификата `shortlived`](https://letsencrypt.org/docs/profiles/). Хранилище сертификатов находится в томе `caddy_data`.
+На VM `89.169.151.14` Docker Compose запускает Caddy, API и Redis для кэша ответов. Redis доступен по адресу `answer-cache:6379` только внутри сети `cache`. Caddy отдаёт Vite SPA и передаёт `/api/*` на `api:8080` с исходным путём. Ответы `text/event-stream` передаются по мере поступления. Caddy слушает TCP 80 и 443, получает и обновляет сертификат Let's Encrypt и перенаправляет HTTP на HTTPS. Для публичного IP используется [профиль сертификата `shortlived`](https://letsencrypt.org/docs/profiles/). Хранилище сертификатов находится в томе `caddy_data`.
 
 API использует `hr_app` на Yandex Managed PostgreSQL. Аналитический агент читает `Data/hr_synthetic.sqlite`, включённый в образ API, и обращается к DeepSeek через Yandex AI Studio.
 
@@ -30,6 +30,8 @@ sudo install -D -o root -g root -m 0755 release.sh /usr/local/libexec/metron-rel
 sudo visudo -f /etc/sudoers.d/metron-deploy
 ```
 
+При обновлении действующей VM повторите команду `sudo install` с актуальным `release.sh` до первого выпуска с Redis. CI передаёт только Compose и идентификатор выпуска с данными для доступа к реестру. Предыдущий скрипт с `--pull never` не загрузит образ Redis. Новая версия до миграций скачивает отсутствующий образ из Docker Hub, затем ждёт готовности всех сервисов. Старые Compose-файлы без `answer-cache` поддерживаются.
+
 Строка для `sudoers` разрешает скрипт без аргументов:
 
 ```text
@@ -43,6 +45,8 @@ restrict,command="/usr/bin/sudo -n -H -u tima -- /usr/local/libexec/metron-relea
 ```
 
 ### Первый запуск и откат
+
+Проверка `bash tests/deploy/release-smoke.sh` из корня репозитория выполняет восемь сценариев выпуска и отката с подменой Docker и HTTP. Она запускается в CI до проверки Compose и не требует подключения к VM.
 
 1. Откройте PR в `master` и проверьте задания `check` в разделе **CI/CD**. После слияния дождитесь завершения `check` и `publish` для push в `master`.
 2. Откройте **CI/CD → Metron Deploy → Запустить workflow**, выберите `master` и передайте полный SHA из успешного `publish`. Workflow проверяет, что коммит входит в историю `master`. VM скачивает оба образа и сверяет их SHA и отпечаток переданного Compose-файла с метками, записанными при публикации.
@@ -103,6 +107,8 @@ nano .env
 
 Заполните `.env` по образцу [.env.example](../.env.example). Укажите `PUBLIC_HOST=89.169.151.14` или домен, который указывает на VM. Значение задаётся без схемы, порта и пути. Compose использует этот хост и для Caddy, и для разрешённого Origin `https://<PUBLIC_HOST>`. Для ACME порты 80 и 443 должны быть доступны извне. Задайте выпущенный `IMAGE_TAG`, `Identity__SigningKey`, обе строки подключения к `hr_app` и `AnalyticsAgent__OpenAIApiKey` для чата. Оставьте `SSL Mode=VerifyFull` и `Root Certificate=/etc/metron/postgresql-ca.pem` в обеих строках. 6432 — порт подключения к кластеру. Подключение мигратора должно иметь право создавать и изменять таблицы. Для первого теста обе строки используют имеющегося владельца `hr_app_user`.
 
+Для Yandex AI Studio и DeepSeek V4.1 Flash оставьте ставки в `AnalyticsAgent__Pricing__*` пустыми для автоматического расчёта в рублях. Если организаторы установили бюджет, укажите его в `AnalyticsAgent__Pricing__LimitPerQuestion`. Для другой модели заполните [ставки и единицу тарифа](../docs/engineering/answer-usage.md). Для отключения фоновых оценок задайте `Usage__Judge__Enabled=false`.
+
 С рабочей машины передайте короткоживущий IAM-токен через SSH на stdin. Временный каталог Docker удаляется после `pull`. При отсутствии ключа DeepSeek можно проверить веб и health endpoints. JWT-ключ обязателен для старта API.
 
 ```powershell
@@ -117,9 +123,10 @@ yc iam create-token | ssh tima@89.169.151.14 'set -eu; cd ~/metron; export DOCKE
 cd ~/metron
 docker compose --profile migration config --quiet
 docker compose run --rm --no-deps migrate
-docker compose up -d --wait --wait-timeout 90 api caddy
+docker compose up -d --wait --wait-timeout 90 answer-cache api caddy
 docker compose ps
-docker compose logs --tail=80 api caddy
+docker compose exec -T answer-cache redis-cli ping
+docker compose logs --tail=80 api caddy answer-cache
 ```
 
 Сверьте в `public.changelog` версии и `success`. Проверьте таблицы `user_accounts`, `refresh_sessions`, `access_roles`, `conversations` и `reports`. При ошибке миграции остановитесь до обновления API.
@@ -133,6 +140,8 @@ curl -fsS https://89.169.151.14/api/health/ready
 ```
 
 Первый HTTP-запрос должен вернуть перенаправление на HTTPS. Если HTTPS ещё не отвечает, проверьте выдачу сертификата в `docker compose logs caddy`. Readiness проверяет подключение к PostgreSQL. По HTTPS проверьте login, refresh и SSE с тестовым пользователем, которому выданы права на аналитику. Refresh-cookie требует `Secure`, `HttpOnly`, `SameSite=Strict` и префикс `__Host-`.
+
+Для Redis ожидается `PONG`. Проверка /ready охватывает PostgreSQL. Отправьте типовой вопрос дважды через [Measure-Chat.ps1](../docs/engineering/chat-timing.md) с `-CaseIds Q01,Q01`. При первом ответе до заполнения кэша проверьте `usage.cost` и `usage.costUnit` в событии `completed`. При повторе ожидаются `cacheHit=true`, `usage.llmCalls=0`, `usage.cost=0`. Если модель не вернула статистику токенов, денежная оценка может быть недоступна.
 
 ## Повторный выпуск и откат
 

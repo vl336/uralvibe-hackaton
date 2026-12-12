@@ -33,6 +33,9 @@ services:
 
   api:
     image: cr.yandex/crp5ukhktlta2pea27an/metron-api:${IMAGE_TAG:?Set IMAGE_TAG in .env}
+    depends_on:
+      answer-cache:
+        condition: service_started
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       ASPNETCORE_HTTP_PORTS: "8080"
