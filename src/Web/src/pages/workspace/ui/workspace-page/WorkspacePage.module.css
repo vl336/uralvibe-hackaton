@@ -15,7 +15,7 @@
 
 .workspace {
   --parameters-width: min(248px, 18vw);
-  --chat-width: clamp(270px, 24vw, 336px);
+  --workspace-column-gap: 14px;
   display: grid;
   grid-template:
     'header header header' minmax(36px, auto)
@@ -24,7 +24,7 @@
     / var(--parameters-width) minmax(0, 1fr) var(--chat-width);
   flex: 1;
   min-inline-size: 0;
-  column-gap: 14px;
+  column-gap: var(--workspace-column-gap);
   padding: 8px 28px 20px 20px;
 }
 
@@ -39,7 +39,7 @@
   padding: 3px 3px 6px;
 }
 .result { grid-area: result; display: grid; min-inline-size: 0; min-block-size: 0; margin-block-start: 10px; }
-.chat { grid-area: chat; display: grid; min-inline-size: 0; min-block-size: 0; }
+.chat { position: relative; grid-area: chat; display: grid; min-inline-size: 0; min-block-size: 0; }
 .chat[hidden], .parameters[hidden] { display: none; }
 .workspace[data-parameters='false'] .result { grid-column-start: 1; }
 .workspace[data-chat='false'] :is(.result, .toolbar) { grid-column-end: -1; }
