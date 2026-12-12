@@ -15,12 +15,12 @@ internal sealed class ReplaceRolePermissionsCommandValidator : AbstractValidator
             .NotNull()
             .Must(permissions => permissions.All(permission => AccessRoleCatalog.PermissionCodes.Contains(permission))
                 && permissions.Distinct(StringComparer.Ordinal).Count() == permissions.Count)
-            .Must((command, permissions) => AreAllowedPermissions(command.RoleCode, permissions))
+            .Must((command, permissions) => AreAllowedPermissions(command.RoleCode.Trim(), permissions))
             .WithMessage("Есть неизвестные или повторяющиеся разрешения.");
         RuleFor(command => command.DataGrants)
             .Cascade(CascadeMode.Stop)
             .NotNull()
-            .Must((command, grants) => AreAllowedGrants(command.RoleCode, grants))
+            .Must((command, grants) => AreAllowedGrants(command.RoleCode.Trim(), grants))
             .WithMessage("Этой роли нельзя назначать разрешения на HR-данные.")
             .Must(HaveUniqueSources)
             .WithMessage("Источник и операция должны быть уникальны.");
@@ -56,7 +56,7 @@ internal sealed class ReplaceRolePermissionsCommandValidator : AbstractValidator
     {
         if (roleCode.Equals(AccessRoleCatalog.AdminRoleCode, StringComparison.OrdinalIgnoreCase))
         {
-            return permissions.SequenceEqual(["access.roles.manage"]);
+            return permissions.SequenceEqual([AccessRoleCatalog.ManageRoles]);
         }
 
         if (roleCode.Equals(AccessRoleCatalog.MemberRoleCode, StringComparison.OrdinalIgnoreCase))
@@ -64,7 +64,7 @@ internal sealed class ReplaceRolePermissionsCommandValidator : AbstractValidator
             return permissions.Count == 0;
         }
 
-        return !permissions.Contains("access.roles.manage", StringComparer.Ordinal);
+        return !permissions.Contains(AccessRoleCatalog.ManageRoles, StringComparer.Ordinal);
     }
 
     private static bool AreAllowedGrants(string roleCode, IReadOnlyList<DataGrantDefinition> grants) =>

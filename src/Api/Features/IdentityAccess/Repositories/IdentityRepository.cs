@@ -1,5 +1,6 @@
 using HrAssistant.Data.Contexts;
 using HrAssistant.Data.Entities;
+using HrAssistant.Features.IdentityAccess.Helpers;
 using HrAssistant.Features.IdentityAccess.Models;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -28,11 +29,31 @@ internal sealed class IdentityRepository(HrAssistantDbContext dbContext) : IIden
         dbContext.UserAccounts.AsNoTracking().SingleOrDefaultAsync(
             account => account.Email.ToLower() == email.ToLower() && account.Status == "active", cancellationToken);
 
-    public Task<AccountProfile?> FindActiveProfileAsync(Guid userId, CancellationToken cancellationToken) =>
-        dbContext.UserAccounts.AsNoTracking()
-            .Where(account => account.Id == userId && account.Status == "active")
-            .Select(account => new AccountProfile(account.Id, account.Email, account.DisplayName, account.Role))
-            .SingleOrDefaultAsync(cancellationToken);
+    public async Task<AccountProfile?> FindActiveProfileAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        var profile = await (
+            from account in dbContext.UserAccounts.AsNoTracking()
+            where account.Id == userId && account.Status == "active"
+            join role in dbContext.AccessRoles on account.Role equals role.Code
+            join scope in dbContext.UserRoleScopes on account.Id equals scope.UserId into scopes
+            from scope in scopes.DefaultIfEmpty()
+            select new
+            {
+                account.Id, account.Email, account.DisplayName, account.Role,
+                role.Permissions, role.DataGrants,
+                AllOrganizations = (bool?)scope.AllOrganizations,
+                scope.OrganizationScopes
+            }).SingleOrDefaultAsync(cancellationToken);
+
+        if (profile is null)
+        {
+            return null;
+        }
+
+        var access = AnalyticsAccessResolver.Resolve(profile.Role, profile.Permissions, profile.DataGrants,
+            profile.AllOrganizations, profile.OrganizationScopes);
+        return new AccountProfile(profile.Id, profile.Email, profile.DisplayName, profile.Role, access);
+    }
 
     public async Task AddSessionAsync(
         UserAccount account, NewRefreshSession session, string? passwordHash, CancellationToken cancellationToken)
