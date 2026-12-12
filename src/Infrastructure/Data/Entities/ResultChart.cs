@@ -8,6 +8,8 @@ public sealed class ResultChart
 
     public required string DataSetId { get; set; }
 
+    public int? Position { get; set; }
+
     public required string ChartSpec { get; set; }
 
     public required string SourceId { get; set; }

@@ -1,3 +1,4 @@
+using HrAssistant.Api.Features.Common.Services;
 using HrAssistant.Features.IdentityAccess.Constants;
 using HrAssistant.Features.Reports.Commands;
 using HrAssistant.Features.Reports.DTOs.Requests;
@@ -12,6 +13,8 @@ namespace HrAssistant.Features.Reports.Controllers;
 
 [ApiController]
 [Authorize(Policy = IdentityPolicies.Analytics)]
+[ServiceFilter<LocalWorkspace>]
+[ResponseCache(Location = ResponseCacheLocation.None, NoStore = true)]
 [Route("api/reports")]
 [ProducesResponseType(StatusCodes.Status403Forbidden)]
 [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable)]
@@ -54,6 +57,7 @@ public sealed class ReportsController(ISender sender) : ControllerBase
     [ProducesResponseType<ReportSnapshotDto>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status502BadGateway)]
     public async Task<ActionResult<ReportSnapshotDto>> RefreshSnapshot(
         string reportId,

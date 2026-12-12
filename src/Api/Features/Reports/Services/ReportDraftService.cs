@@ -15,26 +15,20 @@ internal sealed class ReportDraftService(
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
-    public async Task<string?> CreateDraftFromRunAsync(
-        string conversationId,
+    public async Task<string?> CreateDraftAsync(
+        Guid conversationId,
         string runId,
         string ownerId,
         string resultId,
         string formattedAnswer,
         string? suggestedReportTitle,
-        AiAgentResult result,
         ChartSpec? primaryChartSpec,
-        QueryDataSet? primaryDataSet,
+        QueryDataSet dataSet,
         CancellationToken cancellationToken)
     {
-        if (result.NeedsClarification || result.DataSets.Count == 0)
-        {
-            return null;
-        }
-
         var existingId = await dbContext.Reports
             .AsNoTracking()
-            .Where(r => r.SourceRunId == runId)
+            .Where(r => r.ResultId == resultId)
             .Select(r => r.Id)
             .FirstOrDefaultAsync(cancellationToken);
 
@@ -43,14 +37,6 @@ internal sealed class ReportDraftService(
             return existingId;
         }
 
-        var targetDataSet = primaryDataSet
-            ?? result.DataSets.LastOrDefault(ds => ds.Rows.Count > 0)
-            ?? result.DataSets[^1];
-
-        var executedSql = !string.IsNullOrWhiteSpace(targetDataSet.Sql)
-            ? targetDataSet.Sql
-            : result.ExecutedSql.LastOrDefault() ?? string.Empty;
-
         var now = timeProvider.GetUtcNow();
         var reportId = $"rpt_{Guid.NewGuid():N}";
         var title = string.IsNullOrWhiteSpace(suggestedReportTitle)
@@ -58,9 +44,9 @@ internal sealed class ReportDraftService(
             : suggestedReportTitle.Trim();
 
         var viewConfig = new ReportViewConfig(
-            targetDataSet.DataSetId,
+            dataSet.DataSetId,
             "text",
-            targetDataSet.Columns,
+            dataSet.Columns,
             [],
             []);
 
@@ -69,10 +55,8 @@ internal sealed class ReportDraftService(
             : null;
 
         var dataScopeJson = JsonSerializer.Serialize(
-            new ReportDataScope(targetDataSet.SourceId, "synthetic"),
+            new ReportDataScope(dataSet.SourceId, "synthetic"),
             JsonOptions);
-
-        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
 
         var report = new Report
         {
@@ -98,9 +82,9 @@ internal sealed class ReportDraftService(
         {
             Id = $"tpl_{Guid.NewGuid():N}",
             ReportId = reportId,
-            DataSetId = targetDataSet.DataSetId,
-            SourceId = targetDataSet.SourceId,
-            Sql = executedSql,
+            DataSetId = dataSet.DataSetId,
+            SourceId = dataSet.SourceId,
+            Sql = dataSet.Sql,
             ChartSpec = chartSpecJson,
             CreatedAt = now
         };
@@ -110,10 +94,10 @@ internal sealed class ReportDraftService(
             Id = $"snp_{Guid.NewGuid():N}",
             ReportId = reportId,
             SnapshotNo = 1,
-            ColumnsJson = JsonSerializer.Serialize(targetDataSet.Columns, JsonOptions),
-            RowsJson = JsonSerializer.Serialize(targetDataSet.Rows, JsonOptions),
-            Truncated = targetDataSet.Truncated,
-            Sql = executedSql,
+            ColumnsJson = JsonSerializer.Serialize(dataSet.Columns, JsonOptions),
+            RowsJson = JsonSerializer.Serialize(dataSet.Rows, JsonOptions),
+            Truncated = dataSet.Truncated,
+            Sql = dataSet.Sql,
             CreatedAt = now
         };
 
@@ -121,20 +105,7 @@ internal sealed class ReportDraftService(
         dbContext.ReportTemplates.Add(template);
         dbContext.ReportSnapshots.Add(snapshot);
 
-        try
-        {
-            await dbContext.SaveChangesAsync(cancellationToken);
-            await transaction.CommitAsync(cancellationToken);
-            return reportId;
-        }
-        catch (DbUpdateException)
-        {
-            await transaction.RollbackAsync(cancellationToken);
-            return await dbContext.Reports
-                .AsNoTracking()
-                .Where(r => r.SourceRunId == runId)
-                .Select(r => r.Id)
-                .FirstOrDefaultAsync(cancellationToken);
-        }
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return reportId;
     }
 }

@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using HrAssistant.Api.Features.Common.Contracts;
 using HrAssistant.Api.Features.Common.Interfaces;
+using HrAssistant.Api.Features.Common.Services;
 using HrAssistant.Data.Contexts;
 using HrAssistant.Data.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -48,7 +49,9 @@ internal sealed class ReportRepository(
     public Task<ReportPanel?> FindPanelAsync(string reportId, string panelId, CancellationToken cancellationToken) =>
         db.ReportPanels.AsNoTracking()
             .SingleOrDefaultAsync(panel => panel.Id == panelId && panel.ReportId == reportId
-                && panel.Report != null && panel.Report.OwnerId == currentUser.UserId, cancellationToken);
+                && panel.Report != null
+                && (panel.Report.OwnerId == currentUser.UserId || panel.Report.OwnerId == LocalWorkspace.LegacyOwnerId),
+                cancellationToken);
 
     public async Task<ReportPanel?> AppendAsync(
         string reportId, SavedChart chart, CancellationToken cancellationToken)
@@ -59,11 +62,12 @@ internal sealed class ReportRepository(
         var report = db.Database.IsNpgsql()
             ? await db.Reports.FromSql($"""
                 SELECT * FROM public.reports
-                WHERE id = {reportId} AND owner_id = {ownerId}
+                WHERE id = {reportId} AND owner_id IN ({ownerId}, {LocalWorkspace.LegacyOwnerId})
                 FOR UPDATE
                 """).AsNoTracking().SingleOrDefaultAsync(cancellationToken)
             : await db.Reports.AsNoTracking()
-                .SingleOrDefaultAsync(r => r.Id == reportId && r.OwnerId == ownerId, cancellationToken);
+                .SingleOrDefaultAsync(r => r.Id == reportId
+                    && (r.OwnerId == ownerId || r.OwnerId == LocalWorkspace.LegacyOwnerId), cancellationToken);
 
         if (report is null)
         {

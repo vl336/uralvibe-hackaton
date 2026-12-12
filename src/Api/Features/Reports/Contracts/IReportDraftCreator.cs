@@ -5,15 +5,14 @@ namespace HrAssistant.Features.Reports.Contracts;
 
 public interface IReportDraftCreator
 {
-    Task<string?> CreateDraftFromRunAsync(
-        string conversationId,
+    Task<string?> CreateDraftAsync(
+        Guid conversationId,
         string runId,
         string ownerId,
         string resultId,
         string formattedAnswer,
         string? suggestedReportTitle,
-        AiAgentResult result,
         ChartSpec? primaryChartSpec,
-        QueryDataSet? primaryDataSet,
+        QueryDataSet dataSet,
         CancellationToken cancellationToken);
 }

@@ -1,9 +1,9 @@
-using HrAssistant.Api.Features.Common.Interfaces;
+using System.ComponentModel.DataAnnotations;
+using HrAssistant.Api.Features.Common.Services;
+using HrAssistant.Features.AnalyticsAgent.Commands;
 using HrAssistant.Features.AnalyticsAgent.DTOs.Requests;
+using HrAssistant.Features.AnalyticsAgent.DTOs.Responses;
 using HrAssistant.Features.AnalyticsAgent.Queries;
-using HrAssistant.Features.Common.Contracts;
-using HrAssistant.Features.Conversations.Contracts;
-using HrAssistant.Features.Conversations.Exceptions;
 using HrAssistant.Features.IdentityAccess.Constants;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -13,53 +13,42 @@ namespace HrAssistant.Features.AnalyticsAgent.Controllers;
 
 [ApiController]
 [Authorize(Policy = IdentityPolicies.Analytics)]
+[ServiceFilter<LocalWorkspace>]
+[ResponseCache(Location = ResponseCacheLocation.None, NoStore = true)]
 [Route("api/analytics-agent")]
-public sealed class AnalyticsAgentController(
-    ISender sender,
-    IConversationService conversationService,
-    ICurrentUserContext currentUser) : ControllerBase
+[ProducesResponseType(StatusCodes.Status401Unauthorized)]
+[ProducesResponseType(StatusCodes.Status403Forbidden)]
+[ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+public sealed class AnalyticsAgentController(ISender sender) : ControllerBase
 {
     [HttpPost("chat")]
     [ProducesResponseType(typeof(void), StatusCodes.Status200OK, "text/event-stream")]
-    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IResult> Stream([FromBody] StreamAnalyticsRequest request, CancellationToken cancellationToken)
     {
-        var ownerId = currentUser.UserId;
-        StartedConversationRun startedRun;
-        try
-        {
-            startedRun = await conversationService.StartRunAsync(
-                request.ConversationId,
-                request.Question,
-                ownerId,
-                cancellationToken);
-        }
-        catch (ConversationNotFoundException ex)
-        {
-            return TypedResults.NotFound(new ProblemDetails
-            {
-                Title = "Диалог не найден",
-                Detail = ex.Message,
-                Status = StatusCodes.Status404NotFound
-            });
-        }
-        catch (ConversationAccessDeniedException ex)
-        {
-            return TypedResults.Problem(
-                title: "Доступ запрещён",
-                detail: ex.Message,
-                statusCode: StatusCodes.Status403Forbidden);
-        }
+        var command = new StreamAnalyticsCommand(request.Question.Trim(), request.ConversationId);
+        var updates = await sender.Send(command, cancellationToken);
+        return updates is null ? TypedResults.NotFound() : TypedResults.ServerSentEvents(updates);
+    }
 
-        IReadOnlyList<ConversationTurn> history = request.ConversationId is null && request.History is { Count: > 0 }
-            ? request.History.Select(turn => new ConversationTurn(turn.Question, turn.Answer)).ToArray()
-            : startedRun.History;
+    [HttpGet("conversations")]
+    [ProducesResponseType<List<ConversationSummaryResponse>>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<List<ConversationSummaryResponse>>> List(
+        CancellationToken cancellationToken,
+        [FromQuery, Range(0, int.MaxValue)] int offset = 0,
+        [FromQuery, Range(1, 100)] int limit = 50) =>
+        Ok(await sender.Send(new ListConversationsQuery(offset, limit), cancellationToken));
 
-        var updates = sender.CreateStream(
-            new StreamAnalyticsQuery(startedRun.ConversationId, startedRun.RunId, ownerId, request.Question, history),
-            cancellationToken);
-        return TypedResults.ServerSentEvents(updates);
+    [HttpGet("conversations/{conversationId:guid}")]
+    [ProducesResponseType<ConversationResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<ConversationResponse>> Get(
+        Guid conversationId, CancellationToken cancellationToken,
+        [FromQuery, Range(1, int.MaxValue)] int? beforePosition = null,
+        [FromQuery, Range(1, 100)] int limit = 50)
+    {
+        var query = new GetConversationQuery(conversationId, beforePosition, limit);
+        var conversation = await sender.Send(query, cancellationToken);
+        return conversation is null ? NotFound() : Ok(conversation);
     }
 }

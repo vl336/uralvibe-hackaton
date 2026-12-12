@@ -1,9 +1,9 @@
 using HrAssistant.Api.Features.Common.Contracts;
+using HrAssistant.Api.Features.Common.Helpers;
 using HrAssistant.Api.Features.Common.Validation;
 using HrAssistant.Features.Common.Contracts;
 using HrAssistant.Features.Common.Exceptions;
 using HrAssistant.Features.Reports.DTOs.Responses;
-using HrAssistant.Features.Reports.Helpers;
 using HrAssistant.Features.Reports.Repositories;
 using MediatR;
 
@@ -22,7 +22,7 @@ internal sealed class RefreshPanelHandler(ReportRepository reports, IAnalyticsQu
             return null;
         }
 
-        var spec = PanelMapper.ReadSpec(panel.ChartSpec);
+        var spec = ChartSpecReader.Read(panel.ChartSpec);
         var data = await runner.ExecuteAsync(panel.SourceId, panel.Sql, cancellationToken);
         if (!ChartValidator.IsValid(spec, data, allowEmpty: true))
         {

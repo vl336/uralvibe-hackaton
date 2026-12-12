@@ -1,6 +1,9 @@
 using System.Text.Json;
+using HrAssistant.Api.Features.Common.Helpers;
+using HrAssistant.Api.Features.Common.Validation;
 using HrAssistant.Data.Entities;
 using HrAssistant.Features.Common.Contracts;
+using HrAssistant.Features.Common.Exceptions;
 using HrAssistant.Features.Reports.DTOs.Responses;
 using HrAssistant.Features.Reports.Exceptions;
 using HrAssistant.Features.Reports.Repositories;
@@ -31,6 +34,11 @@ internal sealed class RefreshReportSnapshotHandler(
             ?? throw new ReportRefreshFailedException($"У отчёта {report.Id} отсутствует SQL-шаблон.");
 
         var dataSet = await queryRunner.ExecuteAsync(template.SourceId, template.Sql, cancellationToken);
+        if (template.ChartSpec is { } chartSpec && !ChartValidator.IsValid(ChartSpecReader.Read(chartSpec), dataSet, allowEmpty: true))
+        {
+            throw new AgentException("Обновлённые данные не соответствуют полям или типу сохранённого графика.", 409);
+        }
+
         var now = timeProvider.GetUtcNow();
 
         var snapshot = await reports.AppendSnapshotSafeAsync(

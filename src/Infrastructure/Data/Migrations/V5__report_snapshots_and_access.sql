@@ -1,42 +1,19 @@
-CREATE TABLE public.conversations (
-    id text PRIMARY KEY,
-    owner_id text NOT NULL,
-    title text NOT NULL CHECK (btrim(title) <> ''),
-    created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP
-);
-
-CREATE INDEX ix_conversations_owner_updated ON public.conversations (owner_id, updated_at DESC);
-
-CREATE TABLE public.conversation_messages (
-    id text PRIMARY KEY,
-    conversation_id text NOT NULL REFERENCES public.conversations (id) ON DELETE CASCADE,
-    sequence_no bigint NOT NULL,
-    role text NOT NULL CHECK (role IN ('user', 'assistant')),
-    content text NOT NULL,
-    needs_clarification boolean NOT NULL DEFAULT false,
-    created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    UNIQUE (conversation_id, sequence_no)
-);
-
 CREATE TABLE public.analytics_runs (
     id text PRIMARY KEY,
-    conversation_id text NOT NULL REFERENCES public.conversations (id) ON DELETE CASCADE,
-    user_message_id text NOT NULL REFERENCES public.conversation_messages (id) ON DELETE CASCADE,
-    assistant_message_id text NULL REFERENCES public.conversation_messages (id) ON DELETE SET NULL,
+    conversation_id uuid NOT NULL REFERENCES public.conversations (id) ON DELETE CASCADE,
     result_id text NULL REFERENCES public.analytics_results (id) ON DELETE SET NULL,
-    status text NOT NULL CHECK (status IN ('pending', 'running', 'completed', 'needs_clarification', 'failed', 'cancelled')),
+    status text NOT NULL CHECK (status IN ('running', 'completed', 'needs_clarification', 'failed', 'cancelled')),
     error_message text NULL,
-    started_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    started_at timestamptz NOT NULL,
     finished_at timestamptz NULL
 );
 
-CREATE INDEX ix_analytics_runs_conversation ON public.analytics_runs (conversation_id, started_at DESC);
+CREATE INDEX ix_analytics_runs_conversation ON public.analytics_runs (conversation_id, started_at);
 
 ALTER TABLE public.reports
     ADD COLUMN status text NOT NULL DEFAULT 'saved' CHECK (status IN ('draft', 'saved')),
-    ADD COLUMN conversation_id text NULL REFERENCES public.conversations (id) ON DELETE RESTRICT,
-    ADD COLUMN source_run_id text NULL REFERENCES public.analytics_runs (id) ON DELETE RESTRICT,
+    ADD COLUMN conversation_id uuid NULL REFERENCES public.conversations (id) ON DELETE SET NULL,
+    ADD COLUMN source_run_id text NULL REFERENCES public.analytics_runs (id) ON DELETE SET NULL,
     ADD COLUMN result_id text NULL REFERENCES public.analytics_results (id) ON DELETE SET NULL,
     ADD COLUMN suggested_title text NULL,
     ADD COLUMN source_text text NOT NULL DEFAULT '',
@@ -47,9 +24,9 @@ ALTER TABLE public.reports
     ADD COLUMN version bigint NOT NULL DEFAULT 1,
     ADD COLUMN updated_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP;
 
-CREATE UNIQUE INDEX ux_reports_source_run_id
-    ON public.reports (source_run_id)
-    WHERE source_run_id IS NOT NULL;
+CREATE UNIQUE INDEX ux_reports_result_id
+    ON public.reports (result_id)
+    WHERE result_id IS NOT NULL;
 
 CREATE TABLE public.report_templates (
     id text PRIMARY KEY,

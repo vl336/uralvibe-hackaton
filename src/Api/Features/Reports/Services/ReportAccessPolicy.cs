@@ -1,5 +1,6 @@
 using System.Text.Json;
 using HrAssistant.Api.Features.Common.Interfaces;
+using HrAssistant.Api.Features.Common.Services;
 using HrAssistant.Data.Contexts;
 using HrAssistant.Data.Entities;
 using HrAssistant.Features.Reports.DTOs.Responses;
@@ -57,8 +58,9 @@ internal sealed class ReportAccessPolicy(
             string.Equals(g.UserId, userId, StringComparison.Ordinal)
             && string.Equals(g.Permission, "viewer", StringComparison.Ordinal));
 
-        var canRead = isOwner || isViewer;
-        var canEdit = isOwner;
+        var isLegacy = report.OwnerId == LocalWorkspace.LegacyOwnerId;
+        var canRead = isOwner || isViewer || isLegacy;
+        var canEdit = isOwner || isLegacy;
         var canRefresh = isOwner;
         var canShare = isOwner;
         var canViewSql = canRead && currentUser.CanViewSql;
@@ -129,7 +131,7 @@ internal sealed class ReportAccessPolicy(
             return false;
         }
 
-        if (scope is null || !AllowedSyntheticSources.Contains(scope.SourceId))
+        if (scope is null || scope.Classification != "synthetic" || !AllowedSyntheticSources.Contains(scope.SourceId))
         {
             return false;
         }

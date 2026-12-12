@@ -9,12 +9,12 @@ public sealed class HrAssistantDbContext(DbContextOptions<HrAssistantDbContext> 
     public DbSet<UserAccount> UserAccounts => Set<UserAccount>();
     public DbSet<RefreshSession> RefreshSessions => Set<RefreshSession>();
     public DbSet<AnalyticsResult> AnalyticsResults => Set<AnalyticsResult>();
+    public DbSet<Conversation> Conversations => Set<Conversation>();
+    public DbSet<ConversationEntry> ConversationEntries => Set<ConversationEntry>();
+    public DbSet<AnalyticsRun> AnalyticsRuns => Set<AnalyticsRun>();
     public DbSet<Report> Reports => Set<Report>();
     public DbSet<ReportPanel> ReportPanels => Set<ReportPanel>();
     public DbSet<ResultChart> ResultCharts => Set<ResultChart>();
-    public DbSet<Conversation> Conversations => Set<Conversation>();
-    public DbSet<ConversationMessage> ConversationMessages => Set<ConversationMessage>();
-    public DbSet<AnalyticsRun> AnalyticsRuns => Set<AnalyticsRun>();
     public DbSet<ReportTemplate> ReportTemplates => Set<ReportTemplate>();
     public DbSet<ReportSnapshot> ReportSnapshots => Set<ReportSnapshot>();
     public DbSet<ReportAccess> ReportAccess => Set<ReportAccess>();
@@ -61,6 +61,51 @@ public sealed class HrAssistantDbContext(DbContextOptions<HrAssistantDbContext> 
             entity.Property(e => e.SuggestedReportTitle).HasColumnName("suggested_report_title");
         });
 
+        modelBuilder.Entity<Conversation>(entity =>
+        {
+            entity.ToTable("conversations", "public");
+            entity.HasKey(e => e.Id).HasName("conversations_pkey");
+            entity.HasIndex(e => new { e.OwnerId, e.UpdatedAt, e.Id }, "ix_conversations_owner_updated")
+                .IsDescending(false, true, false);
+            entity.Property(e => e.Id).ValueGeneratedNever().HasColumnName("id");
+            entity.Property(e => e.OwnerId).HasColumnName("owner_id");
+            entity.Property(e => e.UpdatedAt).HasColumnName("updated_at");
+            entity.HasOne<UserAccount>().WithMany()
+                .HasForeignKey(e => e.OwnerId)
+                .HasConstraintName("conversations_owner_id_fkey");
+        });
+
+        modelBuilder.Entity<ConversationEntry>(entity =>
+        {
+            entity.ToTable("conversation_entries", "public");
+            entity.HasKey(e => new { e.ConversationId, e.Position }).HasName("conversation_entries_pkey");
+            entity.HasIndex(e => e.ResultId, "conversation_entries_result_id_key").IsUnique();
+            entity.Property(e => e.ConversationId).HasColumnName("conversation_id");
+            entity.Property(e => e.Position).HasColumnName("position");
+            entity.Property(e => e.ResultId).HasColumnName("result_id");
+            entity.Property(e => e.Question).HasColumnName("question");
+            entity.Property(e => e.Answer).HasColumnName("answer");
+            entity.Property(e => e.NeedsClarification).HasColumnName("needs_clarification");
+            entity.Property(e => e.ExecutedSql).HasColumnName("executed_sql");
+            entity.HasOne<Conversation>().WithMany(e => e.Entries)
+                .HasForeignKey(e => e.ConversationId)
+                .HasConstraintName("conversation_entries_conversation_id_fkey");
+            entity.HasOne(e => e.Result).WithOne()
+                .HasForeignKey<ConversationEntry>(e => e.ResultId)
+                .HasConstraintName("conversation_entries_result_id_fkey");
+        });
+
+        modelBuilder.Entity<AnalyticsRun>(entity =>
+        {
+            entity.ToTable("analytics_runs", "public");
+            entity.HasKey(run => run.Id);
+            entity.HasIndex(run => new { run.ConversationId, run.StartedAt }, "ix_analytics_runs_conversation");
+            entity.HasOne<Conversation>().WithMany().HasForeignKey(run => run.ConversationId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(run => run.Result).WithMany().HasForeignKey(run => run.ResultId)
+                .OnDelete(DeleteBehavior.SetNull);
+        });
+
         modelBuilder.Entity<Report>(entity =>
         {
             entity.HasKey(e => e.Id).HasName("reports_pkey");
@@ -68,7 +113,7 @@ public sealed class HrAssistantDbContext(DbContextOptions<HrAssistantDbContext> 
             entity.ToTable("reports", "public");
 
             entity.HasIndex(e => e.OwnerId, "ix_reports_owner_id");
-            entity.HasIndex(e => e.SourceRunId, "ux_reports_source_run_id").IsUnique();
+            entity.HasIndex(e => e.ResultId, "ux_reports_result_id").IsUnique();
 
             entity.Property(e => e.Id).HasColumnName("id");
             entity.Property(e => e.CreatedAt)
@@ -80,6 +125,12 @@ public sealed class HrAssistantDbContext(DbContextOptions<HrAssistantDbContext> 
             entity.Property(e => e.ConversationId).HasColumnName("conversation_id");
             entity.Property(e => e.SourceRunId).HasColumnName("source_run_id");
             entity.Property(e => e.ResultId).HasColumnName("result_id");
+            entity.HasOne<Conversation>().WithMany().HasForeignKey(report => report.ConversationId)
+                .OnDelete(DeleteBehavior.SetNull);
+            entity.HasOne<AnalyticsRun>().WithMany().HasForeignKey(report => report.SourceRunId)
+                .OnDelete(DeleteBehavior.SetNull);
+            entity.HasOne<AnalyticsResult>().WithMany().HasForeignKey(report => report.ResultId)
+                .OnDelete(DeleteBehavior.SetNull);
             entity.Property(e => e.SuggestedTitle).HasColumnName("suggested_title");
             entity.Property(e => e.SourceText).HasColumnName("source_text").IsRequired();
             entity.Property(e => e.ViewMode).HasColumnName("view_mode").IsRequired();
@@ -134,6 +185,7 @@ public sealed class HrAssistantDbContext(DbContextOptions<HrAssistantDbContext> 
                 .HasColumnType("jsonb")
                 .HasColumnName("chart_spec");
             entity.Property(e => e.DataSetId).HasColumnName("data_set_id");
+            entity.Property(e => e.Position).HasColumnName("position");
             entity.Property(e => e.ResultId).HasColumnName("result_id");
             entity.Property(e => e.SourceId).HasColumnName("source_id");
             entity.Property(e => e.Sql).HasColumnName("sql");
@@ -141,59 +193,6 @@ public sealed class HrAssistantDbContext(DbContextOptions<HrAssistantDbContext> 
             entity.HasOne(d => d.Result).WithMany(p => p.ResultCharts)
                 .HasForeignKey(d => d.ResultId)
                 .HasConstraintName("result_charts_result_id_fkey");
-        });
-
-        modelBuilder.Entity<Conversation>(entity =>
-        {
-            entity.ToTable("conversations", "public");
-            entity.HasKey(e => e.Id);
-            entity.Property(e => e.Id).HasColumnName("id");
-            entity.Property(e => e.OwnerId).HasColumnName("owner_id").IsRequired();
-            entity.Property(e => e.Title).HasColumnName("title").IsRequired();
-            entity.Property(e => e.CreatedAt).HasColumnName("created_at");
-            entity.Property(e => e.UpdatedAt).HasColumnName("updated_at");
-            entity.HasIndex(e => new { e.OwnerId, e.UpdatedAt }, "ix_conversations_owner_updated");
-        });
-
-        modelBuilder.Entity<ConversationMessage>(entity =>
-        {
-            entity.ToTable("conversation_messages", "public");
-            entity.HasKey(e => e.Id);
-            entity.Property(e => e.Id).HasColumnName("id");
-            entity.Property(e => e.ConversationId).HasColumnName("conversation_id").IsRequired();
-            entity.Property(e => e.SequenceNo).HasColumnName("sequence_no");
-            entity.Property(e => e.Role).HasColumnName("role").IsRequired();
-            entity.Property(e => e.Content).HasColumnName("content").IsRequired();
-            entity.Property(e => e.NeedsClarification).HasColumnName("needs_clarification");
-            entity.Property(e => e.CreatedAt).HasColumnName("created_at");
-            entity.HasIndex(e => new { e.ConversationId, e.SequenceNo }).IsUnique();
-            entity.HasOne(e => e.Conversation)
-                .WithMany(c => c.Messages)
-                .HasForeignKey(e => e.ConversationId)
-                .OnDelete(DeleteBehavior.Cascade);
-        });
-
-        modelBuilder.Entity<AnalyticsRun>(entity =>
-        {
-            entity.ToTable("analytics_runs", "public");
-            entity.HasKey(e => e.Id);
-            entity.Property(e => e.Id).HasColumnName("id");
-            entity.Property(e => e.ConversationId).HasColumnName("conversation_id").IsRequired();
-            entity.Property(e => e.UserMessageId).HasColumnName("user_message_id").IsRequired();
-            entity.Property(e => e.AssistantMessageId).HasColumnName("assistant_message_id");
-            entity.Property(e => e.ResultId).HasColumnName("result_id");
-            entity.Property(e => e.Status).HasColumnName("status").IsRequired();
-            entity.Property(e => e.ErrorMessage).HasColumnName("error_message");
-            entity.Property(e => e.StartedAt).HasColumnName("started_at");
-            entity.Property(e => e.FinishedAt).HasColumnName("finished_at");
-            entity.HasIndex(e => new { e.ConversationId, e.StartedAt }, "ix_analytics_runs_conversation");
-            entity.HasOne(e => e.Conversation)
-                .WithMany(c => c.Runs)
-                .HasForeignKey(e => e.ConversationId)
-                .OnDelete(DeleteBehavior.Cascade);
-            entity.HasOne(e => e.UserMessage).WithMany().HasForeignKey(e => e.UserMessageId).OnDelete(DeleteBehavior.Cascade);
-            entity.HasOne(e => e.AssistantMessage).WithMany().HasForeignKey(e => e.AssistantMessageId).OnDelete(DeleteBehavior.SetNull);
-            entity.HasOne(e => e.Result).WithMany().HasForeignKey(e => e.ResultId).OnDelete(DeleteBehavior.SetNull);
         });
 
         modelBuilder.Entity<ReportTemplate>(entity =>

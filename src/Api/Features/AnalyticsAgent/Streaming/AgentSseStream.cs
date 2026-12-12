@@ -1,29 +1,23 @@
 using System.Net.ServerSentEvents;
 using System.Runtime.CompilerServices;
-using HrAssistant.Features.AnalyticsAgent.Services;
+using HrAssistant.Features.AnalyticsAgent.DTOs.Responses;
 using HrAssistant.Features.Common.Contracts;
 using HrAssistant.Features.Common.Exceptions;
-using HrAssistant.Features.Conversations.Contracts;
 
 namespace HrAssistant.Features.AnalyticsAgent.Streaming;
 
-internal sealed class AgentSseStream(
-    ILogger<AgentSseStream> logger,
-    AnalyticsResultService results,
-    IConversationService conversationService)
+internal sealed class AgentSseStream(ILogger<AgentSseStream> logger)
 {
     public async IAsyncEnumerable<SseItem<object>> ReadAsync(
-        string conversationId,
-        string runId,
-        string ownerId,
-        string question,
         IAsyncEnumerable<AgentStreamEvent> updates,
+        Func<AiAgentResult, CancellationToken, Task<CompletedResponse>> save,
+        Func<string, string?, CancellationToken, Task> fail,
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         await using var stream = updates.GetAsyncEnumerator(cancellationToken);
         while (!cancellationToken.IsCancellationRequested)
         {
-            if (await ReadNextAsync(conversationId, runId, ownerId, question, stream, cancellationToken) is not { } item)
+            if (await ReadNextAsync(stream, save, fail, cancellationToken) is not { } item)
             {
                 yield break;
             }
@@ -37,60 +31,66 @@ internal sealed class AgentSseStream(
     }
 
     private async ValueTask<SseItem<object>?> ReadNextAsync(
-        string conversationId,
-        string runId,
-        string ownerId,
-        string question,
         IAsyncEnumerator<AgentStreamEvent> stream,
+        Func<AiAgentResult, CancellationToken, Task<CompletedResponse>> save,
+        Func<string, string?, CancellationToken, Task> fail,
         CancellationToken cancellationToken)
     {
         try
         {
             if (!await stream.MoveNextAsync())
             {
-                await conversationService.FailRunAsync(runId, "failed", "Поток агента завершился без результата.", CancellationToken.None);
-                return Error(StatusCodes.Status502BadGateway, "Поток агента завершился без результата.");
+                return await FailedAsync(StatusCodes.Status502BadGateway, "Поток агента завершился без результата.");
             }
 
-            return await FormatEventAsync(conversationId, runId, ownerId, question, stream.Current, cancellationToken);
+            return stream.Current is AgentStreamCompleted completed
+                ? new SseItem<object>(await save(completed.Result, cancellationToken), "completed")
+                : FormatEvent(stream.Current);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            await conversationService.FailRunAsync(runId, "cancelled", null, CancellationToken.None);
+            await RecordTerminationAsync("cancelled", null);
             return null;
         }
         catch (OperationCanceledException)
         {
-            await conversationService.FailRunAsync(runId, "failed", "Истекло время выполнения запроса аналитики.", CancellationToken.None);
-            return Error(StatusCodes.Status504GatewayTimeout, "Истекло время выполнения запроса аналитики.");
+            return await FailedAsync(StatusCodes.Status504GatewayTimeout, "Истекло время выполнения запроса аналитики.");
         }
         catch (AgentException exception)
         {
-            await conversationService.FailRunAsync(runId, "failed", exception.Message, CancellationToken.None);
-            return Error(exception.StatusCode, exception.Message);
+            return await FailedAsync(exception.StatusCode, exception.Message);
         }
         catch (Exception exception)
         {
             logger.LogError(exception, "Сбой при потоковом ответе аналитического агента.");
-            await conversationService.FailRunAsync(runId, "failed", "Не удалось выполнить запрос аналитики.", CancellationToken.None);
-            return Error(StatusCodes.Status500InternalServerError, "Не удалось выполнить запрос аналитики.");
+            return await FailedAsync(StatusCodes.Status500InternalServerError, "Не удалось выполнить запрос аналитики.");
+        }
+
+        async Task<SseItem<object>> FailedAsync(int statusCode, string message)
+        {
+            await RecordTerminationAsync("failed", message);
+            return Error(statusCode, message);
+        }
+
+        async Task RecordTerminationAsync(string status, string? message)
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            try
+            {
+                await fail(status, message, timeout.Token);
+            }
+            catch (Exception exception)
+            {
+                logger.LogError(exception, "Не удалось сохранить статус запуска аналитики.");
+            }
         }
     }
 
-    private async ValueTask<SseItem<object>> FormatEventAsync(
-        string conversationId,
-        string runId,
-        string ownerId,
-        string question,
-        AgentStreamEvent update,
-        CancellationToken cancellationToken) => update switch
+    private static SseItem<object> FormatEvent(AgentStreamEvent update) => update switch
     {
         AgentTextDelta delta => new(new { text = delta.Text, round = delta.Round }, "text_delta"),
         AgentToolStarted tool => new(new { id = tool.Id, name = tool.Name }, "tool_started"),
         AgentToolCompleted tool => new(new { id = tool.Id, name = tool.Name, succeeded = tool.Succeeded }, "tool_completed"),
-        AgentStreamCompleted completed => new(
-            await results.SaveAsync(conversationId, runId, ownerId, question, completed.Result, cancellationToken),
-            "completed"),
         _ => throw new InvalidOperationException("Неизвестное событие аналитического агента.")
     };
 

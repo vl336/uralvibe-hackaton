@@ -13,8 +13,7 @@ using HrAssistant.Features.IdentityAccess.Configs;
 using HrAssistant.Features.Reports.Contracts;
 using HrAssistant.Features.Reports.DTOs.Requests;
 using HrAssistant.Features.Reports.DTOs.Responses;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.Sqlite;
@@ -42,6 +41,8 @@ public sealed class ChatsAndReportsEndToEndTests : IAsyncLifetime
         await sqliteConnection.OpenAsync();
         factory = new TestWebApplicationFactory(sqliteConnection);
 
+        // Приложение стартует на SQLite. Для фильтра локального режима указываем подключение после старта.
+        factory.Services.GetRequiredService<IConfiguration>()["ConnectionStrings:Application"] = "test";
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<HrAssistantDbContext>();
         await db.Database.EnsureCreatedAsync();
@@ -94,7 +95,8 @@ public sealed class ChatsAndReportsEndToEndTests : IAsyncLifetime
 
         Assert.True(firstSse.GetProperty("needsClarification").GetBoolean());
         Assert.False(firstSse.TryGetProperty("reportId", out _));
-        var conversationId = firstSse.GetProperty("conversationId").GetString()!;
+        var conversationId = firstSse.GetProperty("conversationId").GetGuid();
+        var firstRunId = firstSse.GetProperty("runId").GetString();
 
         // 2. Второй вопрос в том же conversationId -> серверная история передаётся агенту,
         //    контракт completed сохраняет resultId и charts[], и добавляет reportId
@@ -105,12 +107,21 @@ public sealed class ChatsAndReportsEndToEndTests : IAsyncLifetime
         });
 
         Assert.False(secondSse.GetProperty("needsClarification").GetBoolean());
-        Assert.Equal(conversationId, secondSse.GetProperty("conversationId").GetString());
+        Assert.Equal(conversationId, secondSse.GetProperty("conversationId").GetGuid());
         Assert.False(string.IsNullOrWhiteSpace(secondSse.GetProperty("resultId").GetString()));
         var charts = secondSse.GetProperty("charts");
         Assert.Equal(1, charts.GetArrayLength());
-        var runId = secondSse.GetProperty("runId").GetString()!;
         var reportId = secondSse.GetProperty("reportId").GetString()!;
+        var secondRunId = secondSse.GetProperty("runId").GetString();
+        Assert.NotEqual(firstRunId, secondRunId);
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<HrAssistantDbContext>();
+            var runs = await db.AnalyticsRuns.Where(run => run.ConversationId == conversationId).ToListAsync();
+            Assert.Contains(runs, run => run.Id == firstRunId && run.Status == "needs_clarification");
+            Assert.Contains(runs, run => run.Id == secondRunId && run.Status == "completed");
+            Assert.Equal(secondRunId, (await db.Reports.SingleAsync(r => r.Id == reportId)).SourceRunId);
+        }
         Assert.Equal("Численность ТМК за 2025 год", secondSse.GetProperty("suggestedReportTitle").GetString());
 
         // Проверка, что сервер передал историю с первым вопросом и уточнением
@@ -160,11 +171,17 @@ public sealed class ChatsAndReportsEndToEndTests : IAsyncLifetime
         Assert.Equal(3, snapshots.Count);
         Assert.Equal([3, 2, 1], snapshots.Select(s => s.SnapshotNo).ToArray());
 
+        factory.FakeQueryRunner.ReturnIncompatibleData = true;
+        using var invalidRefresh = await ownerClient.PostAsync($"/api/reports/{reportId}/refresh", content: null);
+        Assert.Equal(HttpStatusCode.Conflict, invalidRefresh.StatusCode);
+        var afterInvalid = await ownerClient.GetFromJsonAsync<ReportResponse>($"/api/reports/{reportId}");
+        Assert.Equal(3, afterInvalid?.CurrentSnapshot?.SnapshotNo);
+
         // 6. Доступ чужого пользователя (userB) к чату, отчёту и снимкам запрещён (403)
         using var otherClient = factory.CreateClient();
         otherClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", IssueJwt(userBId));
 
-        Assert.Equal(HttpStatusCode.Forbidden, (await otherClient.GetAsync($"/api/conversations/{conversationId}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await otherClient.GetAsync($"/api/analytics-agent/conversations/{conversationId}")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await otherClient.GetAsync($"/api/reports/{reportId}")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await otherClient.GetAsync($"/api/reports/{reportId}/snapshots")).StatusCode);
 
@@ -175,7 +192,7 @@ public sealed class ChatsAndReportsEndToEndTests : IAsyncLifetime
         // userB может открыть отчёт и снимки, но НЕ может открыть исходный чат
         Assert.Equal(HttpStatusCode.OK, (await otherClient.GetAsync($"/api/reports/{reportId}")).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await otherClient.GetAsync($"/api/reports/{reportId}/snapshots")).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await otherClient.GetAsync($"/api/conversations/{conversationId}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await otherClient.GetAsync($"/api/analytics-agent/conversations/{conversationId}")).StatusCode);
 
         // Проверка области данных: если у отчёта ограниченная DataScope (например, только admin), userB с ролью user получает 403
         using (var scope = factory.Services.CreateScope())
@@ -200,6 +217,39 @@ public sealed class ChatsAndReportsEndToEndTests : IAsyncLifetime
         var revokeResponse = await ownerClient.DeleteAsync($"/api/reports/{reportId}/access/{userBId}");
         Assert.Equal(HttpStatusCode.NoContent, revokeResponse.StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await otherClient.GetAsync($"/api/reports/{reportId}")).StatusCode);
+    }
+
+    [Fact]
+    public async Task LegacyReport_OpensLocally_AndAnalyticsIsBlockedInProduction()
+    {
+        const string reportId = "rpt_legacy";
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<HrAssistantDbContext>();
+            db.Reports.Add(new Report
+            {
+                Id = reportId,
+                Title = "Старый отчёт",
+                OwnerId = "local-synthetic",
+                CreatedAt = DateTime.UtcNow
+            });
+            await db.SaveChangesAsync();
+        }
+
+        using var localClient = factory.CreateClient();
+        localClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", IssueJwt(userAId));
+        var legacy = await localClient.GetFromJsonAsync<ReportResponse>($"/api/reports/{reportId}");
+        Assert.Equal(reportId, legacy?.Id);
+        Assert.Null(legacy?.CurrentSnapshot);
+        Assert.False(legacy?.Capabilities?.CanShare);
+
+        await using var production = new TestWebApplicationFactory(sqliteConnection, "Production");
+        using var productionClient = production.CreateClient();
+        productionClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", IssueJwt(userAId));
+        using var reportResponse = await productionClient.GetAsync($"/api/reports/{reportId}");
+        Assert.Equal(HttpStatusCode.Forbidden, reportResponse.StatusCode);
+        using var chatResponse = await productionClient.PostAsJsonAsync("/api/analytics-agent/chat", new { question = "Тест" });
+        Assert.Equal(HttpStatusCode.Forbidden, chatResponse.StatusCode);
     }
 
     private static string IssueJwt(Guid userId)
@@ -248,19 +298,20 @@ public sealed class ChatsAndReportsEndToEndTests : IAsyncLifetime
         throw new InvalidOperationException($"В ответе SSE не найдено событие completed. Тело: {body}");
     }
 
-    private sealed class TestWebApplicationFactory(SqliteConnection connection) : WebApplicationFactory<Program>
+    private sealed class TestWebApplicationFactory(SqliteConnection connection, string environment = "Development")
+        : WebApplicationFactory<Program>
     {
         public FakeAiAgent FakeAgent { get; } = new();
         public FakeAnalyticsQueryRunner FakeQueryRunner { get; } = new();
 
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
-            builder.UseEnvironment("Production");
+            builder.UseEnvironment(environment);
             builder.ConfigureAppConfiguration((_, config) =>
             {
                 config.AddInMemoryCollection(new Dictionary<string, string?>
                 {
-                    ["ConnectionStrings:Application"] = "Host=localhost;Database=test",
+                    ["ConnectionStrings:Application"] = string.Empty,
                     ["Identity:Issuer"] = "metron-test",
                     ["Identity:Audience"] = "metron-test",
                     ["Identity:SigningKey"] = TestSigningKey,
@@ -275,11 +326,7 @@ public sealed class ChatsAndReportsEndToEndTests : IAsyncLifetime
                 services.RemoveAll<HrAssistantDbContext>();
                 services.AddDbContext<HrAssistantDbContext>(options => options.UseSqlite(connection));
 
-                services.AddAuthorization(options =>
-                {
-                    options.AddPolicy("analytics", policy => policy.RequireAuthenticatedUser());
-                });
-
+                services.AddSingleton<IStartupFilter, LoopbackTestRequests>();
                 services.RemoveAll<IAiAgent>();
                 services.AddSingleton<IAiAgent>(FakeAgent);
 
@@ -287,6 +334,19 @@ public sealed class ChatsAndReportsEndToEndTests : IAsyncLifetime
                 services.AddSingleton<IAnalyticsQueryRunner>(FakeQueryRunner);
             });
         }
+    }
+
+    private sealed class LoopbackTestRequests : IStartupFilter
+    {
+        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
+        {
+            app.Use(async (context, proceed) =>
+            {
+                context.Connection.RemoteIpAddress = IPAddress.Loopback;
+                await proceed(context);
+            });
+            next(app);
+        };
     }
 
     private sealed class FakeAiAgent : IAiAgent
@@ -372,10 +432,17 @@ public sealed class ChatsAndReportsEndToEndTests : IAsyncLifetime
     private sealed class FakeAnalyticsQueryRunner : IAnalyticsQueryRunner
     {
         public int CallCount { get; private set; }
+        public bool ReturnIncompatibleData { get; set; }
 
         public Task<QueryDataSet> ExecuteAsync(string sourceId, string sql, CancellationToken cancellationToken)
         {
             CallCount++;
+            if (ReturnIncompatibleData)
+            {
+                return Task.FromResult(new QueryDataSet("Несовместимый набор", ["month"], [], false,
+                    "ds_invalid", sourceId, sql, new HashSet<string>()));
+            }
+
             return Task.FromResult(new QueryDataSet(
                 "Обновлённый набор",
                 ["month", "headcount"],

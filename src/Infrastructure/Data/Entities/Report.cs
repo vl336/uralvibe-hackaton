@@ -10,7 +10,7 @@ public sealed class Report
 
     public string Status { get; set; } = "saved";
 
-    public string? ConversationId { get; set; }
+    public Guid? ConversationId { get; set; }
 
     public string? SourceRunId { get; set; }
 
