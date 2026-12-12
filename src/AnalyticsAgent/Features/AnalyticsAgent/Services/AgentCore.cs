@@ -41,10 +41,16 @@ internal sealed class AgentCore(
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(config.MaxAgentDurationSeconds));
+        var access = await accessProvider.GetAsync(timeout.Token);
+        if (!access.IsAllowed)
+        {
+            throw new AgentException("Нет доступа к данным аналитики.", 403);
+        }
+
         using var trace = traces.StartAgent(question.Trim(), cancellationToken);
         var traceContext = trace?.Context ?? default;
 
-        var context = new ToolExecutionContext(await accessProvider.GetAsync(timeout.Token));
+        var context = new ToolExecutionContext(access);
         var conversation = new AgentConversation(question, history);
         var dataSets = new List<QueryDataSet>();
         var toolCallCount = 0;

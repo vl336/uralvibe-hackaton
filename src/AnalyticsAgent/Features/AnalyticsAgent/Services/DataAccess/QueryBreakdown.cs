@@ -8,8 +8,19 @@ namespace HrAssistant.Features.AnalyticsAgent.Services.DataAccess;
 internal sealed class QueryBreakdown(MetricSource source, QueryParameters parameters)
 {
     private readonly HashSet<string> joins = [];
+    private string unit = "org";
 
     public string From => $"{source.Table} f " + string.Join(" ", joins);
+    public string UnitId => $"{unit}.ou_id";
+
+    public void IncludeOrganizationVersions()
+    {
+        JoinOrganization();
+        // Один и тот же сотрудник может входить в итог своего участка и родительского цеха.
+        // Каждое подразделение образует отдельную группу, фильтр доступа остаётся на исходном факте.
+        joins.Add("JOIN d_org node ON node.ou_id IN (org.ou_id, org.shop_ou_id, org.ent_ou_id, org.div_ou_id)");
+        unit = "node";
+    }
 
     public string Scope(AnalyticsAccess access)
     {
@@ -33,6 +44,10 @@ internal sealed class QueryBreakdown(MetricSource source, QueryParameters parame
     public string Filter(AnalyticsFilter filter)
     {
         var value = filter.Value.Trim();
+        if (filter.Field == "organization_valid_from" && value.Length == 4)
+        {
+            return $"substr({Field(filter.Field)}, 1, 4) = {parameters.Bind(value)}";
+        }
         if (filter.Field == "education" && value == "higher_education" && source.Table == "f_assign")
         {
             JoinEmployee();
@@ -58,9 +73,20 @@ internal sealed class QueryBreakdown(MetricSource source, QueryParameters parame
             case "division": return OrganizationField("div_name");
             case "enterprise": return OrganizationField("ent_name");
             case "shop": return OrganizationField("shop_name");
-            case "unit" or "organization_unit": return OrganizationField("ou_name");
+            case "unit": return OrganizationField("ou_name");
+            case "organization_unit" or "organization_level" or "organization_valid_from":
+                JoinOrganization();
+                return field switch
+                {
+                    "organization_unit" => $"{unit}.ou_name",
+                    "organization_level" => $"{unit}.ou_lvl",
+                    _ => $"{unit}.dt_beg"
+                };
             case "organization_type": return OrganizationField("ou_type");
-            case "report_date" or "event_date": return source.Date;
+            case "report_date" when source.Table is "f_hc_month" or "f_assign": return source.Date;
+            case "event_date" when source.Table == "f_move": return source.Date;
+            case "vacancy_open_date" when source.Table == "f_vacancy": return "f.open_dt";
+            case "vacancy_close_date" when source.Table == "f_vacancy": return "f.close_dt";
             case "year": return $"substr({source.Date}, 1, 4)";
             case "month": return $"substr({source.Date}, 1, 7)";
             case "grade" when source.Table != "f_move": return "f.grade_cd";

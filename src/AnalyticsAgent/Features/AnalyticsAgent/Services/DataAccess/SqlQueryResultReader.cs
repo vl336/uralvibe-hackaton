@@ -18,12 +18,22 @@ internal sealed class SqlQueryResultReader(IOptions<DatabaseConfig> configOption
     public async Task<SqlQueryResult> ReadAsync(
         SqliteDataReader reader,
         string validatedSql,
+        string metric,
         CancellationToken cancellationToken)
     {
-        var columnCount = Math.Min(reader.FieldCount - 1, config.MaxColumns);
+        // У вакансий нет данных сотрудников, размер выборки по людям к ним неприменим.
+        var requiresMinimum = metric is not ("open_vacancy_count" or "closed_vacancy_count"
+            or "average_vacancy_close_days" or "closed_vacancy_source_share");
+        var minimum = reader.FieldCount - 1;
+        if (minimum < 1 || reader.GetName(minimum) != "__minimum")
+        {
+            throw new AgentException("Не удалось проверить размер групп.", 403);
+        }
+
+        var columnCount = Math.Min(minimum, config.MaxColumns);
         var columns = GetUniqueColumnNames(reader, columnCount);
         var rows = new List<IReadOnlyDictionary<string, JsonElement>>(config.MaxRows);
-        var truncated = columnCount < reader.FieldCount - 1;
+        var truncated = columnCount < minimum;
         var emptyResult = new QueryDataSet(
             ResultName, columns, [], false, $"ds_{Guid.NewGuid():N}", config.SourceId, validatedSql, new HashSet<string>());
         var characters = JsonSerializer.Serialize(new { dataSetId = emptyResult.DataSetId, data = emptyResult }).Length;
@@ -35,8 +45,7 @@ internal sealed class SqlQueryResultReader(IOptions<DatabaseConfig> configOption
 
         while (await reader.ReadAsync(cancellationToken))
         {
-            var minimum = reader.FieldCount - 1;
-            if (reader.IsDBNull(minimum) || reader.GetInt64(minimum) < AnalyticsPlanValidator.MinimumEmployees)
+            if (requiresMinimum && (reader.IsDBNull(minimum) || reader.GetInt64(minimum) < AnalyticsPlanValidator.MinimumEmployees))
             {
                 throw new AgentException(AnalyticsPlanValidator.SmallGroup, 403);
             }
@@ -66,7 +75,7 @@ internal sealed class SqlQueryResultReader(IOptions<DatabaseConfig> configOption
             truncated |= cellsTruncated;
         }
 
-        if (rows.Count == 0)
+        if (requiresMinimum && rows.Count == 0)
         {
             throw new AgentException(AnalyticsPlanValidator.SmallGroup, 403);
         }

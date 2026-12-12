@@ -13,25 +13,31 @@ public sealed class ProtectedQueryTests
     private static AnalyticsAccess Unit(int id, bool children = false) => new(false, [new(id, children)]);
 
     private static string Plan(string metric, string[]? fields = null, int? grade = null, int? top = null,
-        string? start = null, string? end = null) =>
+        string? start = null, string? end = null, params (string Field, string Value)[] filters) =>
         JsonSerializer.Serialize(new
         {
             Metric = metric,
             GroupBy = fields ?? [],
-            Filters = grade.HasValue ? [new { field = "grade", value = grade.ToString() }] : Array.Empty<object>(),
+            Filters = grade is int code ? [new { field = "grade", value = code.ToString() }]
+                : filters.Select(f => new { field = f.Field, value = f.Value }).ToArray(),
             StartDate = start,
             EndDate = end,
             Top = top
         });
 
-    private static async Task<QueryDataSet> Run(AnalyticsAccess access, string plan)
+    private static ServiceProvider CreateContainer(AnalyticsAccess access)
     {
         var services = new ServiceCollection();
         services.AddSingleton<IConfiguration>(new ConfigurationBuilder().Build());
         services.AddLogging();
         services.AddAnalyticsAgent("AnalyticsAgent", "Langfuse");
         services.AddSingleton<IAnalyticsAccessProvider>(new FixedAnalyticsAccess(access));
-        await using var container = services.BuildServiceProvider(validateScopes: true);
+        return services.BuildServiceProvider(validateScopes: true);
+    }
+
+    private static async Task<QueryDataSet> Run(AnalyticsAccess access, string plan)
+    {
+        await using var container = CreateContainer(access);
         await using var scope = container.CreateAsyncScope();
         var runner = scope.ServiceProvider.GetRequiredService<IAnalyticsQueryRunner>();
         return await runner.ExecuteAsync("hr-synthetic", plan, CancellationToken.None);
@@ -123,6 +129,91 @@ public sealed class ProtectedQueryTests
         Assert.Equal(8.5, row["turnover_rate"].GetDouble());
         Assert.Equal(66, row["voluntary_terminations"].GetInt32());
         Assert.Equal(772.3, row["average_headcount"].GetDouble());
+    }
+
+    [Theory]
+    [InlineData("fte")]
+    [InlineData("average_tenure")]
+    [InlineData("hire_count")]
+    [InlineData("termination_count")]
+    [InlineData("voluntary_termination_count")]
+    [InlineData("transfer_count")]
+    [InlineData("promoted_employee_count")]
+    [InlineData("monthly_salary_fund")]
+    [InlineData("open_vacancy_count")]
+    [InlineData("closed_vacancy_count")]
+    public async Task CatalogMetricsReturnOnlyAggregates(string metric)
+    {
+        var data = await Run(AnalyticsAccess.Company, Plan(metric));
+        Assert.True(Assert.Single(data.Rows)[metric].GetDouble() > 0);
+        Assert.DoesNotContain("__minimum", data.Columns);
+    }
+
+    [Theory]
+    [InlineData("termination_reason_share", "termination_reason", 465, 52.8)]
+    [InlineData("closed_vacancy_source_share", "vacancy_source", 194, 58.8)]
+    public async Task SharesUseAllGroupsBeforeTop(string metric, string field, int count, double percent)
+    {
+        var data = await Run(AnalyticsAccess.Company,
+            Plan(metric, [field], top: 1, start: "2025-01-01", end: "2025-12-31"));
+        var row = Assert.Single(data.Rows);
+        Assert.Equal(count, row["quantity"].GetInt32());
+        Assert.Equal(percent, row["share_pct"].GetDouble());
+    }
+
+    [Theory]
+    [InlineData("fte", 6047)]
+    [InlineData("headcount", 6248)]
+    public async Task MidMonthUsesActiveAssignments(string metric, int expected)
+    {
+        var data = await Run(AnalyticsAccess.Company, Plan(metric, end: "2025-11-18"));
+        var row = Assert.Single(data.Rows);
+        Assert.Equal(expected, row[metric].GetDouble());
+        Assert.Equal("2025-11-18", row["report_date"].GetString());
+    }
+
+    [Fact]
+    public async Task EmployeeFiltersAndMonthlyAveragesMatchReferenceData()
+    {
+        var age = await Run(AnalyticsAccess.Company, Plan("average_age", filters:
+            [("shop", "Рудоуправление"), ("enterprise", "Уральский горно-обогатительный комбинат")]));
+        Assert.Equal(38, age.Rows.Single()["average_age"].GetDouble());
+        var share = await Run(AnalyticsAccess.Company, Plan("headcount_share", ["personnel_category"], filters:
+            [("shop", "Прокатный цех"), ("enterprise", "Сибирский металлургический комбинат")]));
+        Assert.Equal(56.7, share.Rows.Single(r => r["personnel_category"].GetString() == "Рабочие")["share_pct"].GetDouble());
+        var average = await Run(Unit(102, true),
+            Plan("average_monthly_headcount", start: "2025-01-01", end: "2025-12-31"));
+        Assert.Equal(1863.6, Assert.Single(average.Rows)["average_monthly_headcount"].GetDouble());
+        var closing = await Run(AnalyticsAccess.Company,
+            Plan("average_vacancy_close_days", ["enterprise"], start: "2025-01-01", end: "2025-12-31"));
+        var company = closing.Rows.Single(r => r["enterprise"].GetString() == "Управляющая компания");
+        Assert.Equal(32, company["closed"].GetInt32());
+        Assert.Equal(36.7, company["average_vacancy_close_days"].GetDouble());
+    }
+
+    [Fact]
+    public async Task OrganizationHistoryCountsOnlyPermittedUnits()
+    {
+        var plan = Plan("headcount", ["organization_unit", "organization_level", "organization_valid_from"],
+            filters: [("organization_valid_from", "2024")]);
+        var all = await Run(AnalyticsAccess.Company, plan);
+        Assert.Equal(7, all.Rows.Count);
+        var scoped = await Run(Unit(125, true), plan);
+        Assert.Equal(223, scoped.Rows.Single(r => r["organization_level"].GetInt32() == 3)["headcount"].GetInt32());
+        Assert.Equal(4, scoped.Rows.Count);
+        Assert.Contains(scoped.Rows, r => r["organization_unit"].GetString() == "Механическая мастерская");
+        Assert.DoesNotContain(scoped.Rows, r => r["organization_unit"].GetString() == "Цех ремонта энергооборудования");
+        Assert.DoesNotContain(scoped.Rows, r => r["organization_unit"].GetString() == "Участок ремонта КИПиА");
+    }
+
+    [Fact]
+    public async Task AgentRejectsMissingScopeBeforeOpeningModelConnection()
+    {
+        await using var container = CreateContainer(AnalyticsAccess.Denied);
+        await using var scope = container.CreateAsyncScope();
+        var agent = scope.ServiceProvider.GetRequiredService<IAiAgent>();
+        var error = await Assert.ThrowsAsync<AgentException>(() => agent.AskAsync("Численность", [], CancellationToken.None));
+        Assert.Equal(403, error.StatusCode);
     }
 }
 

@@ -39,7 +39,7 @@ internal sealed class SqlQueryExecutor(
             new SqlQueryValidator(schema, catalog).Validate(command);
             using var reader = await command.ExecuteReaderAsync(cancellationToken);
             var sql = parameters.DisplaySql();
-            var result = await resultReader.ReadAsync(reader, sql, cancellationToken);
+            var result = await resultReader.ReadAsync(reader, sql, plan.Metric, cancellationToken);
             return result.DataSet is { } dataSet
                 ? result with { ExecutedSql = sql, DataSet = dataSet with { RefreshPlan = JsonSerializer.Serialize(plan) } }
                 : result;

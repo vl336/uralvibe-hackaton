@@ -47,11 +47,11 @@ internal sealed class ToolRegistry
 
     public IReadOnlyList<ChatTool> GetDefinitions(ToolExecutionContext context) =>
         toolsByName.Values
-            .Where(tool => !tool.CatalogDetails || context.Access.Grants.Count == 0)
+            .Where(tool => tool.IsAvailable(context))
             .Select(tool => tool.Definition)
             .ToArray();
 
     public RegisteredTool? Find(string toolName, ToolExecutionContext context) =>
-        toolsByName.TryGetValue(toolName, out var tool) && (!tool.CatalogDetails || context.Access.Grants.Count == 0)
+        toolsByName.TryGetValue(toolName, out var tool) && tool.IsAvailable(context)
             ? tool : null;
 }

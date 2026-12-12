@@ -12,7 +12,7 @@ internal sealed class AnalyticsQueryRunner(
     SqlQueryExecutor executor,
     IOptions<DatabaseConfig> config) : IAnalyticsQueryRunner
 {
-    public async Task<QueryDataSet> ExecuteAsync(string sourceId, string sql, CancellationToken cancellationToken)
+    public async Task<QueryDataSet> ExecuteAsync(string sourceId, string planJson, CancellationToken cancellationToken)
     {
         if (!string.Equals(sourceId, config.Value.SourceId, StringComparison.Ordinal))
         {
@@ -20,7 +20,7 @@ internal sealed class AnalyticsQueryRunner(
         }
 
         var access = await accessProvider.GetAsync(cancellationToken);
-        var plan = ReadPlan(sql);
+        var plan = ReadPlan(planJson);
         var result = await executor.ExecuteAsync(plan, access, cancellationToken);
         return result.DataSet ?? throw new AgentException("Не удалось обновить отчёт. Повторите исходный вопрос.", 409);
     }

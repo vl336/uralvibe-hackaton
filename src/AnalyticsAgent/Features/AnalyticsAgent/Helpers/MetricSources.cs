@@ -10,7 +10,8 @@ internal static class MetricSources
 
     public static MetricSource Resolve(string metric, string date, bool useAssignments) => metric switch
     {
-        "headcount" when useAssignments => Assignment(Employees, date),
+        "headcount" or "headcount_share" when useAssignments => Assignment(Employees, date),
+        "fte" when useAssignments => Assignment("SUM(f.rate)", date),
         "headcount" or "headcount_share" or "average_monthly_headcount" => Snapshot("SUM(f.hc)"),
         "fte" => Snapshot("SUM(f.fte)"),
         "average_salary" => Assignment("ROUND(AVG(f.salary))", date),
