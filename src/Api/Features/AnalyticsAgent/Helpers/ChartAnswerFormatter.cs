@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
@@ -25,23 +26,41 @@ internal static partial class ChartAnswerFormatter
 
     internal static FormattedAnswer Format(string answer, IReadOnlyList<QueryDataSet> dataSets)
     {
+        var blocks = RechartsBlocks().Matches(answer);
+        if (blocks.Count == 0)
+        {
+            return new FormattedAnswer(answer, answer, [], null);
+        }
+
         var charts = new List<BoundChart>();
         string? reportTitle = null;
-        var formatted = RechartsBlocks().Replace(answer, match =>
+        var formatted = new StringBuilder();
+        var history = new StringBuilder();
+        var offset = 0;
+        foreach (Match match in blocks)
         {
+            formatted.Append(answer, offset, match.Index - offset);
+            history.Append(answer, offset, match.Index - offset);
+            offset = match.Index + match.Length;
             var block = ReadBlock(match.Groups["json"].Value);
             if (block is null || string.IsNullOrWhiteSpace(block.DataSetId)
                 || dataSets.FirstOrDefault(set => set.DataSetId == block.DataSetId) is not { } dataSet
                 || !ChartValidator.IsValid(block.ChartSpec, dataSet))
             {
-                return ChartUnavailable;
+                formatted.Append(ChartUnavailable);
+                history.Append(ChartUnavailable);
+                continue;
             }
 
             reportTitle ??= ReportTitleFormatter.Format(block.SuggestedReportTitle);
             charts.Add(new BoundChart(block.ChartSpec, dataSet));
-            return FormatLegacyBlock(block.ChartSpec, dataSet);
-        });
-        return new FormattedAnswer(formatted, charts, reportTitle);
+            formatted.Append(FormatLegacyBlock(block.ChartSpec, dataSet));
+            history.Append("График «").Append(block.ChartSpec.Title).Append("».");
+        }
+
+        formatted.Append(answer.AsSpan(offset));
+        history.Append(answer.AsSpan(offset));
+        return new FormattedAnswer(formatted.ToString(), history.ToString(), charts, reportTitle);
     }
 
     private static ChartBlock? ReadBlock(string json)

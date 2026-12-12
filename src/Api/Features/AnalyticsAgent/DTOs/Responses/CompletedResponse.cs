@@ -5,6 +5,7 @@ namespace HrAssistant.Features.AnalyticsAgent.DTOs.Responses;
 
 /// <summary>Финальное событие чата с идентификаторами сохранённых графиков.</summary>
 internal sealed record CompletedResponse(
+    Guid ConversationId,
     string ResultId,
     string Answer,
     bool NeedsClarification,

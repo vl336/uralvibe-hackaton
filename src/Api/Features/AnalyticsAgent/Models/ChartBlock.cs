@@ -8,4 +8,5 @@ internal sealed record ChartBlock(string DataSetId, ChartSpec ChartSpec, JsonEle
 
 internal sealed record BoundChart(ChartSpec ChartSpec, QueryDataSet DataSet);
 
-internal sealed record FormattedAnswer(string Answer, IReadOnlyList<BoundChart> Charts, string? SuggestedReportTitle);
+internal sealed record FormattedAnswer(
+    string Answer, string HistoryAnswer, IReadOnlyList<BoundChart> Charts, string? SuggestedReportTitle);

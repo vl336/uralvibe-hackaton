@@ -1,21 +1,22 @@
 using System.Net.ServerSentEvents;
 using System.Runtime.CompilerServices;
-using HrAssistant.Features.AnalyticsAgent.Services;
+using HrAssistant.Features.AnalyticsAgent.DTOs.Responses;
 using HrAssistant.Features.Common.Contracts;
 using HrAssistant.Features.Common.Exceptions;
 
 namespace HrAssistant.Features.AnalyticsAgent.Streaming;
 
-internal sealed class AgentSseStream(ILogger<AgentSseStream> logger, AnalyticsResultService results)
+internal sealed class AgentSseStream(ILogger<AgentSseStream> logger)
 {
     public async IAsyncEnumerable<SseItem<object>> ReadAsync(
         IAsyncEnumerable<AgentStreamEvent> updates,
+        Func<AiAgentResult, CancellationToken, Task<CompletedResponse>> save,
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         await using var stream = updates.GetAsyncEnumerator(cancellationToken);
         while (!cancellationToken.IsCancellationRequested)
         {
-            if (await ReadNextAsync(stream, cancellationToken) is not { } item)
+            if (await ReadNextAsync(stream, save, cancellationToken) is not { } item)
             {
                 yield break;
             }
@@ -30,13 +31,19 @@ internal sealed class AgentSseStream(ILogger<AgentSseStream> logger, AnalyticsRe
 
     private async ValueTask<SseItem<object>?> ReadNextAsync(
         IAsyncEnumerator<AgentStreamEvent> stream,
+        Func<AiAgentResult, CancellationToken, Task<CompletedResponse>> save,
         CancellationToken cancellationToken)
     {
         try
         {
-            return await stream.MoveNextAsync()
-                ? await FormatEventAsync(stream.Current, cancellationToken)
-                : Error(StatusCodes.Status502BadGateway, "Поток агента завершился без результата.");
+            if (!await stream.MoveNextAsync())
+            {
+                return Error(StatusCodes.Status502BadGateway, "Поток агента завершился без результата.");
+            }
+
+            return stream.Current is AgentStreamCompleted completed
+                ? new SseItem<object>(await save(completed.Result, cancellationToken), "completed")
+                : FormatEvent(stream.Current);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -57,16 +64,11 @@ internal sealed class AgentSseStream(ILogger<AgentSseStream> logger, AnalyticsRe
         }
     }
 
-    private async ValueTask<SseItem<object>> FormatEventAsync(
-        AgentStreamEvent update,
-        CancellationToken cancellationToken) => update switch
+    private static SseItem<object> FormatEvent(AgentStreamEvent update) => update switch
     {
         AgentTextDelta delta => new(new { text = delta.Text, round = delta.Round }, "text_delta"),
         AgentToolStarted tool => new(new { id = tool.Id, name = tool.Name }, "tool_started"),
         AgentToolCompleted tool => new(new { id = tool.Id, name = tool.Name, succeeded = tool.Succeeded }, "tool_completed"),
-        AgentStreamCompleted completed => new(
-            await results.SaveAsync(completed.Result, cancellationToken),
-            "completed"),
         _ => throw new InvalidOperationException("Неизвестное событие аналитического агента.")
     };
 

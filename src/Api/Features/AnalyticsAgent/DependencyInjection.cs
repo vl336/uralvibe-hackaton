@@ -9,8 +9,8 @@ internal static class DependencyInjection
 {
     public static IServiceCollection AddAgentChat(this IServiceCollection services)
     {
-        services.AddScoped<AnalyticsResultRepository>();
-        services.AddScoped<IResultChartReader>(sp => sp.GetRequiredService<AnalyticsResultRepository>());
+        services.AddScoped<ConversationRepository>();
+        services.AddScoped<IResultChartReader, AnalyticsResultRepository>();
         services.AddScoped<AnalyticsResultService>();
         return services.AddScoped<AgentSseStream>();
     }
