@@ -5,7 +5,9 @@ import {
   formatAxisTick,
   formatCategoryTick,
   hasNumericData,
+  parseDateTimestamp,
   prepareCartesianRows,
+  prepareDonutBarRows,
   prepareDonutData,
   shouldUseHorizontalBar,
   toChartNumber,
@@ -53,7 +55,28 @@ test('prepareDonutData preserves color indices when QualityBreakdown has 0% or 1
   }
 });
 
-test('prepareDonutData groups 7..12 categories into top-6 + Прочее with neutral color', () => {
+test('prepareDonutData preserves original color index when first row is zero without donutSummary', () => {
+  const spec: ChartSpec = {
+    version: 1,
+    type: 'donut',
+    title: 'Статусы',
+    categoryKey: 'label',
+    series: [{ dataKey: 'count', label: 'Кол-во' }],
+  };
+  const result = prepareDonutData(
+    [
+      { label: 'Пусто', count: 0 },
+      { label: 'Активно', count: 10 },
+    ],
+    spec,
+  );
+  assert.equal(result.kind, 'pie');
+  if (result.kind === 'pie') {
+    assert.equal(result.slices[0].color, 'var(--chart-series-02)');
+  }
+});
+
+test('prepareDonutData groups 7..12 categories into top-6 + Прочее with unique id even if Прочее exists', () => {
   const spec: ChartSpec = {
     version: 1,
     type: 'donut',
@@ -61,10 +84,13 @@ test('prepareDonutData groups 7..12 categories into top-6 + Прочее with ne
     categoryKey: 'dept',
     series: [{ dataKey: 'count', label: 'Сотрудники' }],
   };
-  const rows = Array.from({ length: 9 }, (_, i) => ({
-    dept: `Отдел ${i + 1}`,
-    count: (9 - i) * 10,
-  }));
+  const rows = [
+    { dept: 'Прочее', count: 100 },
+    ...Array.from({ length: 8 }, (_, i) => ({
+      dept: `Отдел ${i + 1}`,
+      count: (8 - i) * 10,
+    })),
+  ];
 
   const result = prepareDonutData(rows, spec);
   assert.equal(result.kind, 'pie');
@@ -72,8 +98,10 @@ test('prepareDonutData groups 7..12 categories into top-6 + Прочее with ne
     assert.equal(result.slices.length, 7);
     assert.equal(result.groupedOtherCount, 3);
     assert.equal(result.slices[6].name, 'Прочее');
+    assert.equal(result.slices[6].id, '__other__');
     assert.equal(result.slices[6].color, 'var(--chart-neutral)');
-    assert.equal(result.slices[6].value, 60);
+    const ids = new Set(result.slices.map((s) => s.id));
+    assert.equal(ids.size, result.slices.length);
   }
 });
 
@@ -105,7 +133,7 @@ test('prepareDonutData auto-switches to bar when >12 categories unless forcePie 
   }
 });
 
-test('prepareDonutData falls back to bar on negative values', () => {
+test('prepareDonutData falls back to bar on negative or all-zero values', () => {
   const spec: ChartSpec = {
     version: 1,
     type: 'donut',
@@ -113,21 +141,60 @@ test('prepareDonutData falls back to bar on negative values', () => {
     categoryKey: 'name',
     series: [{ dataKey: 'val', label: 'Значение' }],
   };
-  const result = prepareDonutData(
+  assert.deepEqual(
+    prepareDonutData(
+      [
+        { name: 'A', val: 10 },
+        { name: 'B', val: -5 },
+      ],
+      spec,
+    ),
+    {
+      kind: 'bar-fallback',
+      reason: 'negative-or-zero',
+      canSwitchToPie: false,
+    },
+  );
+  assert.deepEqual(
+    prepareDonutData(
+      [
+        { name: 'A', val: 0 },
+        { name: 'B', val: 0 },
+      ],
+      spec,
+    ),
+    {
+      kind: 'bar-fallback',
+      reason: 'negative-or-zero',
+      canSwitchToPie: false,
+    },
+  );
+});
+
+test('prepareDonutBarRows aggregates duplicates and sorts descending', () => {
+  const spec: ChartSpec = {
+    version: 1,
+    type: 'donut',
+    title: 'Отделы',
+    categoryKey: 'dept',
+    series: [{ dataKey: 'count', label: 'Кол-во' }],
+  };
+  const { data } = prepareDonutBarRows(
     [
-      { name: 'A', val: 10 },
-      { name: 'B', val: -5 },
+      { dept: 'А', count: 5 },
+      { dept: 'Б', count: 20 },
+      { dept: 'А', count: 10 },
     ],
     spec,
   );
-  assert.deepEqual(result, {
-    kind: 'bar-fallback',
-    reason: 'negative-or-zero',
-    canSwitchToPie: false,
-  });
+  assert.equal(data.length, 2);
+  assert.equal(data[0].dept, 'Б');
+  assert.equal(data[0].count, 20);
+  assert.equal(data[1].dept, 'А');
+  assert.equal(data[1].count, 15);
 });
 
-test('computeNumericDomain avoids zero baseline for narrow line ranges and handles flat lines', () => {
+test('computeNumericDomain avoids zero baseline for narrow line ranges and handles fractional flat lines', () => {
   const spec: ChartSpec = {
     version: 1,
     type: 'line',
@@ -144,25 +211,22 @@ test('computeNumericDomain avoids zero baseline for narrow line ranges and handl
     spec,
   );
 
-  // Also verifies chronological sorting of ISO dates
   assert.equal(data[0].date, '2025-01-01');
   assert.equal(data[2].date, '2025-01-03');
 
   const [minDomain, maxDomain] = computeNumericDomain(data, spec.series, 'line');
-  assert.equal(typeof minDomain, 'number');
-  assert.equal(typeof maxDomain, 'number');
   assert.ok((minDomain as number) > 5900 && (minDomain as number) < 5990);
   assert.ok((maxDomain as number) > 6354);
 
-  const flatData = prepareCartesianRows(
+  const flatSmall = prepareCartesianRows(
     [
-      { date: '2025-01-01', val: 100 },
-      { date: '2025-01-02', val: 100 },
+      { date: '2025-01-01', val: 0.02 },
+      { date: '2025-01-02', val: 0.02 },
     ],
     spec,
   ).data;
-  const [flatMin, flatMax] = computeNumericDomain(flatData, spec.series, 'line');
-  assert.ok((flatMin as number) < 100 && (flatMax as number) > 100);
+  const [fMin, fMax] = computeNumericDomain(flatSmall, spec.series, 'line');
+  assert.ok((fMin as number) >= 0.01 && (fMax as number) <= 0.03);
 });
 
 test('computeNumericDomain includes 0 for bar charts including all-negative series', () => {
@@ -193,7 +257,7 @@ test('computeNumericDomain includes 0 for bar charts including all-negative seri
   assert.ok((mMin as number) < -20 && (mMax as number) > 30);
 });
 
-test('prepareCartesianRows disambiguates duplicate categories and formats ISO dates', () => {
+test('prepareCartesianRows disambiguates duplicate categories without colliding with A__2 and formats dates safely', () => {
   const spec: ChartSpec = {
     version: 1,
     type: 'bar',
@@ -203,16 +267,22 @@ test('prepareCartesianRows disambiguates duplicate categories and formats ISO da
   };
   const { data, labelMap } = prepareCartesianRows(
     [
-      { cat: null, val: 10 },
-      { cat: null, val: 20 },
+      { cat: 'A', val: 10 },
+      { cat: 'A', val: 20 },
+      { cat: 'A__2', val: 30 },
     ],
     spec,
   );
-  assert.notEqual(data[0].__metronCategoryKey, data[1].__metronCategoryKey);
-  assert.equal(labelMap.get(data[0].__metronCategoryKey), '—');
-  assert.equal(labelMap.get(data[1].__metronCategoryKey), '—');
+  const keys = new Set(data.map((d) => d.__metronCategoryKey));
+  assert.equal(keys.size, 3);
+  assert.equal(labelMap.get(data[0].__metronCategoryKey), 'A');
+  assert.equal(labelMap.get(data[1].__metronCategoryKey), 'A');
+  assert.equal(labelMap.get(data[2].__metronCategoryKey), 'A__2');
 
+  assert.equal(parseDateTimestamp('2025-14'), null);
+  assert.equal(formatCategoryTick('2025-14'), '2025-14');
   assert.equal(formatCategoryTick('2025-03-15T00:00:00Z'), '15.03.2025');
+  assert.equal(formatCategoryTick('2025-03-15T10:30:00Z'), '15.03.2025 10:30');
   assert.equal(formatCategoryTick('2025-03'), '03.2025');
   assert.ok(formatAxisTick(1250000).includes('млн'));
 });

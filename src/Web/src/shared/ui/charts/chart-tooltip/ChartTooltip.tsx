@@ -37,45 +37,58 @@ export function ChartTooltip({
     return null;
   }
 
+  const seriesByKey = new Map(series.map((s) => [s.dataKey, s]));
+  const items = payload
+    .map((entry, idx) => {
+      const num = toChartNumber(entry.value);
+      if (num === null) {
+        return null;
+      }
+      const dataKey = entry.dataKey != null ? String(entry.dataKey) : '';
+      const matchedSeries = isDonut ? series[0] : seriesByKey.get(dataKey);
+      const itemLabel = isDonut
+        ? matchedSeries?.label ?? 'Значение'
+        : matchedSeries?.label ?? entry.name ?? dataKey;
+      const color = entry.payload?.color ?? entry.color ?? 'var(--chart-series-01)';
+      const formattedValue = formatChartNumber(num, matchedSeries?.unit);
+      const share =
+        isDonut && donutTotal > 0
+          ? entry.payload?.share ?? num / donutTotal
+          : null;
+
+      return {
+        key: `${dataKey}-${idx}`,
+        color,
+        itemLabel,
+        formattedValue,
+        share,
+      };
+    })
+    .filter((item): item is NonNullable<typeof item> => item !== null);
+
+  if (items.length === 0) {
+    return null;
+  }
+
   const rawLabel = label != null ? String(label) : payload[0]?.name ?? '';
   const heading = isDonut
     ? payload[0]?.payload?.name ?? rawLabel
     : labelMap?.get(rawLabel) ?? rawLabel;
 
-  const seriesByKey = new Map(series.map((s) => [s.dataKey, s]));
-
   return (
     <div className={styles.tooltip}>
       {heading && <p className={styles.heading}>{heading}</p>}
       <ul className={styles.list}>
-        {payload.map((entry, idx) => {
-          const num = toChartNumber(entry.value);
-          if (num === null) {
-            return null;
-          }
-          const dataKey = entry.dataKey != null ? String(entry.dataKey) : '';
-          const matchedSeries = isDonut ? series[0] : seriesByKey.get(dataKey);
-          const itemLabel = isDonut
-            ? matchedSeries?.label ?? 'Значение'
-            : matchedSeries?.label ?? entry.name ?? dataKey;
-          const color = entry.payload?.color ?? entry.color ?? 'var(--chart-series-01)';
-          const formattedValue = formatChartNumber(num, matchedSeries?.unit);
-          const share =
-            isDonut && donutTotal > 0
-              ? entry.payload?.share ?? num / donutTotal
-              : null;
-
-          return (
-            <li key={`${dataKey}-${idx}`} className={styles.item}>
-              <span className={styles.swatch} style={{ backgroundColor: color }} aria-hidden="true" />
-              <span className={styles.name}>{itemLabel}</span>
-              <span className={styles.value}>
-                {formattedValue}
-                {share !== null && <span className={styles.share}> ({formatPercent(share)})</span>}
-              </span>
-            </li>
-          );
-        })}
+        {items.map((item) => (
+          <li key={item.key} className={styles.item}>
+            <span className={styles.swatch} style={{ backgroundColor: item.color }} aria-hidden="true" />
+            <span className={styles.name}>{item.itemLabel}</span>
+            <span className={styles.value}>
+              {item.formattedValue}
+              {item.share !== null && <span className={styles.share}> ({formatPercent(item.share)})</span>}
+            </span>
+          </li>
+        ))}
       </ul>
     </div>
   );

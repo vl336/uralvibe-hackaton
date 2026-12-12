@@ -76,6 +76,7 @@
 }
 
 .empty {
+  margin: 0;
   padding: 24px 0;
   color: var(--chart-muted);
   font-size: var(--chart-label-size);

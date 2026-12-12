@@ -1,17 +1,23 @@
+import {
+  getSeriesColor,
+  NEUTRAL_COLOR,
+  parseDateTimestamp,
+  toChartNumber,
+} from './chart-format.ts';
 import type { ChartRow, ChartSeries, ChartSpec } from './chart-spec';
 
-export const SERIES_COLORS = [
-  'var(--chart-series-01)',
-  'var(--chart-series-02)',
-  'var(--chart-series-03)',
-  'var(--chart-series-04)',
-  'var(--chart-series-05)',
-  'var(--chart-series-06)',
-  'var(--chart-series-07)',
-  'var(--chart-series-08)',
-] as const;
-
-export const NEUTRAL_COLOR = 'var(--chart-neutral)';
+export {
+  formatAxisTick,
+  formatCategoryTick,
+  formatChartNumber,
+  formatPercent,
+  getSeriesColor,
+  NEUTRAL_COLOR,
+  parseDateTimestamp,
+  SERIES_COLORS,
+  toChartNumber,
+  truncateLabel,
+} from './chart-format.ts';
 
 export const DONUT_TOP_N = 6;
 export const DONUT_AUTO_BAR_THRESHOLD = 12;
@@ -19,97 +25,6 @@ export const VERTICAL_BAR_AUTO_HORIZONTAL_THRESHOLD = 12;
 
 export const INTERNAL_CATEGORY_KEY = '__metronCategoryKey';
 export const DISPLAY_CATEGORY_KEY = '__metronCategoryLabel';
-
-const numberFormatter = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
-const compactFormatter = new Intl.NumberFormat('ru-RU', {
-  notation: 'compact',
-  maximumFractionDigits: 1,
-});
-const percentFormatter = new Intl.NumberFormat('ru-RU', {
-  style: 'percent',
-  maximumFractionDigits: 1,
-});
-
-export function getSeriesColor(index: number): string {
-  return SERIES_COLORS[index % SERIES_COLORS.length];
-}
-
-export function toChartNumber(value: unknown): number | null {
-  if (typeof value === 'number') {
-    return Number.isFinite(value) ? value : null;
-  }
-  if (typeof value === 'string') {
-    const trimmed = value.trim();
-    if (trimmed === '') {
-      return null;
-    }
-    const compact = trimmed.replace(/[\s\u00A0]+/g, '');
-    const normalized =
-      compact.includes(',') && !compact.includes('.')
-        ? compact.replace(',', '.')
-        : compact;
-    const parsed = Number(normalized);
-    return Number.isFinite(parsed) ? parsed : null;
-  }
-  return null;
-}
-
-export function formatChartNumber(value: number, unit?: string | null): string {
-  const formatted = numberFormatter.format(value);
-  return unit ? `${formatted} ${unit}` : formatted;
-}
-
-export function formatAxisTick(value: number): string {
-  if (!Number.isFinite(value)) {
-    return '';
-  }
-  if (Math.abs(value) >= 100_000) {
-    return compactFormatter.format(value);
-  }
-  return numberFormatter.format(value);
-}
-
-export function formatPercent(share: number): string {
-  return percentFormatter.format(Number.isFinite(share) ? share : 0);
-}
-
-export function truncateLabel(label: string, maxLength = 18): string {
-  if (label.length <= maxLength) {
-    return label;
-  }
-  return `${label.slice(0, Math.max(1, maxLength - 1)).trimEnd()}…`;
-}
-
-const ISO_DATE_ONLY_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
-const ISO_DATETIME_RE = /^(\d{4})-(\d{2})-(\d{2})T\d{2}:\d{2}/;
-const YEAR_MONTH_RE = /^(\d{4})-(\d{2})$/;
-
-export function parseDateTimestamp(raw: string): number | null {
-  const trimmed = raw.trim();
-  const ym = YEAR_MONTH_RE.exec(trimmed);
-  if (ym) {
-    const ts = Date.UTC(Number(ym[1]), Number(ym[2]) - 1, 1);
-    return Number.isFinite(ts) ? ts : null;
-  }
-  if (ISO_DATE_ONLY_RE.test(trimmed) || ISO_DATETIME_RE.test(trimmed)) {
-    const ts = Date.parse(trimmed);
-    return Number.isFinite(ts) ? ts : null;
-  }
-  return null;
-}
-
-export function formatCategoryTick(label: string, maxLength = 18): string {
-  const trimmed = label.trim();
-  const ym = YEAR_MONTH_RE.exec(trimmed);
-  if (ym) {
-    return `${ym[2]}.${ym[1]}`;
-  }
-  const isoDate = ISO_DATE_ONLY_RE.exec(trimmed) ?? ISO_DATETIME_RE.exec(trimmed);
-  if (isoDate) {
-    return `${isoDate[3]}.${isoDate[2]}.${isoDate[1]}`;
-  }
-  return truncateLabel(label, maxLength);
-}
 
 export type NormalizedCartesianRow = Record<string, string | number | null> & {
   [INTERNAL_CATEGORY_KEY]: string;
@@ -158,15 +73,19 @@ export function prepareCartesianRows(
     }
   }
 
-  const labelCounts = new Map<string, number>();
   const labelMap = new Map<string, string>();
   let hasNegative = false;
   let hasPositive = false;
 
-  const data: NormalizedCartesianRow[] = rawItems.map(({ displayLabel, values }) => {
-    const seen = labelCounts.get(displayLabel) ?? 0;
-    labelCounts.set(displayLabel, seen + 1);
-    const uniqueKey = seen === 0 ? displayLabel : `${displayLabel}__${seen + 1}`;
+  const data: NormalizedCartesianRow[] = rawItems.map(({ displayLabel, values }, index) => {
+    let uniqueKey = displayLabel;
+    if (labelMap.has(uniqueKey)) {
+      let suffix = 2;
+      while (labelMap.has(`${displayLabel}__${suffix}__${index}`)) {
+        suffix += 1;
+      }
+      uniqueKey = `${displayLabel}__${suffix}__${index}`;
+    }
     labelMap.set(uniqueKey, displayLabel);
 
     for (const s of spec.series) {
@@ -181,6 +100,51 @@ export function prepareCartesianRows(
       ...values,
       [spec.categoryKey]: displayLabel,
       [INTERNAL_CATEGORY_KEY]: uniqueKey,
+      [DISPLAY_CATEGORY_KEY]: displayLabel,
+    };
+  });
+
+  return { data, labelMap, hasNegative, hasPositive };
+}
+
+export function prepareDonutBarRows(
+  rows: readonly ChartRow[],
+  spec: ChartSpec,
+): {
+  data: NormalizedCartesianRow[];
+  labelMap: ReadonlyMap<string, string>;
+  hasNegative: boolean;
+  hasPositive: boolean;
+} {
+  const valueKey = spec.series[0]?.dataKey;
+  if (!valueKey) {
+    return { data: [], labelMap: new Map(), hasNegative: false, hasPositive: false };
+  }
+
+  const aggregated = new Map<string, number>();
+  for (const row of rows) {
+    const num = toChartNumber(row[valueKey]);
+    if (num === null) {
+      continue;
+    }
+    const rawCat = row[spec.categoryKey];
+    const displayLabel = rawCat == null || String(rawCat).trim() === '' ? '—' : String(rawCat);
+    aggregated.set(displayLabel, (aggregated.get(displayLabel) ?? 0) + num);
+  }
+
+  const entries = Array.from(aggregated.entries()).sort((a, b) => b[1] - a[1]);
+  const labelMap = new Map<string, string>();
+  let hasNegative = false;
+  let hasPositive = false;
+
+  const data: NormalizedCartesianRow[] = entries.map(([displayLabel, value]) => {
+    labelMap.set(displayLabel, displayLabel);
+    if (value < 0) hasNegative = true;
+    if (value > 0) hasPositive = true;
+    return {
+      [valueKey]: value,
+      [spec.categoryKey]: displayLabel,
+      [INTERNAL_CATEGORY_KEY]: displayLabel,
       [DISPLAY_CATEGORY_KEY]: displayLabel,
     };
   });
@@ -226,7 +190,7 @@ export function computeNumericDomain(
     if (min === 0) {
       return [0, 1];
     }
-    const pad = Math.max(Math.abs(min) * 0.05, 1);
+    const pad = Math.max(Math.abs(min) * 0.05, 1e-4);
     const lower = min > 0 ? Math.max(0, min - pad) : min - pad;
     return [lower, max + pad];
   }
@@ -239,6 +203,7 @@ export function computeNumericDomain(
 }
 
 export type DonutSlice = {
+  id: string;
   name: string;
   value: number;
   share: number;
@@ -274,7 +239,6 @@ export function prepareDonutData(
     return { kind: 'bar-fallback', reason: 'negative-or-zero', canSwitchToPie: false };
   }
 
-  // Aggregate duplicate categories while preserving first-seen order and original color index
   const aggregated = new Map<string, { name: string; value: number; colorIndex: number }>();
   let hasNegative = false;
 
@@ -300,7 +264,7 @@ export function prepareDonutData(
     return { kind: 'bar-fallback', reason: 'negative-or-zero', canSwitchToPie: false };
   }
 
-  // Preserve original color assignment BEFORE filtering out zero values (critical for QualityBreakdown)
+  // Preserve original color assignment BEFORE filtering out zero values
   const positiveEntries = Array.from(aggregated.values())
     .map((entry) => ({
       ...entry,
@@ -320,6 +284,7 @@ export function prepareDonutData(
       groupedOtherCount: 0,
       canSwitchToBar: false,
       slices: positiveEntries.map((entry) => ({
+        id: `slice-${entry.colorIndex}`,
         name: entry.name,
         value: entry.value,
         share: entry.value / total,
@@ -342,11 +307,12 @@ export function prepareDonutData(
       total,
       groupedOtherCount: 0,
       canSwitchToBar: positiveEntries.length > 3,
-      slices: positiveEntries.map((entry, idx) => ({
+      slices: positiveEntries.map((entry) => ({
+        id: `slice-${entry.colorIndex}`,
         name: entry.name,
         value: entry.value,
         share: entry.value / total,
-        color: options.donutColors?.[entry.colorIndex] ?? getSeriesColor(idx),
+        color: entry.color,
       })),
     };
   }
@@ -357,14 +323,16 @@ export function prepareDonutData(
   const restTotal = rest.reduce((sum, item) => sum + item.value, 0);
 
   const slices: DonutSlice[] = top.map((entry, idx) => ({
+    id: `slice-${entry.colorIndex}`,
     name: entry.name,
     value: entry.value,
     share: entry.value / total,
-    color: getSeriesColor(idx),
+    color: options.donutColors?.[entry.colorIndex] ?? getSeriesColor(idx),
   }));
 
   if (restTotal > 0) {
     slices.push({
+      id: '__other__',
       name: 'Прочее',
       value: restTotal,
       share: restTotal / total,

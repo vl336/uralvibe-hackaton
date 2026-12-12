@@ -26,12 +26,13 @@
   list-style: none;
   max-block-size: 248px;
   overflow-y: auto;
+  overflow-x: hidden;
   font-size: var(--chart-label-size);
 }
 
 .donutItem {
   display: grid;
-  grid-template-columns: 10px minmax(0, 1fr) auto auto;
+  grid-template-columns: 10px minmax(72px, 1fr) auto auto;
   align-items: center;
   gap: 8px;
   line-height: 1.35;

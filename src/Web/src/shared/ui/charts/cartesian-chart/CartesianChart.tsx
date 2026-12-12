@@ -46,6 +46,20 @@ function getDashPattern(index: number): string | undefined {
   return DASH_PATTERNS[index % DASH_PATTERNS.length];
 }
 
+function isIsolatedPoint(
+  data: readonly NormalizedCartesianRow[],
+  dataKey: string,
+  index: number,
+): boolean {
+  const current = data[index]?.[dataKey];
+  if (typeof current !== 'number') {
+    return false;
+  }
+  const prev = index > 0 ? data[index - 1]?.[dataKey] : null;
+  const next = index < data.length - 1 ? data[index + 1]?.[dataKey] : null;
+  return typeof prev !== 'number' && typeof next !== 'number';
+}
+
 export function CartesianChart({
   kind,
   horizontal = false,
@@ -84,18 +98,44 @@ export function CartesianChart({
   const maxLabelChars = isCompact ? 13 : 18;
   const animationDuration = prefersReducedMotion ? 0 : 240;
   const isAnimationActive = !prefersReducedMotion;
-  const showDots = data.length <= 20;
+  const showAllDots = data.length <= 20;
   const dotRadius = data.length === 1 ? 4 : 3;
-  const mutableData = data as NormalizedCartesianRow[];
+  const chartData = [...data];
 
   const formatCategory = (value: string | number) => {
     const raw = labelMap.get(String(value)) ?? String(value);
     return formatCategoryTick(raw, maxLabelChars);
   };
 
-  const tooltipContent = (
-    <ChartTooltip series={series} labelMap={labelMap} />
-  );
+  const tooltipContent = <ChartTooltip series={series} labelMap={labelMap} />;
+  const tooltipWrapperStyle = { zIndex: 20, pointerEvents: 'none' as const };
+
+  const renderLineDot = (dataKey: string, color: string) => {
+    if (showAllDots) {
+      return { r: dotRadius };
+    }
+    return (dotProps: { cx?: number; cy?: number; index?: number }) => {
+      const idx = dotProps.index ?? -1;
+      if (
+        dotProps.cx == null ||
+        dotProps.cy == null ||
+        !isIsolatedPoint(data, dataKey, idx)
+      ) {
+        return <g key={`empty-dot-${idx}`} />;
+      }
+      return (
+        <circle
+          key={`isolated-dot-${idx}`}
+          cx={dotProps.cx}
+          cy={dotProps.cy}
+          r={3}
+          fill={color}
+          stroke="var(--chart-surface)"
+          strokeWidth={1.5}
+        />
+      );
+    };
+  };
 
   if (kind === 'bar' && horizontal) {
     const dynamicHeight = computeHorizontalBarHeight(data.length);
@@ -104,13 +144,14 @@ export function CartesianChart({
         <div className={styles.scrollCanvas}>
           <ResponsiveContainer width="100%" height={dynamicHeight}>
             <BarChart
-              data={mutableData}
+              data={chartData}
               layout="vertical"
               margin={{ top: 8, right: 16, left: 4, bottom: 8 }}
             >
               <CartesianGrid stroke="var(--chart-grid)" strokeDasharray="3 5" horizontal={false} />
               <XAxis
                 type="number"
+                orientation="top"
                 domain={numericDomain}
                 tickFormatter={formatAxisTick}
                 axisLine={false}
@@ -132,7 +173,11 @@ export function CartesianChart({
               {hasNegative && hasPositive && (
                 <ReferenceLine x={0} stroke="var(--chart-border)" />
               )}
-              <Tooltip content={tooltipContent} />
+              <Tooltip
+                content={tooltipContent}
+                wrapperStyle={tooltipWrapperStyle}
+                allowEscapeViewBox={{ x: false, y: false }}
+              />
               {series.map((s, index) => (
                 <Bar
                   key={s.dataKey}
@@ -158,7 +203,7 @@ export function CartesianChart({
       <div className={styles.canvas}>
         <ResponsiveContainer width="100%" height="100%">
           {kind === 'bar' ? (
-            <BarChart data={mutableData} margin={{ top: 8, right: 16, left: 4, bottom: 8 }}>
+            <BarChart data={chartData} margin={{ top: 8, right: 16, left: 4, bottom: 8 }}>
               <CartesianGrid stroke="var(--chart-grid)" strokeDasharray="3 5" vertical={false} />
               <XAxis
                 dataKey={INTERNAL_CATEGORY_KEY}
@@ -182,7 +227,11 @@ export function CartesianChart({
               {hasNegative && hasPositive && (
                 <ReferenceLine y={0} stroke="var(--chart-border)" />
               )}
-              <Tooltip content={tooltipContent} />
+              <Tooltip
+                content={tooltipContent}
+                wrapperStyle={tooltipWrapperStyle}
+                allowEscapeViewBox={{ x: false, y: false }}
+              />
               {series.map((s, index) => (
                 <Bar
                   key={s.dataKey}
@@ -197,7 +246,7 @@ export function CartesianChart({
               ))}
             </BarChart>
           ) : kind === 'line' ? (
-            <LineChart data={mutableData} margin={{ top: 8, right: 16, left: 4, bottom: 8 }}>
+            <LineChart data={chartData} margin={{ top: 8, right: 16, left: 4, bottom: 8 }}>
               <CartesianGrid stroke="var(--chart-grid)" strokeDasharray="3 5" vertical={false} />
               <XAxis
                 dataKey={INTERNAL_CATEGORY_KEY}
@@ -218,26 +267,33 @@ export function CartesianChart({
                 tickMargin={8}
                 tick={{ fill: 'var(--chart-muted)', fontSize: 12 }}
               />
-              <Tooltip content={tooltipContent} />
-              {series.map((s, index) => (
-                <Line
-                  key={s.dataKey}
-                  type="linear"
-                  dataKey={s.dataKey}
-                  name={s.label}
-                  stroke={getSeriesColor(index)}
-                  strokeWidth={2.5}
-                  strokeDasharray={getDashPattern(index)}
-                  connectNulls={false}
-                  dot={showDots ? { r: dotRadius } : false}
-                  activeDot={{ r: 4 }}
-                  isAnimationActive={isAnimationActive}
-                  animationDuration={animationDuration}
-                />
-              ))}
+              <Tooltip
+                content={tooltipContent}
+                wrapperStyle={tooltipWrapperStyle}
+                allowEscapeViewBox={{ x: false, y: false }}
+              />
+              {series.map((s, index) => {
+                const color = getSeriesColor(index);
+                return (
+                  <Line
+                    key={s.dataKey}
+                    type="linear"
+                    dataKey={s.dataKey}
+                    name={s.label}
+                    stroke={color}
+                    strokeWidth={2.5}
+                    strokeDasharray={getDashPattern(index)}
+                    connectNulls={false}
+                    dot={renderLineDot(s.dataKey, color)}
+                    activeDot={{ r: 4 }}
+                    isAnimationActive={isAnimationActive}
+                    animationDuration={animationDuration}
+                  />
+                );
+              })}
             </LineChart>
           ) : (
-            <AreaChart data={mutableData} margin={{ top: 8, right: 16, left: 4, bottom: 8 }}>
+            <AreaChart data={chartData} margin={{ top: 8, right: 16, left: 4, bottom: 8 }}>
               <CartesianGrid stroke="var(--chart-grid)" strokeDasharray="3 5" vertical={false} />
               <XAxis
                 dataKey={INTERNAL_CATEGORY_KEY}
@@ -258,24 +314,31 @@ export function CartesianChart({
                 tickMargin={8}
                 tick={{ fill: 'var(--chart-muted)', fontSize: 12 }}
               />
-              <Tooltip content={tooltipContent} />
-              {series.map((s, index) => (
-                <Area
-                  key={s.dataKey}
-                  type="linear"
-                  dataKey={s.dataKey}
-                  name={s.label}
-                  stroke={getSeriesColor(index)}
-                  fill={getSeriesColor(index)}
-                  fillOpacity={0.16}
-                  strokeWidth={2.5}
-                  connectNulls={false}
-                  dot={showDots ? { r: dotRadius } : false}
-                  activeDot={{ r: 4 }}
-                  isAnimationActive={isAnimationActive}
-                  animationDuration={animationDuration}
-                />
-              ))}
+              <Tooltip
+                content={tooltipContent}
+                wrapperStyle={tooltipWrapperStyle}
+                allowEscapeViewBox={{ x: false, y: false }}
+              />
+              {series.map((s, index) => {
+                const color = getSeriesColor(index);
+                return (
+                  <Area
+                    key={s.dataKey}
+                    type="linear"
+                    dataKey={s.dataKey}
+                    name={s.label}
+                    stroke={color}
+                    fill={color}
+                    fillOpacity={0.16}
+                    strokeWidth={2.5}
+                    connectNulls={false}
+                    dot={renderLineDot(s.dataKey, color)}
+                    activeDot={{ r: 4 }}
+                    isAnimationActive={isAnimationActive}
+                    animationDuration={animationDuration}
+                  />
+                );
+              })}
             </AreaChart>
           )}
         </ResponsiveContainer>

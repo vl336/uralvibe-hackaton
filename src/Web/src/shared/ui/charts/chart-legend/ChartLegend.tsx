@@ -41,7 +41,7 @@ export function ChartLegend(props: Props) {
   return (
     <ul className={styles.donutList} aria-label="Категории диаграммы">
       {props.slices.map((slice) => (
-        <li key={slice.name} className={styles.donutItem}>
+        <li key={slice.id} className={styles.donutItem}>
           <span
             className={styles.swatch}
             style={{ backgroundColor: slice.color }}

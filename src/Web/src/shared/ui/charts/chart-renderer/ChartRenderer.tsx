@@ -4,17 +4,18 @@ import { DonutChart } from '../donut-chart/DonutChart';
 import {
   hasNumericData,
   prepareCartesianRows,
+  prepareDonutBarRows,
   prepareDonutData,
   shouldUseHorizontalBar,
 } from '../model/chart-adaptation';
-import type { ChartRow, ChartSpec } from '../model/chart-spec';
+import type { ChartRow, ChartSpec, DonutSummary } from '../model/chart-spec';
 import styles from './ChartRenderer.module.css';
 
 type Props = {
   spec: ChartSpec;
   rows: readonly ChartRow[];
   hideTitle?: boolean;
-  donutSummary?: { value: string; caption: string; colors: readonly string[] };
+  donutSummary?: DonutSummary;
 };
 
 type DonutOverride = 'auto' | 'pie' | 'bar';
@@ -47,14 +48,15 @@ export function ChartRenderer({ spec, rows, hideTitle = false, donutSummary }: P
     setDonutOverride('auto');
   }, [spec, rows]);
 
-  const hasNumbers = useMemo(
-    () => rows.length > 0 && spec.series.length > 0 && hasNumericData(rows, spec.series),
-    [rows, spec.series],
-  );
+  const isKnownType =
+    spec.type === 'bar' ||
+    spec.type === 'line' ||
+    spec.type === 'area' ||
+    spec.type === 'donut';
 
-  const cartesian = useMemo(
-    () => (hasNumbers ? prepareCartesianRows(rows, spec) : null),
-    [hasNumbers, rows, spec],
+  const hasNumbers = useMemo(
+    () => isKnownType && rows.length > 0 && spec.series.length > 0 && hasNumericData(rows, spec.series),
+    [isKnownType, rows, spec.series],
   );
 
   const donut = useMemo(() => {
@@ -68,28 +70,44 @@ export function ChartRenderer({ spec, rows, hideTitle = false, donutSummary }: P
     });
   }, [hasNumbers, spec, rows, donutSummary, donutOverride]);
 
-  if (rows.length === 0 || spec.series.length === 0) {
-    return <p className={styles.empty}>Нет данных для построения графика.</p>;
-  }
-
-  if (!hasNumbers || !cartesian) {
-    return <p className={styles.empty}>Нет числовых данных для построения графика.</p>;
-  }
-
-  const isKnownType =
-    spec.type === 'bar' ||
-    spec.type === 'line' ||
-    spec.type === 'area' ||
-    spec.type === 'donut';
-
-  if (!isKnownType) {
-    return <p className={styles.empty}>Неизвестный тип графика.</p>;
-  }
-
   const showBarFromDonut =
     spec.type === 'donut' &&
     !donutSummary &&
     (donutOverride === 'bar' || donut?.kind === 'bar-fallback');
+
+  const cartesian = useMemo(() => {
+    if (!hasNumbers) {
+      return null;
+    }
+    if (showBarFromDonut) {
+      return prepareDonutBarRows(rows, spec);
+    }
+    return prepareCartesianRows(rows, spec);
+  }, [hasNumbers, showBarFromDonut, rows, spec]);
+
+  if (!isKnownType) {
+    return (
+      <div className={styles.root}>
+        <p className={styles.empty}>Неизвестный тип графика.</p>
+      </div>
+    );
+  }
+
+  if (rows.length === 0 || spec.series.length === 0) {
+    return (
+      <div className={styles.root}>
+        <p className={styles.empty}>Нет данных для построения графика.</p>
+      </div>
+    );
+  }
+
+  if (!hasNumbers || !cartesian) {
+    return (
+      <div className={styles.root}>
+        <p className={styles.empty}>Нет числовых данных для построения графика.</p>
+      </div>
+    );
+  }
 
   const canToggleDonutView =
     spec.type === 'donut' &&

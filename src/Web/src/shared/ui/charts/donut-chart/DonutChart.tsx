@@ -2,14 +2,8 @@ import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
 import { ChartLegend } from '../chart-legend/ChartLegend';
 import { ChartTooltip } from '../chart-tooltip/ChartTooltip';
 import type { DonutSlice } from '../model/chart-adaptation';
-import type { ChartSeries } from '../model/chart-spec';
+import type { ChartSeries, DonutSummary } from '../model/chart-spec';
 import styles from './DonutChart.module.css';
-
-type DonutSummary = {
-  value: string;
-  caption: string;
-  colors: readonly string[];
-};
 
 type Props = {
   slices: readonly DonutSlice[];
@@ -26,7 +20,7 @@ export function DonutChart({
   donutSummary,
   prefersReducedMotion,
 }: Props) {
-  const mutableSlices = slices as DonutSlice[];
+  const pieData = [...slices];
   const paddingAngle = slices.length <= 1 ? 0 : 2;
   const isAnimationActive = !donutSummary && !prefersReducedMotion;
   const animationDuration = prefersReducedMotion ? 0 : 240;
@@ -40,7 +34,7 @@ export function DonutChart({
               content={<ChartTooltip series={series} isDonut donutTotal={total} />}
             />
             <Pie
-              data={mutableSlices}
+              data={pieData}
               dataKey="value"
               nameKey="name"
               cx="50%"
@@ -52,7 +46,7 @@ export function DonutChart({
               stroke="var(--chart-surface)"
             >
               {slices.map((slice) => (
-                <Cell key={slice.name} fill={slice.color} />
+                <Cell key={slice.id} fill={slice.color} />
               ))}
             </Pie>
           </PieChart>
@@ -74,7 +68,7 @@ export function DonutChart({
               content={<ChartTooltip series={series} isDonut donutTotal={total} />}
             />
             <Pie
-              data={mutableSlices}
+              data={pieData}
               dataKey="value"
               nameKey="name"
               cx="50%"
@@ -87,7 +81,7 @@ export function DonutChart({
               stroke="var(--chart-surface)"
             >
               {slices.map((slice) => (
-                <Cell key={slice.name} fill={slice.color} />
+                <Cell key={slice.id} fill={slice.color} />
               ))}
             </Pie>
           </PieChart>
