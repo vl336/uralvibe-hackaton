@@ -117,11 +117,5 @@ export function useWorkspaceReport({ onLoaded, onReportIdChanged, onNotice }: Op
     clearReport,
     saveReport,
     refreshCurrentReport,
-    resolveInitialView: (loaded: Report): ReportView | null =>
-      isReportView(loaded.viewMode)
-        ? loaded.viewMode
-        : isReportView(loaded.defaultTab)
-          ? loaded.defaultTab
-          : null,
   };
 }

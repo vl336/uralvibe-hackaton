@@ -14,6 +14,7 @@ import type { ChartRow, ChartSpec } from '@/shared/ui/charts';
 import {
   exportReportFile,
   inferColumns,
+  isReportView,
   stripRechartsBlocks,
   type ReportView,
 } from '../lib/export-report';
@@ -68,6 +69,14 @@ export function useWorkspace() {
     if (loaded.sourceText) {
       setLastAnswerText(loaded.sourceText);
     }
+    const nextView = isReportView(loaded.viewMode)
+      ? loaded.viewMode
+      : isReportView(loaded.defaultTab)
+        ? loaded.defaultTab
+        : null;
+    if (nextView && loaded.currentSnapshot?.rows.length) {
+      setView(nextView === 'text' ? 'table' : nextView);
+    }
   }, []);
 
   const handleReportIdChanged = useCallback(
@@ -90,7 +99,7 @@ export function useWorkspace() {
     onNotice: setNotice,
   });
 
-  const { loadReportById, clearReport, loadedReportIdRef, resolveInitialView } = reportState;
+  const { loadReportById, clearReport, loadedReportIdRef } = reportState;
 
   const loadConversationHistory = useCallback(
     async (targetId: string, signal?: AbortSignal) => {
@@ -162,19 +171,19 @@ export function useWorkspace() {
       const controller = new AbortController();
       streamAbortRef.current = controller;
 
-      setMessages((prev) => [...prev, { id: crypto.randomUUID(), role: 'user', text: trimmed }]);
+      const userMessageId = crypto.randomUUID();
+      setMessages((prev) => [...prev, { id: userMessageId, role: 'user', text: trimmed }]);
       setIsStreaming(true);
       setStreamingAnswer('');
       setActiveTool(null);
 
+      let completedResult: CompletedAnalyticsResult | null = null;
       try {
         const token = await getAccessToken();
         if (!token) {
           setNotice('Сессия истекла. Выполните вход повторно.');
           return;
         }
-
-        let completedResult: CompletedAnalyticsResult | null = null;
         await streamAnalyticsChat(
           { question: trimmed, conversationId: activeConvId },
           {
@@ -256,7 +265,9 @@ export function useWorkspace() {
           );
         }
       } catch (err) {
-        if (!controller.signal.aborted) {
+        if (controller.signal.aborted && !completedResult) {
+          setMessages((prev) => prev.filter((m) => m.id !== userMessageId));
+        } else if (!controller.signal.aborted) {
           setNotice(
             err instanceof ApiError ? err.message : 'Не удалось получить ответ от аналитического агента.',
           );
@@ -314,15 +325,6 @@ export function useWorkspace() {
     return () => controller.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [urlConversationId, urlReportId]);
-
-  useEffect(() => {
-    if (reportState.report && lastCompletedCharts.length === 0) {
-      const nextView = resolveInitialView(reportState.report);
-      if (nextView && reportState.report.currentSnapshot?.rows.length) {
-        setView(nextView === 'text' ? 'table' : nextView);
-      }
-    }
-  }, [lastCompletedCharts.length, reportState.report, resolveInitialView]);
 
   useEffect(() => () => {
     streamAbortRef.current?.abort();
