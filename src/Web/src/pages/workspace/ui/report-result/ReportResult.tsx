@@ -72,9 +72,13 @@ export function ReportResult({
               Копировать SQL
             </Button>
           </header>
-          <pre tabIndex={0}>
-            <code>{executedSql || '-- SQL-запрос ещё не выполнялся'}</code>
-          </pre>
+          {executedSql ? (
+            <pre tabIndex={0}>
+              <code>{executedSql}</code>
+            </pre>
+          ) : (
+            <p>SQL недоступен для этого ответа.</p>
+          )}
         </div>
       )}
     </section>
