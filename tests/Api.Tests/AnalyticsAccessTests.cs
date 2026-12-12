@@ -63,9 +63,62 @@ public sealed partial class ChatsAndReportsEndToEndTests
     }
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Admin_CanUseCompanyAnalyticsAndManageRoles(bool allOrganizations)
+    {
+        await SetAccessRoleAsync(userBId, "ADMIN");
+        using var owner = CreateAccessClient(userBId);
+        using var assignment = await owner.PutAsJsonAsync($"/api/admin/users/{userAId}/roles", new
+        {
+            roleCode = "ADMIN",
+            allOrganizations,
+            organizationScopes = Array.Empty<object>()
+        });
+        Assert.Equal(HttpStatusCode.NoContent, assignment.StatusCode);
+
+        using var admin = CreateAccessClient(userAId);
+        var profile = await admin.GetFromJsonAsync<CurrentUserResponse>("/api/users/me");
+        Assert.NotNull(profile);
+        Assert.True(profile.AllOrganizations);
+        Assert.Empty(profile.OrganizationScopes);
+        Assert.Equal(["access.roles.manage", "analytics.execute"], profile.Permissions);
+        Assert.False(profile.CanViewUsage);
+
+        using var roles = await admin.GetAsync("/api/admin/roles");
+        Assert.Equal(HttpStatusCode.OK, roles.StatusCode);
+        var result = await CompleteChartAsync(admin);
+        Assert.Equal(0, result.GetProperty("executedSql").GetArrayLength());
+        var conversationId = result.GetProperty("conversationId").GetGuid();
+        using var history = await admin.GetAsync($"/api/analytics-agent/conversations/{conversationId}");
+        Assert.Equal(HttpStatusCode.OK, history.StatusCode);
+        var reportId = result.GetProperty("reportId").GetString();
+        using var report = await admin.GetAsync($"/api/reports/{reportId}");
+        Assert.Equal(HttpStatusCode.OK, report.StatusCode);
+    }
+
+    [Fact]
+    public async Task Admin_CanToggleAnalyticsWithoutLosingRoleManagement()
+    {
+        await SetAccessRoleAsync(userAId, "ADMIN");
+        using var admin = CreateAccessClient(userAId);
+        const string endpoint = "/api/admin/roles/ADMIN/permissions";
+        using var revoked = await admin.PutAsJsonAsync(endpoint,
+            new { permissions = new[] { "access.roles.manage" }, dataGrants = Array.Empty<object>() });
+        Assert.Equal(HttpStatusCode.NoContent, revoked.StatusCode);
+        using var denied = await admin.GetAsync("/api/analytics-agent/conversations");
+        Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+
+        using var restored = await admin.PutAsJsonAsync(endpoint,
+            new { permissions = new[] { "analytics.execute", "access.roles.manage" }, dataGrants = Array.Empty<object>() });
+        Assert.Equal(HttpStatusCode.NoContent, restored.StatusCode);
+        using var history = await admin.GetAsync("/api/analytics-agent/conversations");
+        Assert.Equal(HttpStatusCode.OK, history.StatusCode);
+    }
+
+    [Theory]
     [InlineData("MANAGER")]
     [InlineData("MEMBER")]
-    [InlineData("ADMIN")]
     public async Task AnalyticsAccess_RejectsRolesWithoutDataScope(string role)
     {
         await SetAccessRoleAsync(userAId, role);

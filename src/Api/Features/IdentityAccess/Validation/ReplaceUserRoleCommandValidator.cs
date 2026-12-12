@@ -35,7 +35,8 @@ internal sealed class ReplaceUserRoleCommandValidator : AbstractValidator<Replac
     {
         return roleCode?.Trim().ToUpperInvariant() switch
         {
-            AccessRoleCatalog.AdminRoleCode or AccessRoleCatalog.MemberRoleCode => !allOrganizations && scopes.Count == 0,
+            AccessRoleCatalog.AdminRoleCode => scopes.Count == 0,
+            AccessRoleCatalog.MemberRoleCode => !allOrganizations && scopes.Count == 0,
             AccessRoleCatalog.ManagerRoleCode => !allOrganizations && scopes.Count > 0,
             AccessRoleCatalog.HrRoleCode => allOrganizations ? scopes.Count == 0 : scopes.Count > 0,
             _ => false
