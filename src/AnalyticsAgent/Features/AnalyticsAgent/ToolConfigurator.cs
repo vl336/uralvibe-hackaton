@@ -17,6 +17,9 @@ internal static class ToolConfigurator
             $"{table.Text("physical_name")} — {table["tool_hint"] ?? table["business_name"]}");
         var metrics = catalog.Metrics.Select(metric =>
             metric.Value["tool_hint"] is { } hint ? $"{metric.Key} ({hint})" : metric.Key);
+        var dimensions = catalog.Dimensions
+            .Where(item => item.Value["dictionary_entity"] is not null || item.Value["derived_from"] is not null)
+            .Select(item => item.Key);
 
         registry.Register(
             "get_sql_instructions",
@@ -33,8 +36,8 @@ internal static class ToolConfigurator
             semantics.GetMetric);
         registry.Register(
             "get_dimension",
-            "Синонимы, коды и правила вычисления одного разреза или фильтра. " +
-            $"Доступные ID — {string.Join(", ", catalog.Dimensions.Keys)}.",
+            "Расшифровать код, сокращение или вычисляемый разрез. Для дат и полных названий достаточно схемы. " +
+            $"Справочники и вычисления — {string.Join(", ", dimensions)}. Все ID есть в get_sql_instructions.",
             semantics.GetDimension);
         registry.Register(
             "get_relationships",
@@ -42,7 +45,7 @@ internal static class ToolConfigurator
             semantics.GetRelationships);
         registry.Register(
             "query_analytics",
-            "Выполнить один SELECT по источникам, полученным через get_table_schema в этом запросе.",
+            "Выполнить один SELECT по источникам из get_table_schema. Полные названия сравнивай через =, сохраняя регистр.",
             services.GetRequiredService<QueryAnalyticsTool>().ExecuteAsync,
             requiresSchema: true);
         registry.Register(
