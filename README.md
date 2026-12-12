@@ -18,9 +18,10 @@ dotnet dev-certs https --trust
 | `ConnectionStrings__Application` | База приложения PostgreSQL. В `Development` Evolve применяет миграции при запуске. |
 | `Identity__SigningKey` | Случайный секрет для подписи JWT длиной от 32 байт. |
 | `Identity__AllowedOrigins__0` | HTTPS origin клиента. |
-| `AnalyticsAgent__DatabaseConnectionString` | Подключение с правом чтения к синтетической аналитической БД. |
 | `AnalyticsAgent__OpenAIApiKey` | Ключ для чата. |
-| `AnalyticsAgent__SourceId` | Стабильное имя источника, по умолчанию `hr`. |
+| `AnalyticsAgent__SourceId` | Идентификатор источника для обновления панелей. По умолчанию `hr-synthetic`. |
+
+Агент, обновление панелей и [Evaluations](docs/engineering/evaluations.md) читают [синтетический набор SQLite](data/hr_synthetic.sqlite). При сборке и публикации файл копируется в `Data/hr_synthetic.sqlite` рядом с приложением. Отдельная строка подключения для аналитики не нужна.
 
 Для User Secrets замените двойное подчёркивание на двоеточие. Например:
 

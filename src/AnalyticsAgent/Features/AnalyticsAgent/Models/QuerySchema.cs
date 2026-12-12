@@ -5,17 +5,19 @@ namespace HrAssistant.Features.AnalyticsAgent.Models;
 
 internal sealed class QuerySchema
 {
-    public Dictionary<SchemaRelation, IReadOnlySet<string>> Relations { get; } = [];
+    private readonly Dictionary<string, HashSet<string>> columns = new(StringComparer.OrdinalIgnoreCase);
 
-    public void Include(IEnumerable<string> schemas, JsonObject table)
+    public bool IsEmpty => columns.Count == 0;
+
+    public void Include(JsonObject table)
     {
-        var name = table.Text("physical_name");
-        var fields = table.Fields("columns").Select(column => column.Key).ToHashSet(StringComparer.Ordinal);
-        foreach (var schema in schemas)
-        {
-            Relations[new SchemaRelation(schema, name)] = fields;
-        }
+        columns[table.Text("physical_name")] = table.Fields("columns")
+            .Select(column => column.Key)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
     }
-}
 
-internal readonly record struct SchemaRelation(string Schema, string Name);
+    public bool Contains(string table) => columns.ContainsKey(table);
+
+    public bool Allows(string table, string column) =>
+        columns.TryGetValue(table, out var fields) && (column.Length == 0 || fields.Contains(column));
+}
