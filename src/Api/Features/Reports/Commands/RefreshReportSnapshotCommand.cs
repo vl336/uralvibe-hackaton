@@ -51,7 +51,7 @@ internal sealed class RefreshReportSnapshotHandler(
                 ColumnsJson = JsonSerializer.Serialize(dataSet.Columns, JsonOptions),
                 RowsJson = JsonSerializer.Serialize(dataSet.Rows, JsonOptions),
                 Truncated = dataSet.Truncated,
-                Sql = string.IsNullOrWhiteSpace(dataSet.Sql) ? template.Sql : dataSet.Sql,
+                Sql = dataSet.Sql,
                 CreatedAt = now
             },
             now,

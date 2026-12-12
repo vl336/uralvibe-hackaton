@@ -1,16 +1,20 @@
 using System.Collections.Concurrent;
 using HrAssistant.Api.Features.Common.Contracts;
+using HrAssistant.Api.Features.Common.Helpers;
 using HrAssistant.Api.Features.Common.Interfaces;
-using HrAssistant.Api.Features.Common.Services;
 using HrAssistant.Data.Contexts;
 using HrAssistant.Data.Entities;
+using HrAssistant.Features.Common.Contracts;
+using HrAssistant.Features.Reports.Services;
 using Microsoft.EntityFrameworkCore;
 
 namespace HrAssistant.Features.Reports.Repositories;
 
 internal sealed class ReportRepository(
     HrAssistantDbContext db,
-    ICurrentUserContext currentUser)
+    ICurrentUserContext currentUser,
+    IAnalyticsAccessProvider access,
+    IReportAccessPolicy accessPolicy)
 {
     private static readonly ConcurrentDictionary<string, SemaphoreSlim> RefreshLocks = new(StringComparer.Ordinal);
 
@@ -22,6 +26,7 @@ internal sealed class ReportRepository(
             Id = $"rpt_{Guid.NewGuid():N}",
             Title = title,
             OwnerId = currentUser.UserId,
+            AccessScope = await access.RequireScopeKeyAsync(cancellationToken),
             Status = "saved",
             CreatedAt = now.UtcDateTime,
             UpdatedAt = now
@@ -46,12 +51,18 @@ internal sealed class ReportRepository(
             .Include(report => report.Template)
             .SingleOrDefaultAsync(report => report.Id == reportId, cancellationToken);
 
-    public Task<ReportPanel?> FindPanelAsync(string reportId, string panelId, CancellationToken cancellationToken) =>
-        db.ReportPanels.AsNoTracking()
-            .SingleOrDefaultAsync(panel => panel.Id == panelId && panel.ReportId == reportId
-                && panel.Report != null
-                && (panel.Report.OwnerId == currentUser.UserId || panel.Report.OwnerId == LocalWorkspace.LegacyOwnerId),
-                cancellationToken);
+    public async Task<ReportPanel?> FindPanelAsync(string reportId, string panelId, CancellationToken cancellationToken)
+    {
+        var panel = await db.ReportPanels.AsNoTracking().Include(p => p.Report)
+            .SingleOrDefaultAsync(p => p.Id == panelId && p.ReportId == reportId, cancellationToken);
+        if (panel?.Report is not { } report)
+        {
+            return null;
+        }
+
+        var rights = await accessPolicy.EvaluateAsync(report, cancellationToken);
+        return rights.Capabilities.CanRefresh ? panel : null;
+    }
 
     public async Task<ReportPanel?> AppendAsync(
         string reportId, SavedChart chart, CancellationToken cancellationToken)
@@ -62,14 +73,13 @@ internal sealed class ReportRepository(
         var report = db.Database.IsNpgsql()
             ? await db.Reports.FromSql($"""
                 SELECT * FROM public.reports
-                WHERE id = {reportId} AND owner_id IN ({ownerId}, {LocalWorkspace.LegacyOwnerId})
+                WHERE id = {reportId} AND owner_id = {ownerId}
                 FOR UPDATE
                 """).AsNoTracking().SingleOrDefaultAsync(cancellationToken)
             : await db.Reports.AsNoTracking()
-                .SingleOrDefaultAsync(r => r.Id == reportId
-                    && (r.OwnerId == ownerId || r.OwnerId == LocalWorkspace.LegacyOwnerId), cancellationToken);
+                .SingleOrDefaultAsync(r => r.Id == reportId && r.OwnerId == ownerId, cancellationToken);
 
-        if (report is null)
+        if (report is null || !(await accessPolicy.EvaluateAsync(report, cancellationToken)).Capabilities.CanEdit)
         {
             return null;
         }

@@ -28,7 +28,7 @@ using Xunit;
 
 namespace Api.Tests;
 
-public sealed class ChatsAndReportsEndToEndTests : IAsyncLifetime
+public sealed partial class ChatsAndReportsEndToEndTests : IAsyncLifetime
 {
     private const string TestSigningKey = "test-signing-key-with-sufficient-length-32-chars-minimum";
     private readonly SqliteConnection sqliteConnection = new("DataSource=:memory:");
@@ -50,6 +50,11 @@ public sealed class ChatsAndReportsEndToEndTests : IAsyncLifetime
         userAId = Guid.NewGuid();
         userBId = Guid.NewGuid();
 
+        db.AccessRoles.AddRange(
+            new AccessRole { Code = "ADMIN", Name = "Администратор", Permissions = ["access.roles.manage"] },
+            new AccessRole { Code = "HR", Name = "HR", Permissions = ["analytics.execute", "reports.share"] },
+            new AccessRole { Code = "MANAGER", Name = "Руководитель", Permissions = ["analytics.execute"] },
+            new AccessRole { Code = "MEMBER", Name = "Участник" });
         db.UserAccounts.AddRange(
             new UserAccount
             {
@@ -57,7 +62,7 @@ public sealed class ChatsAndReportsEndToEndTests : IAsyncLifetime
                 Email = "user-a@metron.local",
                 DisplayName = "User A",
                 PasswordHash = "hash",
-                Role = UserAccount.UserRole,
+                Role = "HR",
                 Status = "active",
                 CreatedAt = DateTimeOffset.UtcNow
             },
@@ -67,7 +72,7 @@ public sealed class ChatsAndReportsEndToEndTests : IAsyncLifetime
                 Email = "user-b@metron.local",
                 DisplayName = "User B",
                 PasswordHash = "hash",
-                Role = UserAccount.UserRole,
+                Role = "HR",
                 Status = "active",
                 CreatedAt = DateTimeOffset.UtcNow
             });
@@ -108,6 +113,7 @@ public sealed class ChatsAndReportsEndToEndTests : IAsyncLifetime
 
         Assert.False(secondSse.GetProperty("needsClarification").GetBoolean());
         Assert.Equal(conversationId, secondSse.GetProperty("conversationId").GetGuid());
+        Assert.Equal(2, secondSse.GetProperty("executedSql").GetArrayLength());
         Assert.False(string.IsNullOrWhiteSpace(secondSse.GetProperty("resultId").GetString()));
         var charts = secondSse.GetProperty("charts");
         Assert.Equal(1, charts.GetArrayLength());
@@ -194,7 +200,7 @@ public sealed class ChatsAndReportsEndToEndTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.OK, (await otherClient.GetAsync($"/api/reports/{reportId}/snapshots")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await otherClient.GetAsync($"/api/analytics-agent/conversations/{conversationId}")).StatusCode);
 
-        // Проверка области данных: если у отчёта ограниченная DataScope (например, только admin), userB с ролью user получает 403
+        // Если отчёт ограничен ролью администратора, пользователь HR получает 403 даже с правом просмотра.
         using (var scope = factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<HrAssistantDbContext>();
@@ -220,7 +226,7 @@ public sealed class ChatsAndReportsEndToEndTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task LegacyReport_OpensLocally_AndAnalyticsIsBlockedInProduction()
+    public async Task LegacyReport_IsHidden_WhenScopeIsUnknown()
     {
         const string reportId = "rpt_legacy";
         using (var scope = factory.Services.CreateScope())
@@ -238,15 +244,17 @@ public sealed class ChatsAndReportsEndToEndTests : IAsyncLifetime
 
         using var localClient = factory.CreateClient();
         localClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", IssueJwt(userAId));
-        var legacy = await localClient.GetFromJsonAsync<ReportResponse>($"/api/reports/{reportId}");
-        Assert.Equal(reportId, legacy?.Id);
-        Assert.Null(legacy?.CurrentSnapshot);
-        Assert.False(legacy?.Capabilities?.CanShare);
+        using var legacy = await localClient.GetAsync($"/api/reports/{reportId}");
+        Assert.Equal(HttpStatusCode.Forbidden, legacy.StatusCode);
+    }
 
+    [Fact]
+    public async Task Production_BlocksAnalytics()
+    {
         await using var production = new TestWebApplicationFactory(sqliteConnection, "Production");
         using var productionClient = production.CreateClient();
         productionClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", IssueJwt(userAId));
-        using var reportResponse = await productionClient.GetAsync($"/api/reports/{reportId}");
+        using var reportResponse = await productionClient.GetAsync("/api/reports/rpt_private");
         Assert.Equal(HttpStatusCode.Forbidden, reportResponse.StatusCode);
         using var chatResponse = await productionClient.PostAsJsonAsync("/api/analytics-agent/chat", new { question = "Тест" });
         Assert.Equal(HttpStatusCode.Forbidden, chatResponse.StatusCode);
@@ -265,11 +273,6 @@ public sealed class ChatsAndReportsEndToEndTests : IAsyncLifetime
             var db = scope.ServiceProvider.GetRequiredService<HrAssistantDbContext>();
             var admin = await db.UserAccounts.SingleAsync(user => user.Id == userAId);
             admin.Role = UserAccount.AdminRole;
-            db.AccessRoles.AddRange(
-                new AccessRole { Code = "ADMIN", Name = "Администратор", Permissions = ["access.roles.manage"] },
-                new AccessRole { Code = "HR", Name = "HR", Permissions = ["analytics.execute"] },
-                new AccessRole { Code = "MANAGER", Name = "Руководитель", Permissions = ["analytics.execute"] },
-                new AccessRole { Code = "MEMBER", Name = "Участник" });
             await db.SaveChangesAsync();
         }
 

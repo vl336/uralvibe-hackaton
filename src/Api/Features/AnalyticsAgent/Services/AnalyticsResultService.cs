@@ -1,5 +1,6 @@
 using System.Text.Json;
 using HrAssistant.Api.Features.Common.Contracts;
+using HrAssistant.Api.Features.Common.Interfaces;
 using HrAssistant.Data.Entities;
 using HrAssistant.Features.AnalyticsAgent.DTOs.Responses;
 using HrAssistant.Features.AnalyticsAgent.Helpers;
@@ -15,6 +16,7 @@ namespace HrAssistant.Features.AnalyticsAgent.Services;
 internal sealed class AnalyticsResultService(
     ConversationRepository conversations,
     IReportDraftCreator reportDraftCreator,
+    ICurrentUserContext user,
     HrAssistantDbContext db)
 {
     public async Task<CompletedResponse> SaveAsync(
@@ -25,6 +27,7 @@ internal sealed class AnalyticsResultService(
         {
             Id = $"res_{Guid.NewGuid():N}",
             OwnerId = conversation.OwnerId.ToString(),
+            AccessScope = conversation.AccessScope,
             SuggestedReportTitle = formatted.SuggestedReportTitle
                 ?? (!result.NeedsClarification && result.DataSets.Count > 0 ? BuildFallbackTitle(question) : null)
         };
@@ -61,7 +64,7 @@ internal sealed class AnalyticsResultService(
 
         await transaction.CommitAsync(cancellationToken);
         return new CompletedResponse(conversation.Id, saved.Id, formatted.Answer, result.NeedsClarification,
-            result.ExecutedSql, charts, saved.SuggestedReportTitle, run.Id, reportId,
+            user.CanViewSql ? result.ExecutedSql : [], charts, saved.SuggestedReportTitle, run.Id, reportId,
             primaryDataSet?.DataSetId, primaryChart?.ChartSpec);
     }
 
@@ -86,7 +89,7 @@ internal sealed class AnalyticsResultService(
                 Position = charts.Count,
                 ChartSpec = JsonSerializer.Serialize(spec, JsonSerializerOptions.Web),
                 SourceId = dataSet.SourceId,
-                Sql = dataSet.Sql
+                Sql = dataSet.RefreshPlan ?? dataSet.Sql
             });
             charts.Add(new ChartResponse(chartId, spec, ChartData.From(dataSet)));
         }

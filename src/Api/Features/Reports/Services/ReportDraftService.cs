@@ -1,5 +1,6 @@
 using System.Text.Json;
 using HrAssistant.Api.Features.Common.Contracts;
+using HrAssistant.Api.Features.Common.Helpers;
 using HrAssistant.Data.Contexts;
 using HrAssistant.Data.Entities;
 using HrAssistant.Features.Common.Contracts;
@@ -11,6 +12,7 @@ namespace HrAssistant.Features.Reports.Services;
 
 internal sealed class ReportDraftService(
     HrAssistantDbContext dbContext,
+    IAnalyticsAccessProvider access,
     TimeProvider timeProvider) : IReportDraftCreator
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
@@ -26,9 +28,10 @@ internal sealed class ReportDraftService(
         QueryDataSet dataSet,
         CancellationToken cancellationToken)
     {
+        var scopeKey = await access.RequireScopeKeyAsync(cancellationToken);
         var existingId = await dbContext.Reports
             .AsNoTracking()
-            .Where(r => r.ResultId == resultId)
+            .Where(r => r.ResultId == resultId && r.OwnerId == ownerId && r.AccessScope == scopeKey)
             .Select(r => r.Id)
             .FirstOrDefaultAsync(cancellationToken);
 
@@ -62,6 +65,7 @@ internal sealed class ReportDraftService(
         {
             Id = reportId,
             OwnerId = ownerId,
+            AccessScope = scopeKey,
             Title = title,
             Status = "draft",
             ConversationId = conversationId,
@@ -84,7 +88,7 @@ internal sealed class ReportDraftService(
             ReportId = reportId,
             DataSetId = dataSet.DataSetId,
             SourceId = dataSet.SourceId,
-            Sql = dataSet.Sql,
+            Sql = dataSet.RefreshPlan ?? dataSet.Sql,
             ChartSpec = chartSpecJson,
             CreatedAt = now
         };
