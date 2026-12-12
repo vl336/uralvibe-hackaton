@@ -11,5 +11,6 @@
     <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.10" />
     <ProjectReference Include="../../src/AnalyticsAgent/AnalyticsAgent.csproj" />
     <None Update="appsettings.json" CopyToOutputDirectory="PreserveNewest" />
+    <EmbeddedResource Include="DeterministicSqlCases.json" LogicalName="deterministic-sql-cases.json" />
   </ItemGroup>
 </Project>

@@ -16,6 +16,11 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Console;
 
 Console.OutputEncoding = new UTF8Encoding(false);
+if (args is ["--deterministic-sql"])
+{
+    return DeterministicSqlEvaluation.Run();
+}
+
 var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings
 {
     ContentRootPath = AppContext.BaseDirectory

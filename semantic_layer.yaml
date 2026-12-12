@@ -1536,6 +1536,10 @@ dimensions:
     - d_emp.city
 metrics:
   headcount:
+    compiler:
+      strategy: snapshot_or_assignment
+      snapshot_value: f_hc_month.hc
+      assignment_entity: f_assign
     business_name: Списочная численность
     synonyms:
     - численность
@@ -1652,6 +1656,9 @@ metrics:
     - assignment_employee
     metric_dependencies: []
   average_monthly_headcount:
+    compiler:
+      strategy: average_snapshots
+      snapshot_value: f_hc_month.hc
     business_name: Среднесписочная численность
     synonyms:
     - ССЧ
@@ -1915,6 +1922,9 @@ metrics:
     - movement_term_reason
     metric_dependencies: []
   voluntary_termination_count:
+    compiler:
+      strategy: count_events
+      event_entity: f_move
     business_name: Добровольные увольнения
     synonyms:
     - уволились сами
@@ -1963,6 +1973,9 @@ metrics:
     business_semantics:
     - Включает T01 и T02 через d_term_reason.is_vol = 1; не трактовать как только T01.
   turnover_rate:
+    compiler:
+      strategy: ratio
+      ratio_rule: turnover.definition
     business_name: Текучесть персонала
     tool_hint: Для числителя нужны f_move и d_term_reason, для знаменателя f_hc_month, для фильтра по предприятию v_org_path
     synonyms:

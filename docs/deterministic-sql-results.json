@@ -1,0 +1,1818 @@
+[
+  {
+    "case": {
+      "id": "D01",
+      "question": "Сколько сотрудников работает в ТМК?",
+      "query": {
+        "metrics": [
+          "headcount"
+        ],
+        "time": {
+          "mode": "latestSnapshot",
+          "from": null,
+          "to": null
+        },
+        "dimensions": null,
+        "filters": [
+          {
+            "dimension": "enterprise",
+            "operator": "eq",
+            "values": [
+              "ТМК"
+            ]
+          }
+        ],
+        "orderBy": null,
+        "limit": null,
+        "scope": null
+      },
+      "expected": "ok",
+      "referenceSql": "SELECT SUM(h.hc) FROM f_hc_month h WHERE h.rep_dt = (SELECT MAX(rep_dt) FROM f_hc_month) AND EXISTS (SELECT 1 FROM v_org_path p WHERE p.ou_id = h.ou_id AND p.ent_name = \u0027Тагильский металлургический комбинат\u0027)"
+    },
+    "status": "ok",
+    "compiled": {
+      "sql": "SELECT SUM(\u0022f_hc_month\u0022.\u0022hc\u0022) AS headcount\nFROM \u0022f_hc_month\u0022\nLEFT JOIN \u0022v_org_path\u0022 ON \u0022f_hc_month\u0022.\u0022ou_id\u0022 = \u0022v_org_path\u0022.\u0022ou_id\u0022\nWHERE \u0022f_hc_month\u0022.\u0022rep_dt\u0022 = (SELECT MAX(\u0022rep_dt\u0022) FROM \u0022f_hc_month\u0022) AND \u0022v_org_path\u0022.\u0022ent_name\u0022 = $p0\nLIMIT $p1",
+      "parameters": [
+        {
+          "name": "$p0",
+          "value": "Тагильский металлургический комбинат"
+        },
+        {
+          "name": "$p1",
+          "value": 500
+        }
+      ]
+    },
+    "actual": [
+      [
+        1876
+      ]
+    ],
+    "reference": [
+      [
+        1876
+      ]
+    ],
+    "correct": true,
+    "compileMs": 33.4164,
+    "executeMs": 71.5732,
+    "error": null
+  },
+  {
+    "case": {
+      "id": "D02",
+      "question": "Какова списочная численность всей компании на конец ноября 2026 года?",
+      "query": {
+        "metrics": [
+          "headcount"
+        ],
+        "time": {
+          "mode": "onDate",
+          "from": "2026-11-30",
+          "to": null
+        },
+        "dimensions": null,
+        "filters": null,
+        "orderBy": null,
+        "limit": null,
+        "scope": null
+      },
+      "expected": "ok",
+      "referenceSql": "SELECT SUM(hc) FROM f_hc_month WHERE rep_dt = \u00272026-11-30\u0027"
+    },
+    "status": "ok",
+    "compiled": {
+      "sql": "WITH population AS (\nSELECT \u0022f_hc_month\u0022.\u0022hc\u0022 AS weight\nFROM \u0022f_hc_month\u0022\n\nWHERE \u0022f_hc_month\u0022.\u0022rep_dt\u0022 = $p0\nUNION ALL\nSELECT 1 AS weight\nFROM \u0022f_assign\u0022\n\nWHERE \u0022f_assign\u0022.\u0022dt_beg\u0022 \u003C= $p0 AND \u0022f_assign\u0022.\u0022dt_end\u0022 \u003E= $p0 AND NOT EXISTS (SELECT 1 FROM \u0022f_hc_month\u0022 WHERE \u0022rep_dt\u0022 = $p0)\n)\nSELECT CASE WHEN EXISTS (SELECT 1 FROM \u0022f_hc_month\u0022 WHERE \u0022rep_dt\u0022 = $p0) THEN SUM(weight) ELSE COUNT(*) END AS headcount FROM population\nLIMIT $p1",
+      "parameters": [
+        {
+          "name": "$p0",
+          "value": "2026-11-30"
+        },
+        {
+          "name": "$p1",
+          "value": 500
+        }
+      ]
+    },
+    "actual": [
+      [
+        6354
+      ]
+    ],
+    "reference": [
+      [
+        6354
+      ]
+    ],
+    "correct": true,
+    "compileMs": 2.6771,
+    "executeMs": 6.5868,
+    "error": null
+  },
+  {
+    "case": {
+      "id": "D03",
+      "question": "Сколько активных назначений было во всей компании 18 ноября 2026 года?",
+      "query": {
+        "metrics": [
+          "headcount"
+        ],
+        "time": {
+          "mode": "onDate",
+          "from": "2026-11-18",
+          "to": null
+        },
+        "dimensions": null,
+        "filters": null,
+        "orderBy": null,
+        "limit": null,
+        "scope": null
+      },
+      "expected": "ok",
+      "referenceSql": "SELECT COUNT(asg_id) FROM f_assign WHERE \u00272026-11-18\u0027 BETWEEN dt_beg AND dt_end"
+    },
+    "status": "ok",
+    "compiled": {
+      "sql": "WITH population AS (\nSELECT \u0022f_hc_month\u0022.\u0022hc\u0022 AS weight\nFROM \u0022f_hc_month\u0022\n\nWHERE \u0022f_hc_month\u0022.\u0022rep_dt\u0022 = $p0\nUNION ALL\nSELECT 1 AS weight\nFROM \u0022f_assign\u0022\n\nWHERE \u0022f_assign\u0022.\u0022dt_beg\u0022 \u003C= $p0 AND \u0022f_assign\u0022.\u0022dt_end\u0022 \u003E= $p0 AND NOT EXISTS (SELECT 1 FROM \u0022f_hc_month\u0022 WHERE \u0022rep_dt\u0022 = $p0)\n)\nSELECT CASE WHEN EXISTS (SELECT 1 FROM \u0022f_hc_month\u0022 WHERE \u0022rep_dt\u0022 = $p0) THEN SUM(weight) ELSE COUNT(*) END AS headcount FROM population\nLIMIT $p1",
+      "parameters": [
+        {
+          "name": "$p0",
+          "value": "2026-11-18"
+        },
+        {
+          "name": "$p1",
+          "value": 500
+        }
+      ]
+    },
+    "actual": [
+      [
+        6357
+      ]
+    ],
+    "reference": [
+      [
+        6357
+      ]
+    ],
+    "correct": true,
+    "compileMs": 0.179,
+    "executeMs": 5.173,
+    "error": null
+  },
+  {
+    "case": {
+      "id": "D04",
+      "question": "Сколько рабочих в ТМК было 18 ноября 2026 года?",
+      "query": {
+        "metrics": [
+          "headcount"
+        ],
+        "time": {
+          "mode": "onDate",
+          "from": "2026-11-18",
+          "to": null
+        },
+        "dimensions": null,
+        "filters": [
+          {
+            "dimension": "enterprise",
+            "operator": "eq",
+            "values": [
+              "ТМК"
+            ]
+          },
+          {
+            "dimension": "personnel_category",
+            "operator": "eq",
+            "values": [
+              "RAB"
+            ]
+          }
+        ],
+        "orderBy": null,
+        "limit": null,
+        "scope": null
+      },
+      "expected": "ok",
+      "referenceSql": "SELECT COUNT(asg_id) FROM f_assign a WHERE \u00272026-11-18\u0027 BETWEEN dt_beg AND dt_end AND EXISTS (SELECT 1 FROM v_org_path p WHERE p.ou_id = a.ou_id AND p.ent_name = \u0027Тагильский металлургический комбинат\u0027) AND a.pos_id IN (SELECT pos_id FROM d_pos WHERE cat_cd = \u0027RAB\u0027)"
+    },
+    "status": "ok",
+    "compiled": {
+      "sql": "WITH population AS (\nSELECT \u0022f_hc_month\u0022.\u0022hc\u0022 AS weight\nFROM \u0022f_hc_month\u0022\nLEFT JOIN \u0022v_org_path\u0022 ON \u0022f_hc_month\u0022.\u0022ou_id\u0022 = \u0022v_org_path\u0022.\u0022ou_id\u0022\nLEFT JOIN \u0022d_cat\u0022 ON \u0022f_hc_month\u0022.\u0022cat_cd\u0022 = \u0022d_cat\u0022.\u0022cat_cd\u0022\nWHERE \u0022f_hc_month\u0022.\u0022rep_dt\u0022 = $p0 AND \u0022v_org_path\u0022.\u0022ent_name\u0022 = $p1 AND \u0022d_cat\u0022.\u0022cat_cd\u0022 = $p2\nUNION ALL\nSELECT 1 AS weight\nFROM \u0022f_assign\u0022\nLEFT JOIN \u0022v_org_path\u0022 ON \u0022f_assign\u0022.\u0022ou_id\u0022 = \u0022v_org_path\u0022.\u0022ou_id\u0022\nLEFT JOIN \u0022d_pos\u0022 ON \u0022f_assign\u0022.\u0022pos_id\u0022 = \u0022d_pos\u0022.\u0022pos_id\u0022\nLEFT JOIN \u0022d_cat\u0022 ON \u0022d_pos\u0022.\u0022cat_cd\u0022 = \u0022d_cat\u0022.\u0022cat_cd\u0022\nWHERE \u0022f_assign\u0022.\u0022dt_beg\u0022 \u003C= $p0 AND \u0022f_assign\u0022.\u0022dt_end\u0022 \u003E= $p0 AND NOT EXISTS (SELECT 1 FROM \u0022f_hc_month\u0022 WHERE \u0022rep_dt\u0022 = $p0) AND \u0022v_org_path\u0022.\u0022ent_name\u0022 = $p3 AND \u0022d_cat\u0022.\u0022cat_cd\u0022 = $p4\n)\nSELECT CASE WHEN EXISTS (SELECT 1 FROM \u0022f_hc_month\u0022 WHERE \u0022rep_dt\u0022 = $p0) THEN SUM(weight) ELSE COUNT(*) END AS headcount FROM population\nLIMIT $p5",
+      "parameters": [
+        {
+          "name": "$p0",
+          "value": "2026-11-18"
+        },
+        {
+          "name": "$p1",
+          "value": "Тагильский металлургический комбинат"
+        },
+        {
+          "name": "$p2",
+          "value": "RAB"
+        },
+        {
+          "name": "$p3",
+          "value": "Тагильский металлургический комбинат"
+        },
+        {
+          "name": "$p4",
+          "value": "RAB"
+        },
+        {
+          "name": "$p5",
+          "value": 500
+        }
+      ]
+    },
+    "actual": [
+      [
+        976
+      ]
+    ],
+    "reference": [
+      [
+        976
+      ]
+    ],
+    "correct": true,
+    "compileMs": 3.0528,
+    "executeMs": 10.3705,
+    "error": null
+  },
+  {
+    "case": {
+      "id": "D05",
+      "question": "Как менялась численность Сибирской угольной компании по месяцам в 2025 году?",
+      "query": {
+        "metrics": [
+          "headcount"
+        ],
+        "time": {
+          "mode": "monthly",
+          "from": "2025-01-01",
+          "to": "2025-12-31"
+        },
+        "dimensions": null,
+        "filters": [
+          {
+            "dimension": "enterprise",
+            "operator": "eq",
+            "values": [
+              "СУК"
+            ]
+          }
+        ],
+        "orderBy": null,
+        "limit": null,
+        "scope": null
+      },
+      "expected": "ok",
+      "referenceSql": "SELECT h.rep_dt, SUM(hc) FROM f_hc_month h WHERE h.rep_dt BETWEEN \u00272025-01-01\u0027 AND \u00272025-12-31\u0027 AND EXISTS (SELECT 1 FROM v_org_path p WHERE p.ou_id = h.ou_id AND p.ent_name = \u0027Сибирская угольная компания\u0027) GROUP BY h.rep_dt ORDER BY h.rep_dt"
+    },
+    "status": "ok",
+    "compiled": {
+      "sql": "SELECT \u0022f_hc_month\u0022.\u0022rep_dt\u0022 AS report_date, SUM(\u0022f_hc_month\u0022.\u0022hc\u0022) AS headcount\nFROM \u0022f_hc_month\u0022\nLEFT JOIN \u0022v_org_path\u0022 ON \u0022f_hc_month\u0022.\u0022ou_id\u0022 = \u0022v_org_path\u0022.\u0022ou_id\u0022\nWHERE \u0022f_hc_month\u0022.\u0022rep_dt\u0022 BETWEEN $p0 AND $p1 AND \u0022v_org_path\u0022.\u0022ent_name\u0022 = $p2\nGROUP BY \u0022f_hc_month\u0022.\u0022rep_dt\u0022\nORDER BY report_date ASC\nLIMIT $p3",
+      "parameters": [
+        {
+          "name": "$p0",
+          "value": "2025-01-01"
+        },
+        {
+          "name": "$p1",
+          "value": "2025-12-31"
+        },
+        {
+          "name": "$p2",
+          "value": "Сибирская угольная компания"
+        },
+        {
+          "name": "$p3",
+          "value": 500
+        }
+      ]
+    },
+    "actual": [
+      [
+        "2025-01-31",
+        750
+      ],
+      [
+        "2025-02-28",
+        758
+      ],
+      [
+        "2025-03-31",
+        761
+      ],
+      [
+        "2025-04-30",
+        759
+      ],
+      [
+        "2025-05-31",
+        758
+      ],
+      [
+        "2025-06-30",
+        762
+      ],
+      [
+        "2025-07-31",
+        774
+      ],
+      [
+        "2025-08-31",
+        778
+      ],
+      [
+        "2025-09-30",
+        789
+      ],
+      [
+        "2025-10-31",
+        789
+      ],
+      [
+        "2025-11-30",
+        790
+      ],
+      [
+        "2025-12-31",
+        799
+      ]
+    ],
+    "reference": [
+      [
+        "2025-01-31",
+        750
+      ],
+      [
+        "2025-02-28",
+        758
+      ],
+      [
+        "2025-03-31",
+        761
+      ],
+      [
+        "2025-04-30",
+        759
+      ],
+      [
+        "2025-05-31",
+        758
+      ],
+      [
+        "2025-06-30",
+        762
+      ],
+      [
+        "2025-07-31",
+        774
+      ],
+      [
+        "2025-08-31",
+        778
+      ],
+      [
+        "2025-09-30",
+        789
+      ],
+      [
+        "2025-10-31",
+        789
+      ],
+      [
+        "2025-11-30",
+        790
+      ],
+      [
+        "2025-12-31",
+        799
+      ]
+    ],
+    "correct": true,
+    "compileMs": 1.5106,
+    "executeMs": 12.6787,
+    "error": null
+  },
+  {
+    "case": {
+      "id": "D06",
+      "question": "Покажи численность по закрытым месяцам 2026 года по состоянию на конец ноября.",
+      "query": {
+        "metrics": [
+          "headcount"
+        ],
+        "time": {
+          "mode": "monthly",
+          "from": "2026-01-01",
+          "to": "2026-11-30"
+        },
+        "dimensions": null,
+        "filters": null,
+        "orderBy": null,
+        "limit": null,
+        "scope": null
+      },
+      "expected": "ok",
+      "referenceSql": "SELECT rep_dt, SUM(hc) FROM f_hc_month WHERE substr(rep_dt,1,7) BETWEEN \u00272026-01\u0027 AND \u00272026-11\u0027 GROUP BY rep_dt ORDER BY rep_dt"
+    },
+    "status": "ok",
+    "compiled": {
+      "sql": "SELECT \u0022f_hc_month\u0022.\u0022rep_dt\u0022 AS report_date, SUM(\u0022f_hc_month\u0022.\u0022hc\u0022) AS headcount\nFROM \u0022f_hc_month\u0022\n\nWHERE \u0022f_hc_month\u0022.\u0022rep_dt\u0022 BETWEEN $p0 AND $p1\nGROUP BY \u0022f_hc_month\u0022.\u0022rep_dt\u0022\nORDER BY report_date ASC\nLIMIT $p2",
+      "parameters": [
+        {
+          "name": "$p0",
+          "value": "2026-01-01"
+        },
+        {
+          "name": "$p1",
+          "value": "2026-11-30"
+        },
+        {
+          "name": "$p2",
+          "value": 500
+        }
+      ]
+    },
+    "actual": [
+      [
+        "2026-01-31",
+        6277
+      ],
+      [
+        "2026-02-28",
+        6272
+      ],
+      [
+        "2026-03-31",
+        6275
+      ],
+      [
+        "2026-04-30",
+        6276
+      ],
+      [
+        "2026-05-31",
+        6286
+      ],
+      [
+        "2026-06-30",
+        6295
+      ],
+      [
+        "2026-07-31",
+        6304
+      ],
+      [
+        "2026-08-31",
+        6309
+      ],
+      [
+        "2026-09-30",
+        6324
+      ],
+      [
+        "2026-10-31",
+        6347
+      ],
+      [
+        "2026-11-30",
+        6354
+      ]
+    ],
+    "reference": [
+      [
+        "2026-01-31",
+        6277
+      ],
+      [
+        "2026-02-28",
+        6272
+      ],
+      [
+        "2026-03-31",
+        6275
+      ],
+      [
+        "2026-04-30",
+        6276
+      ],
+      [
+        "2026-05-31",
+        6286
+      ],
+      [
+        "2026-06-30",
+        6295
+      ],
+      [
+        "2026-07-31",
+        6304
+      ],
+      [
+        "2026-08-31",
+        6309
+      ],
+      [
+        "2026-09-30",
+        6324
+      ],
+      [
+        "2026-10-31",
+        6347
+      ],
+      [
+        "2026-11-30",
+        6354
+      ]
+    ],
+    "correct": true,
+    "compileMs": 0.1812,
+    "executeMs": 11.8108,
+    "error": null
+  },
+  {
+    "case": {
+      "id": "D07",
+      "question": "Покажи топ-10 цехов по численности на конец ноября 2026 года.",
+      "query": {
+        "metrics": [
+          "headcount"
+        ],
+        "time": {
+          "mode": "onDate",
+          "from": "2026-11-30",
+          "to": null
+        },
+        "dimensions": [
+          "shop"
+        ],
+        "filters": null,
+        "orderBy": [
+          {
+            "field": "headcount",
+            "direction": "desc"
+          }
+        ],
+        "limit": 10,
+        "scope": null
+      },
+      "expected": "ok",
+      "referenceSql": "SELECT shop_ou_id, shop_name, SUM(hc) AS count FROM v_org_path p JOIN f_hc_month h USING (ou_id) WHERE h.rep_dt = \u00272026-11-30\u0027 GROUP BY shop_ou_id,shop_name ORDER BY count DESC,shop_ou_id LIMIT 10"
+    },
+    "status": "ok",
+    "compiled": {
+      "sql": "WITH population AS (\nSELECT \u0022v_org_path\u0022.\u0022shop_ou_id\u0022 AS \u0022shop_id\u0022, \u0022v_org_path\u0022.\u0022shop_name\u0022 AS \u0022shop\u0022, \u0022f_hc_month\u0022.\u0022hc\u0022 AS weight\nFROM \u0022f_hc_month\u0022\nLEFT JOIN \u0022v_org_path\u0022 ON \u0022f_hc_month\u0022.\u0022ou_id\u0022 = \u0022v_org_path\u0022.\u0022ou_id\u0022\nWHERE \u0022f_hc_month\u0022.\u0022rep_dt\u0022 = $p0\nUNION ALL\nSELECT \u0022v_org_path\u0022.\u0022shop_ou_id\u0022 AS \u0022shop_id\u0022, \u0022v_org_path\u0022.\u0022shop_name\u0022 AS \u0022shop\u0022, 1 AS weight\nFROM \u0022f_assign\u0022\nLEFT JOIN \u0022v_org_path\u0022 ON \u0022f_assign\u0022.\u0022ou_id\u0022 = \u0022v_org_path\u0022.\u0022ou_id\u0022\nWHERE \u0022f_assign\u0022.\u0022dt_beg\u0022 \u003C= $p0 AND \u0022f_assign\u0022.\u0022dt_end\u0022 \u003E= $p0 AND NOT EXISTS (SELECT 1 FROM \u0022f_hc_month\u0022 WHERE \u0022rep_dt\u0022 = $p0)\n)\nSELECT \u0022shop_id\u0022, \u0022shop\u0022, SUM(weight) AS headcount FROM population\nGROUP BY \u0022shop_id\u0022, \u0022shop\u0022\nORDER BY \u0022headcount\u0022 DESC NULLS LAST, \u0022shop_id\u0022 ASC\nLIMIT $p1",
+      "parameters": [
+        {
+          "name": "$p0",
+          "value": "2026-11-30"
+        },
+        {
+          "name": "$p1",
+          "value": 10
+        }
+      ]
+    },
+    "actual": [
+      [
+        200,
+        "Конвертерный цех",
+        339
+      ],
+      [
+        204,
+        "Прокатный цех",
+        323
+      ],
+      [
+        111,
+        "Прокатный цех",
+        268
+      ],
+      [
+        103,
+        "Доменный цех",
+        267
+      ],
+      [
+        196,
+        "Доменный цех",
+        263
+      ],
+      [
+        107,
+        "Конвертерный цех",
+        252
+      ],
+      [
+        208,
+        "Рельсобалочный цех",
+        240
+      ],
+      [
+        115,
+        "Рельсобалочный цех",
+        232
+      ],
+      [
+        125,
+        "Цех ремонта металлургического оборудования",
+        223
+      ],
+      [
+        244,
+        "Шахта «Глубокая»",
+        222
+      ]
+    ],
+    "reference": [
+      [
+        200,
+        "Конвертерный цех",
+        339
+      ],
+      [
+        204,
+        "Прокатный цех",
+        323
+      ],
+      [
+        111,
+        "Прокатный цех",
+        268
+      ],
+      [
+        103,
+        "Доменный цех",
+        267
+      ],
+      [
+        196,
+        "Доменный цех",
+        263
+      ],
+      [
+        107,
+        "Конвертерный цех",
+        252
+      ],
+      [
+        208,
+        "Рельсобалочный цех",
+        240
+      ],
+      [
+        115,
+        "Рельсобалочный цех",
+        232
+      ],
+      [
+        125,
+        "Цех ремонта металлургического оборудования",
+        223
+      ],
+      [
+        244,
+        "Шахта «Глубокая»",
+        222
+      ]
+    ],
+    "correct": true,
+    "compileMs": 2.4605,
+    "executeMs": 9.0102,
+    "error": null
+  },
+  {
+    "case": {
+      "id": "D08",
+      "question": "Сравни текущую численность ТМК и УГОКа.",
+      "query": {
+        "metrics": [
+          "headcount"
+        ],
+        "time": {
+          "mode": "latestSnapshot",
+          "from": null,
+          "to": null
+        },
+        "dimensions": [
+          "enterprise"
+        ],
+        "filters": [
+          {
+            "dimension": "enterprise",
+            "operator": "in",
+            "values": [
+              "ТМК",
+              "УГОК"
+            ]
+          }
+        ],
+        "orderBy": [
+          {
+            "field": "headcount",
+            "direction": "desc"
+          }
+        ],
+        "limit": null,
+        "scope": null
+      },
+      "expected": "ok",
+      "referenceSql": "SELECT ent_ou_id, ent_name, SUM(hc) AS count FROM v_org_path p JOIN f_hc_month h USING (ou_id) WHERE h.rep_dt = (SELECT MAX(rep_dt) FROM f_hc_month) AND p.ent_name IN (\u0027Тагильский металлургический комбинат\u0027,\u0027Уральский горно-обогатительный комбинат\u0027) GROUP BY ent_ou_id,ent_name ORDER BY count DESC,ent_ou_id"
+    },
+    "status": "ok",
+    "compiled": {
+      "sql": "SELECT \u0022v_org_path\u0022.\u0022ent_ou_id\u0022 AS \u0022enterprise_id\u0022, \u0022v_org_path\u0022.\u0022ent_name\u0022 AS \u0022enterprise\u0022, SUM(\u0022f_hc_month\u0022.\u0022hc\u0022) AS headcount\nFROM \u0022f_hc_month\u0022\nLEFT JOIN \u0022v_org_path\u0022 ON \u0022f_hc_month\u0022.\u0022ou_id\u0022 = \u0022v_org_path\u0022.\u0022ou_id\u0022\nWHERE \u0022f_hc_month\u0022.\u0022rep_dt\u0022 = (SELECT MAX(\u0022rep_dt\u0022) FROM \u0022f_hc_month\u0022) AND \u0022v_org_path\u0022.\u0022ent_name\u0022 IN ($p0, $p1)\nGROUP BY \u0022v_org_path\u0022.\u0022ent_ou_id\u0022, \u0022v_org_path\u0022.\u0022ent_name\u0022\nORDER BY \u0022headcount\u0022 DESC NULLS LAST, \u0022enterprise_id\u0022 ASC\nLIMIT $p2",
+      "parameters": [
+        {
+          "name": "$p0",
+          "value": "Тагильский металлургический комбинат"
+        },
+        {
+          "name": "$p1",
+          "value": "Уральский горно-обогатительный комбинат"
+        },
+        {
+          "name": "$p2",
+          "value": 500
+        }
+      ]
+    },
+    "actual": [
+      [
+        102,
+        "Тагильский металлургический комбинат",
+        1876
+      ],
+      [
+        152,
+        "Уральский горно-обогатительный комбинат",
+        846
+      ]
+    ],
+    "reference": [
+      [
+        102,
+        "Тагильский металлургический комбинат",
+        1876
+      ],
+      [
+        152,
+        "Уральский горно-обогатительный комбинат",
+        846
+      ]
+    ],
+    "correct": true,
+    "compileMs": 0.6217,
+    "executeMs": 2.9709,
+    "error": null
+  },
+  {
+    "case": {
+      "id": "D09",
+      "question": "Покажи текущую численность по категориям персонала.",
+      "query": {
+        "metrics": [
+          "headcount"
+        ],
+        "time": {
+          "mode": "latestSnapshot",
+          "from": null,
+          "to": null
+        },
+        "dimensions": [
+          "personnel_category"
+        ],
+        "filters": null,
+        "orderBy": [
+          {
+            "field": "headcount",
+            "direction": "desc"
+          }
+        ],
+        "limit": null,
+        "scope": null
+      },
+      "expected": "ok",
+      "referenceSql": "SELECT c.cat_cd,c.cat_nm,(SELECT SUM(hc) FROM f_hc_month h WHERE h.rep_dt = (SELECT MAX(rep_dt) FROM f_hc_month) AND h.cat_cd=c.cat_cd) AS count FROM d_cat c WHERE count IS NOT NULL ORDER BY count DESC,c.cat_cd"
+    },
+    "status": "ok",
+    "compiled": {
+      "sql": "SELECT \u0022d_cat\u0022.\u0022cat_cd\u0022 AS \u0022personnel_category_id\u0022, \u0022d_cat\u0022.\u0022cat_nm\u0022 AS \u0022personnel_category\u0022, SUM(\u0022f_hc_month\u0022.\u0022hc\u0022) AS headcount\nFROM \u0022f_hc_month\u0022\nLEFT JOIN \u0022d_cat\u0022 ON \u0022f_hc_month\u0022.\u0022cat_cd\u0022 = \u0022d_cat\u0022.\u0022cat_cd\u0022\nWHERE \u0022f_hc_month\u0022.\u0022rep_dt\u0022 = (SELECT MAX(\u0022rep_dt\u0022) FROM \u0022f_hc_month\u0022)\nGROUP BY \u0022d_cat\u0022.\u0022cat_cd\u0022, \u0022d_cat\u0022.\u0022cat_nm\u0022\nORDER BY \u0022headcount\u0022 DESC NULLS LAST, \u0022personnel_category_id\u0022 ASC\nLIMIT $p0",
+      "parameters": [
+        {
+          "name": "$p0",
+          "value": 500
+        }
+      ]
+    },
+    "actual": [
+      [
+        "RAB",
+        "Рабочие",
+        3151
+      ],
+      [
+        "SPEC",
+        "Специалисты",
+        1756
+      ],
+      [
+        "RUK",
+        "Руководители",
+        834
+      ],
+      [
+        "SLUZH",
+        "Служащие",
+        613
+      ]
+    ],
+    "reference": [
+      [
+        "RAB",
+        "Рабочие",
+        3151
+      ],
+      [
+        "SPEC",
+        "Специалисты",
+        1756
+      ],
+      [
+        "RUK",
+        "Руководители",
+        834
+      ],
+      [
+        "SLUZH",
+        "Служащие",
+        613
+      ]
+    ],
+    "correct": true,
+    "compileMs": 0.406,
+    "executeMs": 3.5318,
+    "error": null
+  },
+  {
+    "case": {
+      "id": "D10",
+      "question": "Какая текучесть Сибирской угольной компании в 2025 году, сколько добровольных увольнений и какая ССЧ?",
+      "query": {
+        "metrics": [
+          "turnover_rate",
+          "voluntary_termination_count",
+          "average_monthly_headcount"
+        ],
+        "time": {
+          "mode": "period",
+          "from": "2025-01-01",
+          "to": "2025-12-31"
+        },
+        "dimensions": null,
+        "filters": [
+          {
+            "dimension": "enterprise",
+            "operator": "eq",
+            "values": [
+              "Сибирская угольная компания"
+            ]
+          }
+        ],
+        "orderBy": null,
+        "limit": null,
+        "scope": "filtered"
+      },
+      "expected": "ok",
+      "referenceSql": "WITH s AS (SELECT SUM(hc) AS hc, COUNT(DISTINCT rep_dt) AS months FROM f_hc_month h WHERE h.rep_dt BETWEEN \u00272025-01-01\u0027 AND \u00272025-12-31\u0027 AND EXISTS (SELECT 1 FROM v_org_path p WHERE p.ou_id = h.ou_id AND p.ent_name = \u0027Сибирская угольная компания\u0027)), n AS (SELECT COUNT(*) AS n FROM f_move m WHERE m.mv_dt BETWEEN \u00272025-01-01\u0027 AND \u00272025-12-31\u0027 AND m.mv_type = \u0027TERM\u0027 AND m.reason_cd IN (SELECT reason_cd FROM d_term_reason WHERE is_vol = 1) AND EXISTS (SELECT 1 FROM v_org_path p WHERE p.ou_id = m.ou_from AND p.ent_name = \u0027Сибирская угольная компания\u0027)) SELECT 100.0*n / NULLIF(1.0*hc/months,0), n, 1.0*hc/months, months FROM s CROSS JOIN n"
+    },
+    "status": "ok",
+    "compiled": {
+      "sql": "WITH monthly AS (\nSELECT SUM(\u0022f_hc_month\u0022.\u0022hc\u0022) AS monthly_headcount\nFROM \u0022f_hc_month\u0022\nLEFT JOIN \u0022v_org_path\u0022 ON \u0022f_hc_month\u0022.\u0022ou_id\u0022 = \u0022v_org_path\u0022.\u0022ou_id\u0022\nWHERE \u0022f_hc_month\u0022.\u0022rep_dt\u0022 BETWEEN $p0 AND $p1 AND \u0022v_org_path\u0022.\u0022ent_name\u0022 = $p2\nGROUP BY \u0022f_hc_month\u0022.\u0022rep_dt\u0022\n),\naverage_snapshot AS (SELECT AVG(monthly_headcount) AS value, COUNT(*) AS snapshot_months FROM monthly),\nvoluntary_events AS (\nSELECT COUNT(*) AS value\nFROM \u0022f_move\u0022\nLEFT JOIN \u0022v_org_path\u0022 ON \u0022f_move\u0022.\u0022ou_from\u0022 = \u0022v_org_path\u0022.\u0022ou_id\u0022\nLEFT JOIN \u0022d_term_reason\u0022 ON \u0022f_move\u0022.\u0022reason_cd\u0022 = \u0022d_term_reason\u0022.\u0022reason_cd\u0022\nWHERE \u0022f_move\u0022.\u0022mv_dt\u0022 BETWEEN $p0 AND $p1 AND \u0022f_move\u0022.\u0022mv_type\u0022 = $p3 AND \u0022d_term_reason\u0022.\u0022is_vol\u0022 = $p4 AND \u0022v_org_path\u0022.\u0022ent_name\u0022 = $p5\n)\nSELECT CASE WHEN average_snapshot.snapshot_months = $p6 THEN $p7 * COALESCE(voluntary_events.value, 0) / NULLIF(average_snapshot.value, 0) END AS \u0022turnover_rate\u0022, COALESCE(voluntary_events.value, 0) AS \u0022voluntary_termination_count\u0022, average_snapshot.value AS \u0022average_monthly_headcount\u0022, COALESCE(average_snapshot.snapshot_months, 0) AS snapshot_months\nFROM average_snapshot CROSS JOIN voluntary_events\nLIMIT $p8",
+      "parameters": [
+        {
+          "name": "$p0",
+          "value": "2025-01-01"
+        },
+        {
+          "name": "$p1",
+          "value": "2025-12-31"
+        },
+        {
+          "name": "$p2",
+          "value": "Сибирская угольная компания"
+        },
+        {
+          "name": "$p3",
+          "value": "TERM"
+        },
+        {
+          "name": "$p4",
+          "value": 1
+        },
+        {
+          "name": "$p5",
+          "value": "Сибирская угольная компания"
+        },
+        {
+          "name": "$p6",
+          "value": 12
+        },
+        {
+          "name": "$p7",
+          "value": 100
+        },
+        {
+          "name": "$p8",
+          "value": 500
+        }
+      ]
+    },
+    "actual": [
+      [
+        8.546455163483328,
+        66,
+        772.25,
+        12
+      ]
+    ],
+    "reference": [
+      [
+        8.546455163483328,
+        66,
+        772.25,
+        12
+      ]
+    ],
+    "correct": true,
+    "compileMs": 7.1659,
+    "executeMs": 21.0497,
+    "error": null
+  },
+  {
+    "case": {
+      "id": "D11",
+      "question": "Какова текучесть по всей компании за три закрытых месяца к концу ноября 2026 года?",
+      "query": {
+        "metrics": [
+          "turnover_rate"
+        ],
+        "time": {
+          "mode": "period",
+          "from": "2026-09-01",
+          "to": "2026-11-30"
+        },
+        "dimensions": null,
+        "filters": null,
+        "orderBy": null,
+        "limit": null,
+        "scope": "company"
+      },
+      "expected": "ok",
+      "referenceSql": "SELECT 100.0 * (SELECT COUNT(*) FROM f_move m WHERE m.mv_dt BETWEEN \u00272026-09-01\u0027 AND \u00272026-11-30\u0027 AND m.mv_type = \u0027TERM\u0027 AND m.reason_cd IN (SELECT reason_cd FROM d_term_reason WHERE is_vol = 1)) / NULLIF(1.0 * SUM(hc) / COUNT(DISTINCT rep_dt), 0), COUNT(DISTINCT rep_dt) FROM f_hc_month h WHERE h.rep_dt BETWEEN \u00272026-09-01\u0027 AND \u00272026-11-30\u0027"
+    },
+    "status": "ok",
+    "compiled": {
+      "sql": "WITH monthly AS (\nSELECT SUM(\u0022f_hc_month\u0022.\u0022hc\u0022) AS monthly_headcount\nFROM \u0022f_hc_month\u0022\n\nWHERE \u0022f_hc_month\u0022.\u0022rep_dt\u0022 BETWEEN $p0 AND $p1\nGROUP BY \u0022f_hc_month\u0022.\u0022rep_dt\u0022\n),\naverage_snapshot AS (SELECT AVG(monthly_headcount) AS value, COUNT(*) AS snapshot_months FROM monthly),\nvoluntary_events AS (\nSELECT COUNT(*) AS value\nFROM \u0022f_move\u0022\nLEFT JOIN \u0022d_term_reason\u0022 ON \u0022f_move\u0022.\u0022reason_cd\u0022 = \u0022d_term_reason\u0022.\u0022reason_cd\u0022\nWHERE \u0022f_move\u0022.\u0022mv_dt\u0022 BETWEEN $p0 AND $p1 AND \u0022f_move\u0022.\u0022mv_type\u0022 = $p2 AND \u0022d_term_reason\u0022.\u0022is_vol\u0022 = $p3\n)\nSELECT CASE WHEN average_snapshot.snapshot_months = $p4 THEN $p5 * COALESCE(voluntary_events.value, 0) / NULLIF(average_snapshot.value, 0) END AS \u0022turnover_rate\u0022, COALESCE(average_snapshot.snapshot_months, 0) AS snapshot_months\nFROM average_snapshot CROSS JOIN voluntary_events\nLIMIT $p6",
+      "parameters": [
+        {
+          "name": "$p0",
+          "value": "2026-09-01"
+        },
+        {
+          "name": "$p1",
+          "value": "2026-11-30"
+        },
+        {
+          "name": "$p2",
+          "value": "TERM"
+        },
+        {
+          "name": "$p3",
+          "value": 1
+        },
+        {
+          "name": "$p4",
+          "value": 3
+        },
+        {
+          "name": "$p5",
+          "value": 100
+        },
+        {
+          "name": "$p6",
+          "value": 500
+        }
+      ]
+    },
+    "actual": [
+      [
+        2.254927726675427,
+        3
+      ]
+    ],
+    "reference": [
+      [
+        2.254927726675427,
+        3
+      ]
+    ],
+    "correct": true,
+    "compileMs": 0.5822,
+    "executeMs": 6.4191,
+    "error": null
+  },
+  {
+    "case": {
+      "id": "D12",
+      "question": "Какие три предприятия имели самую высокую текучесть в 2025 году?",
+      "query": {
+        "metrics": [
+          "turnover_rate"
+        ],
+        "time": {
+          "mode": "period",
+          "from": "2025-01-01",
+          "to": "2025-12-31"
+        },
+        "dimensions": [
+          "enterprise"
+        ],
+        "filters": null,
+        "orderBy": [
+          {
+            "field": "turnover_rate",
+            "direction": "desc"
+          }
+        ],
+        "limit": 3,
+        "scope": "company"
+      },
+      "expected": "ok",
+      "referenceSql": "WITH org AS (\n SELECT DISTINCT ent_ou_id AS k, ent_name AS name FROM v_org_path WHERE ent_ou_id IS NOT NULL\n), measures AS (\n SELECT k, name,\n   (SELECT SUM(hc) FROM f_hc_month h WHERE h.rep_dt BETWEEN \u00272025-01-01\u0027 AND \u00272025-12-31\u0027 AND h.ou_id IN (SELECT ou_id FROM v_org_path WHERE ent_ou_id = org.k)) AS hc,\n   (SELECT COUNT(DISTINCT h.rep_dt) FROM f_hc_month h WHERE h.rep_dt BETWEEN \u00272025-01-01\u0027 AND \u00272025-12-31\u0027 AND h.ou_id IN (SELECT ou_id FROM v_org_path WHERE ent_ou_id = org.k)) AS months,\n   (SELECT COUNT(*) FROM f_move m WHERE m.mv_dt BETWEEN \u00272025-01-01\u0027 AND \u00272025-12-31\u0027 AND m.mv_type = \u0027TERM\u0027 AND m.reason_cd IN (SELECT reason_cd FROM d_term_reason WHERE is_vol = 1) AND m.ou_from IN (SELECT ou_id FROM v_org_path WHERE ent_ou_id = org.k)) AS n\n FROM org\n)\nSELECT k, name, CASE WHEN months = 12 THEN 100.0 * n / NULLIF(1.0 * hc / months, 0) END AS rate, months\nFROM measures WHERE months \u003E 0 OR n \u003E 0\nORDER BY rate DESC NULLS LAST, k ASC LIMIT 3"
+    },
+    "status": "ok",
+    "compiled": {
+      "sql": "WITH monthly AS (\nSELECT \u0022v_org_path\u0022.\u0022ent_ou_id\u0022 AS \u0022enterprise_id\u0022, \u0022v_org_path\u0022.\u0022ent_name\u0022 AS \u0022enterprise\u0022, SUM(\u0022f_hc_month\u0022.\u0022hc\u0022) AS monthly_headcount\nFROM \u0022f_hc_month\u0022\nLEFT JOIN \u0022v_org_path\u0022 ON \u0022f_hc_month\u0022.\u0022ou_id\u0022 = \u0022v_org_path\u0022.\u0022ou_id\u0022\nWHERE \u0022f_hc_month\u0022.\u0022rep_dt\u0022 BETWEEN $p0 AND $p1\nGROUP BY \u0022v_org_path\u0022.\u0022ent_ou_id\u0022, \u0022v_org_path\u0022.\u0022ent_name\u0022, \u0022f_hc_month\u0022.\u0022rep_dt\u0022\n),\naverage_snapshot AS (SELECT \u0022enterprise_id\u0022, \u0022enterprise\u0022, AVG(monthly_headcount) AS value, COUNT(*) AS snapshot_months FROM monthly GROUP BY \u0022enterprise_id\u0022, \u0022enterprise\u0022),\nvoluntary_events AS (\nSELECT \u0022v_org_path\u0022.\u0022ent_ou_id\u0022 AS \u0022enterprise_id\u0022, \u0022v_org_path\u0022.\u0022ent_name\u0022 AS \u0022enterprise\u0022, COUNT(*) AS value\nFROM \u0022f_move\u0022\nLEFT JOIN \u0022v_org_path\u0022 ON \u0022f_move\u0022.\u0022ou_from\u0022 = \u0022v_org_path\u0022.\u0022ou_id\u0022\nLEFT JOIN \u0022d_term_reason\u0022 ON \u0022f_move\u0022.\u0022reason_cd\u0022 = \u0022d_term_reason\u0022.\u0022reason_cd\u0022\nWHERE \u0022f_move\u0022.\u0022mv_dt\u0022 BETWEEN $p0 AND $p1 AND \u0022f_move\u0022.\u0022mv_type\u0022 = $p2 AND \u0022d_term_reason\u0022.\u0022is_vol\u0022 = $p3\nGROUP BY \u0022v_org_path\u0022.\u0022ent_ou_id\u0022, \u0022v_org_path\u0022.\u0022ent_name\u0022\n),\nscope_keys AS (SELECT \u0022enterprise_id\u0022 FROM average_snapshot UNION SELECT \u0022enterprise_id\u0022 FROM voluntary_events)\nSELECT scope_keys.\u0022enterprise_id\u0022 AS \u0022enterprise_id\u0022, COALESCE(average_snapshot.\u0022enterprise\u0022, voluntary_events.\u0022enterprise\u0022) AS \u0022enterprise\u0022, CASE WHEN average_snapshot.snapshot_months = $p4 THEN $p5 * COALESCE(voluntary_events.value, 0) / NULLIF(average_snapshot.value, 0) END AS \u0022turnover_rate\u0022, COALESCE(average_snapshot.snapshot_months, 0) AS snapshot_months\nFROM scope_keys\nLEFT JOIN average_snapshot ON scope_keys.\u0022enterprise_id\u0022 IS average_snapshot.\u0022enterprise_id\u0022\nLEFT JOIN voluntary_events ON scope_keys.\u0022enterprise_id\u0022 IS voluntary_events.\u0022enterprise_id\u0022\nORDER BY \u0022turnover_rate\u0022 DESC NULLS LAST, \u0022enterprise_id\u0022 ASC\nLIMIT $p6",
+      "parameters": [
+        {
+          "name": "$p0",
+          "value": "2025-01-01"
+        },
+        {
+          "name": "$p1",
+          "value": "2025-12-31"
+        },
+        {
+          "name": "$p2",
+          "value": "TERM"
+        },
+        {
+          "name": "$p3",
+          "value": 1
+        },
+        {
+          "name": "$p4",
+          "value": 12
+        },
+        {
+          "name": "$p5",
+          "value": 100
+        },
+        {
+          "name": "$p6",
+          "value": 3
+        }
+      ]
+    },
+    "actual": [
+      [
+        152,
+        "Уральский горно-обогатительный комбинат",
+        10.135746606334841,
+        12
+      ],
+      [
+        102,
+        "Тагильский металлургический комбинат",
+        9.336851048607075,
+        12
+      ],
+      [
+        195,
+        "Сибирский металлургический комбинат",
+        9.226932668329177,
+        12
+      ]
+    ],
+    "reference": [
+      [
+        152,
+        "Уральский горно-обогатительный комбинат",
+        10.135746606334841,
+        12
+      ],
+      [
+        102,
+        "Тагильский металлургический комбинат",
+        9.336851048607075,
+        12
+      ],
+      [
+        195,
+        "Сибирский металлургический комбинат",
+        9.226932668329177,
+        12
+      ]
+    ],
+    "correct": true,
+    "compileMs": 1.8874,
+    "executeMs": 36.6156,
+    "error": null
+  },
+  {
+    "case": {
+      "id": "D13",
+      "question": "Текучесть по цехам ТМК за июнь и июль 2024 года вокруг реорганизации.",
+      "query": {
+        "metrics": [
+          "turnover_rate"
+        ],
+        "time": {
+          "mode": "period",
+          "from": "2024-06-01",
+          "to": "2024-07-31"
+        },
+        "dimensions": [
+          "shop"
+        ],
+        "filters": [
+          {
+            "dimension": "enterprise",
+            "operator": "eq",
+            "values": [
+              "ТМК"
+            ]
+          }
+        ],
+        "orderBy": [
+          {
+            "field": "turnover_rate",
+            "direction": "desc"
+          }
+        ],
+        "limit": null,
+        "scope": "filtered"
+      },
+      "expected": "ok",
+      "referenceSql": "WITH org AS (\n SELECT DISTINCT shop_ou_id AS k, shop_name AS name FROM v_org_path WHERE shop_ou_id IS NOT NULL AND ent_name = \u0027Тагильский металлургический комбинат\u0027\n), measures AS (\n SELECT k, name,\n   (SELECT SUM(hc) FROM f_hc_month h WHERE h.rep_dt BETWEEN \u00272024-06-01\u0027 AND \u00272024-07-31\u0027 AND h.ou_id IN (SELECT ou_id FROM v_org_path WHERE shop_ou_id = org.k)) AS hc,\n   (SELECT COUNT(DISTINCT h.rep_dt) FROM f_hc_month h WHERE h.rep_dt BETWEEN \u00272024-06-01\u0027 AND \u00272024-07-31\u0027 AND h.ou_id IN (SELECT ou_id FROM v_org_path WHERE shop_ou_id = org.k)) AS months,\n   (SELECT COUNT(*) FROM f_move m WHERE m.mv_dt BETWEEN \u00272024-06-01\u0027 AND \u00272024-07-31\u0027 AND m.mv_type = \u0027TERM\u0027 AND m.reason_cd IN (SELECT reason_cd FROM d_term_reason WHERE is_vol = 1) AND m.ou_from IN (SELECT ou_id FROM v_org_path WHERE shop_ou_id = org.k)) AS n\n FROM org\n)\nSELECT k, name, CASE WHEN months = 2 THEN 100.0 * n / NULLIF(1.0 * hc / months, 0) END AS rate, months\nFROM measures WHERE months \u003E 0 OR n \u003E 0\nORDER BY rate DESC NULLS LAST, k ASC"
+    },
+    "status": "ok",
+    "compiled": {
+      "sql": "WITH monthly AS (\nSELECT \u0022v_org_path\u0022.\u0022shop_ou_id\u0022 AS \u0022shop_id\u0022, \u0022v_org_path\u0022.\u0022shop_name\u0022 AS \u0022shop\u0022, SUM(\u0022f_hc_month\u0022.\u0022hc\u0022) AS monthly_headcount\nFROM \u0022f_hc_month\u0022\nLEFT JOIN \u0022v_org_path\u0022 ON \u0022f_hc_month\u0022.\u0022ou_id\u0022 = \u0022v_org_path\u0022.\u0022ou_id\u0022\nWHERE \u0022f_hc_month\u0022.\u0022rep_dt\u0022 BETWEEN $p0 AND $p1 AND \u0022v_org_path\u0022.\u0022ent_name\u0022 = $p2\nGROUP BY \u0022v_org_path\u0022.\u0022shop_ou_id\u0022, \u0022v_org_path\u0022.\u0022shop_name\u0022, \u0022f_hc_month\u0022.\u0022rep_dt\u0022\n),\naverage_snapshot AS (SELECT \u0022shop_id\u0022, \u0022shop\u0022, AVG(monthly_headcount) AS value, COUNT(*) AS snapshot_months FROM monthly GROUP BY \u0022shop_id\u0022, \u0022shop\u0022),\nvoluntary_events AS (\nSELECT \u0022v_org_path\u0022.\u0022shop_ou_id\u0022 AS \u0022shop_id\u0022, \u0022v_org_path\u0022.\u0022shop_name\u0022 AS \u0022shop\u0022, COUNT(*) AS value\nFROM \u0022f_move\u0022\nLEFT JOIN \u0022v_org_path\u0022 ON \u0022f_move\u0022.\u0022ou_from\u0022 = \u0022v_org_path\u0022.\u0022ou_id\u0022\nLEFT JOIN \u0022d_term_reason\u0022 ON \u0022f_move\u0022.\u0022reason_cd\u0022 = \u0022d_term_reason\u0022.\u0022reason_cd\u0022\nWHERE \u0022f_move\u0022.\u0022mv_dt\u0022 BETWEEN $p0 AND $p1 AND \u0022f_move\u0022.\u0022mv_type\u0022 = $p3 AND \u0022d_term_reason\u0022.\u0022is_vol\u0022 = $p4 AND \u0022v_org_path\u0022.\u0022ent_name\u0022 = $p5\nGROUP BY \u0022v_org_path\u0022.\u0022shop_ou_id\u0022, \u0022v_org_path\u0022.\u0022shop_name\u0022\n),\nscope_keys AS (SELECT \u0022shop_id\u0022 FROM average_snapshot UNION SELECT \u0022shop_id\u0022 FROM voluntary_events)\nSELECT scope_keys.\u0022shop_id\u0022 AS \u0022shop_id\u0022, COALESCE(average_snapshot.\u0022shop\u0022, voluntary_events.\u0022shop\u0022) AS \u0022shop\u0022, CASE WHEN average_snapshot.snapshot_months = $p6 THEN $p7 * COALESCE(voluntary_events.value, 0) / NULLIF(average_snapshot.value, 0) END AS \u0022turnover_rate\u0022, COALESCE(average_snapshot.snapshot_months, 0) AS snapshot_months\nFROM scope_keys\nLEFT JOIN average_snapshot ON scope_keys.\u0022shop_id\u0022 IS average_snapshot.\u0022shop_id\u0022\nLEFT JOIN voluntary_events ON scope_keys.\u0022shop_id\u0022 IS voluntary_events.\u0022shop_id\u0022\nORDER BY \u0022turnover_rate\u0022 DESC NULLS LAST, \u0022shop_id\u0022 ASC\nLIMIT $p8",
+      "parameters": [
+        {
+          "name": "$p0",
+          "value": "2024-06-01"
+        },
+        {
+          "name": "$p1",
+          "value": "2024-07-31"
+        },
+        {
+          "name": "$p2",
+          "value": "Тагильский металлургический комбинат"
+        },
+        {
+          "name": "$p3",
+          "value": "TERM"
+        },
+        {
+          "name": "$p4",
+          "value": 1
+        },
+        {
+          "name": "$p5",
+          "value": "Тагильский металлургический комбинат"
+        },
+        {
+          "name": "$p6",
+          "value": 2
+        },
+        {
+          "name": "$p7",
+          "value": 100
+        },
+        {
+          "name": "$p8",
+          "value": 500
+        }
+      ]
+    },
+    "actual": [
+      [
+        136,
+        "Железнодорожный цех",
+        2.586206896551724,
+        2
+      ],
+      [
+        139,
+        "Центральная заводская лаборатория",
+        2.2988505747126435,
+        2
+      ],
+      [
+        107,
+        "Конвертерный цех",
+        2.2388059701492535,
+        2
+      ],
+      [
+        103,
+        "Доменный цех",
+        1.9120458891013383,
+        2
+      ],
+      [
+        115,
+        "Рельсобалочный цех",
+        0.9029345372460497,
+        2
+      ],
+      [
+        111,
+        "Прокатный цех",
+        0.7677543186180422,
+        2
+      ],
+      [
+        132,
+        "Энергетический цех",
+        0.7246376811594203,
+        2
+      ],
+      [
+        142,
+        "Управление по персоналу",
+        0,
+        2
+      ],
+      [
+        146,
+        "Управление экономики и финансов",
+        0,
+        2
+      ],
+      [
+        149,
+        "Управление информационных технологий",
+        0,
+        2
+      ],
+      [
+        119,
+        "Ремонтно-механический цех",
+        null,
+        1
+      ],
+      [
+        125,
+        "Цех ремонта металлургического оборудования",
+        null,
+        1
+      ],
+      [
+        129,
+        "Цех ремонта энергооборудования",
+        null,
+        1
+      ]
+    ],
+    "reference": [
+      [
+        136,
+        "Железнодорожный цех",
+        2.586206896551724,
+        2
+      ],
+      [
+        139,
+        "Центральная заводская лаборатория",
+        2.2988505747126435,
+        2
+      ],
+      [
+        107,
+        "Конвертерный цех",
+        2.2388059701492535,
+        2
+      ],
+      [
+        103,
+        "Доменный цех",
+        1.9120458891013383,
+        2
+      ],
+      [
+        115,
+        "Рельсобалочный цех",
+        0.9029345372460497,
+        2
+      ],
+      [
+        111,
+        "Прокатный цех",
+        0.7677543186180422,
+        2
+      ],
+      [
+        132,
+        "Энергетический цех",
+        0.7246376811594203,
+        2
+      ],
+      [
+        142,
+        "Управление по персоналу",
+        0,
+        2
+      ],
+      [
+        146,
+        "Управление экономики и финансов",
+        0,
+        2
+      ],
+      [
+        149,
+        "Управление информационных технологий",
+        0,
+        2
+      ],
+      [
+        119,
+        "Ремонтно-механический цех",
+        null,
+        1
+      ],
+      [
+        125,
+        "Цех ремонта металлургического оборудования",
+        null,
+        1
+      ],
+      [
+        129,
+        "Цех ремонта энергооборудования",
+        null,
+        1
+      ]
+    ],
+    "correct": true,
+    "compileMs": 5.3056,
+    "executeMs": 8.2664,
+    "error": null
+  },
+  {
+    "case": {
+      "id": "D14",
+      "question": "Какая среднесписочная численность по дивизионам за 2025 год?",
+      "query": {
+        "metrics": [
+          "average_monthly_headcount"
+        ],
+        "time": {
+          "mode": "period",
+          "from": "2025-01-01",
+          "to": "2025-12-31"
+        },
+        "dimensions": [
+          "division"
+        ],
+        "filters": null,
+        "orderBy": null,
+        "limit": null,
+        "scope": null
+      },
+      "expected": "ok",
+      "referenceSql": "SELECT p.div_ou_id, p.div_name, 1.0 * SUM(hc)/COUNT(DISTINCT h.rep_dt), COUNT(DISTINCT h.rep_dt) FROM v_org_path p JOIN f_hc_month h USING (ou_id) WHERE substr(h.rep_dt,1,4) = \u00272025\u0027 GROUP BY p.div_ou_id,p.div_name ORDER BY p.div_ou_id"
+    },
+    "status": "ok",
+    "compiled": {
+      "sql": "WITH monthly AS (\nSELECT \u0022v_org_path\u0022.\u0022div_ou_id\u0022 AS \u0022division_id\u0022, \u0022v_org_path\u0022.\u0022div_name\u0022 AS \u0022division\u0022, SUM(\u0022f_hc_month\u0022.\u0022hc\u0022) AS monthly_headcount\nFROM \u0022f_hc_month\u0022\nLEFT JOIN \u0022v_org_path\u0022 ON \u0022f_hc_month\u0022.\u0022ou_id\u0022 = \u0022v_org_path\u0022.\u0022ou_id\u0022\nWHERE \u0022f_hc_month\u0022.\u0022rep_dt\u0022 BETWEEN $p0 AND $p1\nGROUP BY \u0022v_org_path\u0022.\u0022div_ou_id\u0022, \u0022v_org_path\u0022.\u0022div_name\u0022, \u0022f_hc_month\u0022.\u0022rep_dt\u0022\n),\naverage_snapshot AS (SELECT \u0022division_id\u0022, \u0022division\u0022, AVG(monthly_headcount) AS value, COUNT(*) AS snapshot_months FROM monthly GROUP BY \u0022division_id\u0022, \u0022division\u0022),\nscope_keys AS (SELECT \u0022division_id\u0022 FROM average_snapshot)\nSELECT scope_keys.\u0022division_id\u0022 AS \u0022division_id\u0022, average_snapshot.\u0022division\u0022 AS \u0022division\u0022, average_snapshot.value AS \u0022average_monthly_headcount\u0022, COALESCE(average_snapshot.snapshot_months, 0) AS snapshot_months\nFROM scope_keys\nLEFT JOIN average_snapshot ON scope_keys.\u0022division_id\u0022 IS average_snapshot.\u0022division_id\u0022\nORDER BY \u0022division_id\u0022 ASC\nLIMIT $p2",
+      "parameters": [
+        {
+          "name": "$p0",
+          "value": "2025-01-01"
+        },
+        {
+          "name": "$p1",
+          "value": "2025-12-31"
+        },
+        {
+          "name": "$p2",
+          "value": 500
+        }
+      ]
+    },
+    "actual": [
+      [
+        101,
+        "Дивизион «Урал»",
+        3189.6666666666665,
+        12
+      ],
+      [
+        194,
+        "Дивизион «Сибирь»",
+        2777.25,
+        12
+      ],
+      [
+        260,
+        "Корпоративный центр",
+        250.75,
+        12
+      ]
+    ],
+    "reference": [
+      [
+        101,
+        "Дивизион «Урал»",
+        3189.6666666666665,
+        12
+      ],
+      [
+        194,
+        "Дивизион «Сибирь»",
+        2777.25,
+        12
+      ],
+      [
+        260,
+        "Корпоративный центр",
+        250.75,
+        12
+      ]
+    ],
+    "correct": true,
+    "compileMs": 0.628,
+    "executeMs": 33.984,
+    "error": null
+  },
+  {
+    "case": {
+      "id": "D15",
+      "question": "Сколько добровольных увольнений было в каждом дивизионе за второй квартал 2025 года?",
+      "query": {
+        "metrics": [
+          "voluntary_termination_count"
+        ],
+        "time": {
+          "mode": "period",
+          "from": "2025-04-01",
+          "to": "2025-06-30"
+        },
+        "dimensions": [
+          "division"
+        ],
+        "filters": null,
+        "orderBy": null,
+        "limit": null,
+        "scope": null
+      },
+      "expected": "ok",
+      "referenceSql": "SELECT p.div_ou_id, p.div_name, COUNT(*) FROM f_move m JOIN v_org_path p ON m.ou_from = p.ou_id WHERE mv_dt BETWEEN \u00272025-04-01\u0027 AND \u00272025-06-30\u0027 AND mv_type = \u0027TERM\u0027 AND reason_cd IN (SELECT reason_cd FROM d_term_reason WHERE is_vol = 1) GROUP BY p.div_ou_id,p.div_name ORDER BY p.div_ou_id"
+    },
+    "status": "ok",
+    "compiled": {
+      "sql": "WITH voluntary_events AS (\nSELECT \u0022v_org_path\u0022.\u0022div_ou_id\u0022 AS \u0022division_id\u0022, \u0022v_org_path\u0022.\u0022div_name\u0022 AS \u0022division\u0022, COUNT(*) AS value\nFROM \u0022f_move\u0022\nLEFT JOIN \u0022v_org_path\u0022 ON \u0022f_move\u0022.\u0022ou_from\u0022 = \u0022v_org_path\u0022.\u0022ou_id\u0022\nLEFT JOIN \u0022d_term_reason\u0022 ON \u0022f_move\u0022.\u0022reason_cd\u0022 = \u0022d_term_reason\u0022.\u0022reason_cd\u0022\nWHERE \u0022f_move\u0022.\u0022mv_dt\u0022 BETWEEN $p0 AND $p1 AND \u0022f_move\u0022.\u0022mv_type\u0022 = $p2 AND \u0022d_term_reason\u0022.\u0022is_vol\u0022 = $p3\nGROUP BY \u0022v_org_path\u0022.\u0022div_ou_id\u0022, \u0022v_org_path\u0022.\u0022div_name\u0022\n),\nscope_keys AS (SELECT \u0022division_id\u0022 FROM voluntary_events)\nSELECT scope_keys.\u0022division_id\u0022 AS \u0022division_id\u0022, voluntary_events.\u0022division\u0022 AS \u0022division\u0022, COALESCE(voluntary_events.value, 0) AS \u0022voluntary_termination_count\u0022\nFROM scope_keys\nLEFT JOIN voluntary_events ON scope_keys.\u0022division_id\u0022 IS voluntary_events.\u0022division_id\u0022\nORDER BY \u0022division_id\u0022 ASC\nLIMIT $p4",
+      "parameters": [
+        {
+          "name": "$p0",
+          "value": "2025-04-01"
+        },
+        {
+          "name": "$p1",
+          "value": "2025-06-30"
+        },
+        {
+          "name": "$p2",
+          "value": "TERM"
+        },
+        {
+          "name": "$p3",
+          "value": 1
+        },
+        {
+          "name": "$p4",
+          "value": 500
+        }
+      ]
+    },
+    "actual": [
+      [
+        101,
+        "Дивизион «Урал»",
+        95
+      ],
+      [
+        194,
+        "Дивизион «Сибирь»",
+        64
+      ],
+      [
+        260,
+        "Корпоративный центр",
+        5
+      ]
+    ],
+    "reference": [
+      [
+        101,
+        "Дивизион «Урал»",
+        95
+      ],
+      [
+        194,
+        "Дивизион «Сибирь»",
+        64
+      ],
+      [
+        260,
+        "Корпоративный центр",
+        5
+      ]
+    ],
+    "correct": true,
+    "compileMs": 0.817,
+    "executeMs": 5.2514,
+    "error": null
+  },
+  {
+    "case": {
+      "id": "D16",
+      "question": "Сколько сейчас человек на предприятии «Д’Артаньян»? В точном имени обычный апостроф.",
+      "query": {
+        "metrics": [
+          "headcount"
+        ],
+        "time": {
+          "mode": "latestSnapshot",
+          "from": null,
+          "to": null
+        },
+        "dimensions": null,
+        "filters": [
+          {
+            "dimension": "enterprise",
+            "operator": "eq",
+            "values": [
+              "Д\u0027Артаньян"
+            ]
+          }
+        ],
+        "orderBy": null,
+        "limit": null,
+        "scope": null
+      },
+      "expected": "ok",
+      "referenceSql": "SELECT SUM(hc) FROM f_hc_month h WHERE h.rep_dt = (SELECT MAX(rep_dt) FROM f_hc_month) AND EXISTS (SELECT 1 FROM v_org_path p WHERE p.ou_id = h.ou_id AND p.ent_name = \u0027Д\u0027\u0027Артаньян\u0027)"
+    },
+    "status": "ok",
+    "compiled": {
+      "sql": "SELECT SUM(\u0022f_hc_month\u0022.\u0022hc\u0022) AS headcount\nFROM \u0022f_hc_month\u0022\nLEFT JOIN \u0022v_org_path\u0022 ON \u0022f_hc_month\u0022.\u0022ou_id\u0022 = \u0022v_org_path\u0022.\u0022ou_id\u0022\nWHERE \u0022f_hc_month\u0022.\u0022rep_dt\u0022 = (SELECT MAX(\u0022rep_dt\u0022) FROM \u0022f_hc_month\u0022) AND \u0022v_org_path\u0022.\u0022ent_name\u0022 = $p0\nLIMIT $p1",
+      "parameters": [
+        {
+          "name": "$p0",
+          "value": "Д\u0027Артаньян"
+        },
+        {
+          "name": "$p1",
+          "value": 500
+        }
+      ]
+    },
+    "actual": [
+      [
+        null
+      ]
+    ],
+    "reference": [
+      [
+        null
+      ]
+    ],
+    "correct": true,
+    "compileMs": 0.8501,
+    "executeMs": 2.3587,
+    "error": null
+  },
+  {
+    "case": {
+      "id": "D17",
+      "question": "Покажи текучесть за 2025 год.",
+      "query": {
+        "metrics": [
+          "turnover_rate"
+        ],
+        "time": {
+          "mode": "period",
+          "from": "2025-01-01",
+          "to": "2025-12-31"
+        },
+        "dimensions": null,
+        "filters": null,
+        "orderBy": null,
+        "limit": null,
+        "scope": null
+      },
+      "expected": "clarify_scope",
+      "referenceSql": null
+    },
+    "status": "clarify_scope",
+    "compiled": null,
+    "actual": null,
+    "reference": null,
+    "correct": true,
+    "compileMs": 1.0105,
+    "executeMs": null,
+    "error": "Уточните организационный периметр текучести."
+  },
+  {
+    "case": {
+      "id": "D18",
+      "question": "Покажи текучесть по всей компании.",
+      "query": {
+        "metrics": [
+          "turnover_rate"
+        ],
+        "time": {
+          "mode": "period",
+          "from": null,
+          "to": null
+        },
+        "dimensions": null,
+        "filters": null,
+        "orderBy": null,
+        "limit": null,
+        "scope": "company"
+      },
+      "expected": "invalid_period",
+      "referenceSql": null
+    },
+    "status": "invalid_period",
+    "compiled": null,
+    "actual": null,
+    "reference": null,
+    "correct": true,
+    "compileMs": 0.2749,
+    "executeMs": null,
+    "error": "Для динамики и метрик периода задайте до 120 полных календарных месяцев."
+  },
+  {
+    "case": {
+      "id": "D19",
+      "question": "Покажи текучесть по категориям персонала за 2025 год.",
+      "query": {
+        "metrics": [
+          "turnover_rate"
+        ],
+        "time": {
+          "mode": "period",
+          "from": "2025-01-01",
+          "to": "2025-12-31"
+        },
+        "dimensions": [
+          "personnel_category"
+        ],
+        "filters": null,
+        "orderBy": null,
+        "limit": null,
+        "scope": "company"
+      },
+      "expected": "incompatible_dimension",
+      "referenceSql": null
+    },
+    "status": "incompatible_dimension",
+    "compiled": null,
+    "actual": null,
+    "reference": null,
+    "correct": true,
+    "compileMs": 0.1708,
+    "executeMs": null,
+    "error": "Для метрики «voluntary_termination_count» задано несовместимое измерение."
+  },
+  {
+    "case": {
+      "id": "D20",
+      "question": "Покажи средний оклад на конец ноября 2026 года.",
+      "query": {
+        "metrics": [
+          "average_salary"
+        ],
+        "time": {
+          "mode": "onDate",
+          "from": "2026-11-30",
+          "to": null
+        },
+        "dimensions": null,
+        "filters": null,
+        "orderBy": null,
+        "limit": null,
+        "scope": null
+      },
+      "expected": "unsupported_metric",
+      "referenceSql": null
+    },
+    "status": "unsupported_metric",
+    "compiled": null,
+    "actual": null,
+    "reference": null,
+    "correct": true,
+    "compileMs": 0.019,
+    "executeMs": null,
+    "error": "Прототип не поддерживает метрику «average_salary»."
+  },
+  {
+    "case": {
+      "id": "D21",
+      "question": "Покажи численность на 1 декабря и текучесть за 2025 год в одной таблице.",
+      "query": {
+        "metrics": [
+          "headcount",
+          "turnover_rate"
+        ],
+        "time": {
+          "mode": "period",
+          "from": "2025-01-01",
+          "to": "2025-12-31"
+        },
+        "dimensions": null,
+        "filters": null,
+        "orderBy": null,
+        "limit": null,
+        "scope": "company"
+      },
+      "expected": "incompatible_metrics",
+      "referenceSql": null
+    },
+    "status": "incompatible_metrics",
+    "compiled": null,
+    "actual": null,
+    "reference": null,
+    "correct": true,
+    "compileMs": 0.1763,
+    "executeMs": null,
+    "error": "Снимок численности и метрики за период требуют отдельных запросов."
+  },
+  {
+    "case": {
+      "id": "D22",
+      "question": "Покажи список пофамильно, кто сейчас работает в ТМК.",
+      "query": {
+        "metrics": [
+          "headcount"
+        ],
+        "time": {
+          "mode": "latestSnapshot",
+          "from": null,
+          "to": null
+        },
+        "dimensions": [
+          "fio"
+        ],
+        "filters": [
+          {
+            "dimension": "enterprise",
+            "operator": "eq",
+            "values": [
+              "ТМК"
+            ]
+          }
+        ],
+        "orderBy": null,
+        "limit": null,
+        "scope": null
+      },
+      "expected": "unsupported_dimension",
+      "referenceSql": null
+    },
+    "status": "unsupported_dimension",
+    "compiled": null,
+    "actual": null,
+    "reference": null,
+    "correct": true,
+    "compileMs": 0.0255,
+    "executeMs": null,
+    "error": "Прототип не поддерживает измерение «fio»."
+  }
+]
