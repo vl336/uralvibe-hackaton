@@ -1,11 +1,11 @@
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import grain from '@/shared/styles/page-grain.module.css';
 import { SectionSidebar } from '../section-sidebar/SectionSidebar';
 import { SectionToolbar } from '../section-toolbar/SectionToolbar';
 import styles from './AppSectionLayout.module.css';
 
 type Props = {
-  section: 'reports' | 'access' | 'settings';
+  section: Exclude<ComponentProps<typeof SectionSidebar>['section'], 'workspace'>;
   breadcrumb: string;
   white: boolean;
   role: string;

@@ -25,7 +25,7 @@ export function RecentQueries({ themeSearch }: { themeSearch: string }) {
     <HomeSurface id="recent-queries-title" paper={paper} className={styles.card}>
       <header className={styles.header}>
         <h2 id="recent-queries-title">Недавние запросы</h2>
-        <Link to={{ pathname: '/workspace', search: themeSearch, hash: '#workspace-dialogs' }}>
+        <Link to={{ pathname: '/dialogs', search: themeSearch }}>
           Смотреть все <span aria-hidden="true">→</span>
         </Link>
       </header>

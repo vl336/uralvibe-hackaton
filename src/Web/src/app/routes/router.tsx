@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react';
-import { Navigate, Route, Routes, useSearchParams } from 'react-router';
+import { Navigate, Route, Routes, useLocation, useSearchParams } from 'react-router';
 import { useAuth } from '@/features/auth';
 import { ResultExport } from '@/features/export-result';
 import { AccessPage } from '@/pages/access';
+import { DialogsPage } from '@/pages/dialogs';
 import { HomePage } from '@/pages/home';
 import { LoginPage } from '@/pages/login';
 import { ProfilePage } from '@/pages/profile';
@@ -51,6 +52,7 @@ function GuestOnlyRoute({
 }
 
 export function AppRouter() {
+  const { hash } = useLocation();
   const [params] = useSearchParams();
   const theme = params.get('theme') === 'white' ? 'white' : 'paper';
   const themeSearch = params.get('theme') === theme ? `?theme=${theme}` : '';
@@ -89,7 +91,17 @@ export function AppRouter() {
           path="/workspace"
           element={
             <ProtectedRoute loginHref={loginHref}>
-              <WorkspacePage />
+              {hash === '#workspace-dialogs'
+                ? <Navigate to={{ pathname: '/dialogs', search: themeSearch }} replace />
+                : <WorkspacePage />}
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/dialogs"
+          element={
+            <ProtectedRoute loginHref={loginHref}>
+              <DialogsPage />
             </ProtectedRoute>
           }
         />

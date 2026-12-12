@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router';
-import { listConversations } from '@/entities/analytics';
+import { useLocation } from 'react-router';
 import { useAuth } from '@/features/auth';
 import grain from '@/shared/styles/page-grain.module.css';
 import { Button } from '@/shared/ui/button/Button';
@@ -8,37 +7,24 @@ import { TextField } from '@/shared/ui/text-field/TextField';
 import { SectionSidebar } from '@/widgets/app-section-layout';
 import { useWorkspace } from '../../model/use-workspace';
 import { ChatPanel } from '../chat-panel/ChatPanel';
-import { ConversationHistory, type WorkspaceConversation } from '../conversation-history/ConversationHistory';
 import { ReportParameters } from '../report-parameters/ReportParameters';
 import { ReportResult } from '../report-result/ReportResult';
 import { ReportToolbar } from '../report-toolbar/ReportToolbar';
 import { WorkspaceHeader } from '../workspace-header/WorkspaceHeader';
 import styles from './WorkspacePage.module.css';
 
-const dateFormatter = new Intl.DateTimeFormat('ru-RU', {
-  day: 'numeric',
-  month: 'short',
-  hour: '2-digit',
-  minute: '2-digit',
-});
-
 export function WorkspacePage() {
-  const { user, getAccessToken } = useAuth();
+  const { user } = useAuth();
   const workspace = useWorkspace();
-  const { hash, pathname, search } = useLocation();
-  const navigate = useNavigate();
+  const { hash } = useLocation();
 
   const [parametersOpen, setParametersOpen] = useState(true);
   const [chatOpen, setChatOpen] = useState(true);
-  const [recentDialogs, setRecentDialogs] = useState<WorkspaceConversation[]>([]);
-
   const saveDialog = useRef<HTMLDialogElement>(null);
-  const historyLink = useRef<HTMLAnchorElement>(null);
   const chatOpenButton = useRef<HTMLButtonElement>(null);
   const chatRegion = useRef<HTMLDivElement>(null);
   const shareAfterSave = useRef(false);
 
-  const historyOpen = hash === '#workspace-dialogs';
   const hasResult = workspace.rawRows.length > 0 || Boolean(workspace.executedSql);
 
   useEffect(() => {
@@ -46,33 +32,6 @@ export function WorkspacePage() {
       document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'nearest' });
     }
   }, [hash]);
-
-  useEffect(() => {
-    if (!historyOpen) return;
-    const controller = new AbortController();
-    void (async () => {
-      try {
-        const token = await getAccessToken();
-        if (!token) return;
-        const items = await listConversations(token, { limit: 20, signal: controller.signal });
-        if (!controller.signal.aborted) {
-          setRecentDialogs(
-            items.map((item) => {
-              const dt = new Date(item.updatedAt);
-              return {
-                id: item.conversationId,
-                title: item.firstQuestion,
-                updatedLabel: Number.isNaN(dt.getTime()) ? '' : dateFormatter.format(dt),
-              };
-            }),
-          );
-        }
-      } catch {
-        // Ignore transient history fetch errors in drawer.
-      }
-    })();
-    return () => controller.abort();
-  }, [getAccessToken, historyOpen]);
 
   async function copy(text: string, success: string) {
     try {
@@ -95,11 +54,6 @@ export function WorkspacePage() {
     void copy(shareTarget, 'Ссылка на отчёт скопирована.');
   }
 
-  function closeHistory() {
-    void navigate({ pathname, search }, { replace: true });
-    historyLink.current?.focus({ preventScroll: true });
-  }
-
   function openChat() {
     setChatOpen(true);
     requestAnimationFrame(() => chatRegion.current?.querySelector('textarea')?.focus());
@@ -116,7 +70,6 @@ export function WorkspacePage() {
         section="workspace"
         white={workspace.white}
         role={user?.role ?? 'MEMBER'}
-        dialogs={{ open: historyOpen, linkRef: historyLink }}
       />
       <div className={styles.workArea}>
         <main className={styles.workspace} data-parameters={hasResult && parametersOpen} data-chat={chatOpen}>
@@ -185,22 +138,6 @@ export function WorkspacePage() {
             />
           </div>
         </main>
-        {historyOpen && (
-          <ConversationHistory
-            conversations={recentDialogs}
-            activeId={workspace.conversationId}
-            onClose={closeHistory}
-            onCreate={() => {
-              workspace.startNewChat();
-              openChat();
-            }}
-            onSelect={(id) => {
-              const themeParam = workspace.white ? '&theme=white' : '';
-              void navigate(`/workspace?conversationId=${encodeURIComponent(id)}${themeParam}`);
-              openChat();
-            }}
-          />
-        )}
       </div>
       <dialog
         ref={saveDialog}

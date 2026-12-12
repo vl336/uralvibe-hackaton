@@ -1,4 +1,4 @@
-import { useId, useState, type Ref } from 'react';
+import { useId, useState } from 'react';
 import { Link } from 'react-router';
 import lock from '@/shared/assets/icons/lock.svg';
 import report from '@/shared/assets/icons/report.svg';
@@ -13,7 +13,7 @@ import styles from './SectionSidebar.module.css';
 
 const items = [
   { section: 'workspace', title: 'Главная', icon: home, pathname: '/' },
-  { section: 'dialogs', title: 'Диалоги', icon: message, pathname: '/workspace', hash: '#workspace-dialogs' },
+  { section: 'dialogs', title: 'Диалоги', icon: message, pathname: '/dialogs' },
   { section: 'reports', title: 'Отчёты', icon: report, pathname: '/reports' },
   { section: 'access', title: 'Права доступа', icon: lock, pathname: '/access' },
   { section: 'settings', title: 'Настройки', icon: settings, pathname: '/settings' },
@@ -22,13 +22,9 @@ const items = [
 const collapsedKey = 'metron.sidebar-collapsed';
 
 type Props = {
-  section: 'workspace' | 'reports' | 'access' | 'settings';
+  section: (typeof items)[number]['section'];
   white: boolean;
   role: string;
-  dialogs?: {
-    open: boolean;
-    linkRef: Ref<HTMLAnchorElement>;
-  };
 };
 
 function readExpanded() {
@@ -39,7 +35,7 @@ function readExpanded() {
   }
 }
 
-export function SectionSidebar({ section, white, role, dialogs }: Props) {
+export function SectionSidebar({ section, white, role }: Props) {
   const [expanded, setExpanded] = useState(readExpanded);
   const navigationId = useId();
   const search = white ? '?theme=white' : '';
@@ -70,23 +66,17 @@ export function SectionSidebar({ section, white, role, dialogs }: Props) {
         <img className={styles.arrow} alt="" src={chevron} />
       </button>
       <nav className={styles.navigation} id={navigationId} aria-label="Навигация Metron">
-        {items.map((item) => {
-          const historyControl = item.section === 'dialogs' ? dialogs : undefined;
-          return (
-            <Link
-              key={item.section}
-              ref={historyControl?.linkRef}
-              className={styles.link}
-              to={{ pathname: item.pathname, search, hash: !historyControl?.open && 'hash' in item ? item.hash : undefined }}
-              aria-label={item.title}
-              aria-expanded={historyControl?.open}
-              aria-controls={historyControl?.open ? 'workspace-dialogs' : undefined}
-              aria-current={item.section === section ? 'page' : undefined}
-            >
-              <img src={item.icon} alt="" /><span>{item.title}</span>
-            </Link>
-          );
-        })}
+        {items.map((item) => (
+          <Link
+            key={item.section}
+            className={styles.link}
+            to={{ pathname: item.pathname, search }}
+            aria-label={item.title}
+            aria-current={item.section === section ? 'page' : undefined}
+          >
+            <img src={item.icon} alt="" /><span>{item.title}</span>
+          </Link>
+        ))}
       </nav>
       <p className={styles.role}>{role}</p>
     </aside>
