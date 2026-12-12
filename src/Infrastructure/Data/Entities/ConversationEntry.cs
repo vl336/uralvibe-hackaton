@@ -14,6 +14,8 @@ public sealed class ConversationEntry
 
     public bool NeedsClarification { get; set; }
 
+    public string[] ClarificationOptions { get; set; } = [];
+
     public required string[] ExecutedSql { get; set; }
 
     public required AnalyticsResult Result { get; set; }

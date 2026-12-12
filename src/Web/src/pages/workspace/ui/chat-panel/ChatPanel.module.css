@@ -57,6 +57,24 @@
 .message p { margin: 6px 0 0; white-space: pre-wrap; line-height: 1.2; }
 .message[data-role='assistant'] header { color: var(--accent-primary); }
 
+.options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block-start: 12px;
+}
+
+.options button {
+  min-inline-size: 0;
+  padding-inline: 12px;
+  line-height: 1.35;
+  text-align: start;
+}
+
+.options button:hover {
+  border-color: var(--accent-primary);
+}
+
 .message[data-role='user'],
 .updated {
   position: relative;

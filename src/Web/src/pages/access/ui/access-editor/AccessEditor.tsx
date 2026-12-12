@@ -58,7 +58,7 @@ export function AccessEditor({ user, roles, saving, onSave }: Props) {
     setError('');
     setSaved(false);
     try {
-      await onSave({ roleCode, allOrganizations: fullScope, organizationScopes: scopes });
+      await onSave({ roleCode, allOrganizations: roleCode === 'ADMIN' || fullScope, organizationScopes: scopes });
       setSaved(true);
     } catch (error) {
       setError(error instanceof Error ? error.message : 'Не удалось сохранить доступ.');
@@ -93,6 +93,7 @@ export function AccessEditor({ user, roles, saving, onSave }: Props) {
         }}>
           {roles.map(({ code, name }) => <option key={code} value={code}>{name}</option>)}
         </Select>
+        {roleCode === 'ADMIN' && <p>Область аналитики администратора охватывает всю компанию.</p>}
         {scopedRole && (
           <fieldset className={styles.scope} disabled={saving}>
             <legend>Подразделения</legend>

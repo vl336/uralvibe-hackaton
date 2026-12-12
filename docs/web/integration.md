@@ -34,8 +34,10 @@
 | `text_delta` | `text`, `round` |
 | `tool_started` | `id`, `name` |
 | `tool_completed` | `id`, `name`, `succeeded` |
-| `completed` | `conversationId`, `runId`, `resultId`, `answer`, `needsClarification`, `executedSql`, `charts` и опциональные `suggestedReportTitle`, `reportId`, `primaryDataSetId`, `chartSpec` |
+| `completed` | `conversationId`, `runId`, `resultId`, `answer`, `needsClarification`, `executedSql`, `charts` и опциональные `clarificationOptions`, `suggestedReportTitle`, `reportId`, `primaryDataSetId`, `chartSpec` |
 | `error` | `statusCode`, `message` |
+
+При `needsClarification: true` в `completed` и в элементах истории может прийти массив строк `clarificationOptions`. Показывайте варианты кнопками только у последнего сообщения, если оно содержит уточнение. При выборе отправляйте текст варианта как `question` с тем же `conversationId`, сохраняя черновик в поле ввода. Пользователь также может ввести свой ответ. При пустом или отсутствующем массиве доступен свободный ввод.
 
 Пустой вопрос, некорректный или нулевой UUID дают HTTP 400 до SSE. Для чужого диалога сервер возвращает HTTP 404. Сервер отправляет `completed` после сохранения вопроса, ответа, результата и привязок графиков одной транзакцией. Если два ответа получены на одну версию диалога, второй поток завершится событием `error` с `statusCode: 409`. Загрузите историю заново. После разрыва соединения тоже проверьте историю перед повторной отправкой.
 
@@ -67,6 +69,7 @@
       "question": "Покажи численность по подразделениям",
       "answer": "На какую дату?",
       "needsClarification": true,
+      "clarificationOptions": ["На сегодня", "На начало года"],
       "createdAt": "2026-12-12T09:15:00Z",
       "resultId": "res_53c4dd25a7794bfab08ac1195c25fd65",
       "executedSql": [],

@@ -56,7 +56,8 @@ internal sealed class ReplaceRolePermissionsCommandValidator : AbstractValidator
     {
         if (roleCode.Equals(AccessRoleCatalog.AdminRoleCode, StringComparison.OrdinalIgnoreCase))
         {
-            return permissions.SequenceEqual([AccessRoleCatalog.ManageRoles]);
+            return permissions.Contains(AccessRoleCatalog.ManageRoles)
+                && permissions.All(permission => permission is AccessRoleCatalog.ManageRoles or AccessRoleCatalog.ExecuteAnalytics);
         }
 
         if (roleCode.Equals(AccessRoleCatalog.MemberRoleCode, StringComparison.OrdinalIgnoreCase))

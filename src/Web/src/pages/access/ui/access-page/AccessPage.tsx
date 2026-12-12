@@ -16,7 +16,7 @@ import styles from './AccessPage.module.css';
 const roleDescriptions = new Map([
   ['HR', 'Аналитика по всей компании или по назначенным подразделениям. Зарплатные показатели закрыты.'],
   ['MANAGER', 'Аналитика по назначенным подразделениям. Можно включить дочерние подразделения.'],
-  ['ADMIN', 'Управление ролями и назначениями.'],
+  ['ADMIN', 'Управление ролями и назначениями. Аналитика по всей компании при наличии разрешения.'],
   ['MEMBER', 'Доступ к личному кабинету.'],
 ]);
 
@@ -67,7 +67,7 @@ export function AccessPage() {
                   <div key={code}><dt>{name}</dt><dd>{roleDescriptions.get(code)}</dd></div>
                 ))}
               </dl>
-              {data.roles.filter(({ code }) => code === 'HR' || code === 'MANAGER').map((role) => (
+              {data.roles.filter(({ code }) => code !== 'MEMBER').map((role) => (
                 <RolePermissions key={role.code} role={role} available={data.availablePermissions} onSave={savePermissions} />
               ))}
             </AccessSection>

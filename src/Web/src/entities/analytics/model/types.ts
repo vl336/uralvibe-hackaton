@@ -12,11 +12,16 @@ export const chartResponseSchema = z.object({
   data: chartDataSchema,
 });
 
+const clarificationOptionsSchema = z.array(z.string().trim())
+  .nullish()
+  .transform((options) => [...new Set(options?.filter(Boolean))]);
+
 export const completedResponseSchema = z.object({
   conversationId: z.string(),
   resultId: z.string(),
   answer: z.string(),
   needsClarification: z.boolean(),
+  clarificationOptions: clarificationOptionsSchema,
   executedSql: z.array(z.string()),
   charts: z.array(chartResponseSchema),
   suggestedReportTitle: z.string().nullable().optional(),
@@ -64,6 +69,7 @@ export const conversationEntrySchema = z.object({
   question: z.string(),
   answer: z.string(),
   needsClarification: z.boolean(),
+  clarificationOptions: clarificationOptionsSchema,
   createdAt: z.string(),
   resultId: z.string(),
   executedSql: z.array(z.string()),
@@ -90,6 +96,7 @@ export type ChatMessage = {
   role: 'user' | 'assistant';
   text: string;
   needsClarification?: boolean;
+  clarificationOptions?: string[];
   resultId?: string;
   executedSql?: string[];
   charts?: Array<{ id: string; chartSpec: ChartSpec; data?: ChartData }>;

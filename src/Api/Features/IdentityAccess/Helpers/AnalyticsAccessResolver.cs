@@ -11,8 +11,7 @@ internal static class AnalyticsAccessResolver
         string role, string[] permissions, string grantsJson,
         bool? allOrganizations, string? scopesJson)
     {
-        if (role is not (AccessRoleCatalog.HrRoleCode or AccessRoleCatalog.ManagerRoleCode)
-            || !permissions.Contains(AccessRoleCatalog.ExecuteAnalytics))
+        if (!permissions.Contains(AccessRoleCatalog.ExecuteAnalytics))
         {
             return AnalyticsAccess.Denied;
         }
@@ -41,10 +40,16 @@ internal static class AnalyticsAccessResolver
 
     private static AnalyticsAccess ResolveScope(string role, bool? allOrganizations, string? scopesJson)
     {
-        // Отсутствие назначения и явно пустая область имеют разный смысл для HR.
+        var canAccessCompany = role is AccessRoleCatalog.AdminRoleCode or AccessRoleCatalog.HrRoleCode;
+        if (!canAccessCompany && role != AccessRoleCatalog.ManagerRoleCode)
+        {
+            return AnalyticsAccess.Denied;
+        }
+
+        // Отсутствие назначения отличается от явно пустой области.
         if (allOrganizations is null || scopesJson is null)
         {
-            return role == AccessRoleCatalog.HrRoleCode && allOrganizations is null && scopesJson is null
+            return canAccessCompany && allOrganizations is null && scopesJson is null
                 ? AnalyticsAccess.Company
                 : AnalyticsAccess.Denied;
         }
@@ -57,7 +62,7 @@ internal static class AnalyticsAccessResolver
 
         if (allOrganizations.Value)
         {
-            return role == AccessRoleCatalog.HrRoleCode && scopes.Length == 0
+            return canAccessCompany && scopes.Length == 0
                 ? AnalyticsAccess.Company
                 : AnalyticsAccess.Denied;
         }

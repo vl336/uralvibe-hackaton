@@ -166,6 +166,9 @@ public sealed class HrAssistantDbContext(DbContextOptions<HrAssistantDbContext> 
             entity.Property(e => e.Question).HasColumnName("question");
             entity.Property(e => e.Answer).HasColumnName("answer");
             entity.Property(e => e.NeedsClarification).HasColumnName("needs_clarification");
+            entity.Property(e => e.ClarificationOptions)
+                .HasColumnName("clarification_options")
+                .HasDefaultValueSql(isNpgsql ? "'{}'::text[]" : "'[]'");
             entity.Property(e => e.ExecutedSql).HasColumnName("executed_sql");
             entity.HasOne<Conversation>().WithMany(e => e.Entries)
                 .HasForeignKey(e => e.ConversationId)

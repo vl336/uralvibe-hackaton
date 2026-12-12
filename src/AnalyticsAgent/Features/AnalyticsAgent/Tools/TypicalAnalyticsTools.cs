@@ -52,8 +52,16 @@ internal sealed class TypicalAnalyticsTools(SqlQueryExecutor executor, SemanticC
     {
         var scoped = filters?.Any(f => f?.Field is TypicalFilterField.Division or TypicalFilterField.Enterprise
             or TypicalFilterField.Shop or TypicalFilterField.Unit) == true;
-        if (start is null || end is null || !scoped && !whole_company)
-            return Task.FromResult(RequestClarificationTool.Execute("За какой период и по какому подразделению или предприятию рассчитать текучесть? Можно выбрать всю компанию."));
+        if (!scoped && !whole_company)
+        {
+            var scope = context.Access.AllOrganizations ? "Вся компания" : "Все доступные подразделения";
+            if (start is null || end is null)
+                return ClarifyPeriod(scope);
+
+            return Task.FromResult(RequestClarificationTool.Execute(
+                "По какому предприятию или подразделению рассчитать текучесть?", [scope]));
+        }
+        if (start is null || end is null) return ClarifyPeriod();
         if (scoped && whole_company) return Failure("Выберите либо организационный фильтр, либо всю компанию.");
         return Run("turnover_rate", [], filters, start, end, null, presentation, context, token);
     }
@@ -107,7 +115,7 @@ internal sealed class TypicalAnalyticsTools(SqlQueryExecutor executor, SemanticC
             ShareCategory = shareCategory, ResolveOrganization = true
         };
         var result = await executor.ExecuteAsync(plan, context, token);
-        if (result.Clarification is { } clarification) return RequestClarificationTool.Execute(clarification);
+        if (result.Clarification is { } clarification) return ToolExecutionResult.Clarify(clarification);
         if (result.DataSet is not { } data) return ToolExecutionResult.Failure(result.Error ?? "Нет результата запроса.");
         context.ExecutedSql.Add(data.Sql);
         return new ToolExecutionResult(new { dataSetId = data.DataSetId, data }, data,
@@ -118,6 +126,15 @@ internal sealed class TypicalAnalyticsTools(SqlQueryExecutor executor, SemanticC
         Enum.IsDefined(value) ? JsonNamingPolicy.SnakeCaseLower.ConvertName(value.ToString()) : throw new ArgumentException("Неизвестный показатель.", "arguments");
     private static string? Iso(DateOnly? date) => date?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
     private static Task<ToolExecutionResult> Failure(string error) => Task.FromResult(ToolExecutionResult.Failure(error));
-    private static Task<ToolExecutionResult> ClarifyPeriod() =>
-        Task.FromResult(RequestClarificationTool.Execute("За какой период нужен расчёт?"));
+    private static Task<ToolExecutionResult> ClarifyPeriod(string? scope = null)
+    {
+        var question = scope is null
+            ? "За какой период нужен расчёт?"
+            : "За какой период и по какому предприятию или подразделению рассчитать текучесть?";
+        var year = DateTime.UtcNow.Year;
+        var options = Enumerable.Range(1, 3)
+            .Select(offset => scope is null ? $"За {year - offset} год" : $"{scope} за {year - offset} год")
+            .ToArray();
+        return Task.FromResult(RequestClarificationTool.Execute(question, options));
+    }
 }

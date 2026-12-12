@@ -14,6 +14,8 @@ internal sealed record AccountProfile(Guid Id, string Email, string Name, string
 
     public IReadOnlyList<string> Permissions => Role switch
     {
+        AccessRoleCatalog.AdminRoleCode when Access.IsAllowed =>
+            [AccessRoleCatalog.ManageRoles, AccessRoleCatalog.ExecuteAnalytics],
         AccessRoleCatalog.AdminRoleCode => [AccessRoleCatalog.ManageRoles],
         _ when !Access.IsAllowed => [],
         _ when Access.CanShare => [AccessRoleCatalog.ExecuteAnalytics, AccessRoleCatalog.ShareReports],

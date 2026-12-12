@@ -54,7 +54,7 @@ public sealed partial class ChatsAndReportsEndToEndTests : IAsyncLifetime
         userBId = Guid.NewGuid();
 
         db.AccessRoles.AddRange(
-            new AccessRole { Code = "ADMIN", Name = "Администратор", Permissions = ["access.roles.manage"] },
+            new AccessRole { Code = "ADMIN", Name = "Администратор", Permissions = ["access.roles.manage", "analytics.execute"] },
             new AccessRole { Code = "HR", Name = "HR", Permissions = ["analytics.execute", "reports.share"] },
             new AccessRole { Code = "MANAGER", Name = "Руководитель", Permissions = ["analytics.execute"] },
             new AccessRole { Code = "MEMBER", Name = "Участник" });
@@ -90,6 +90,50 @@ public sealed partial class ChatsAndReportsEndToEndTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Chat_ClarificationOptionsSurviveReloadAndSelectedTextContinuesConversation()
+    {
+        using var client = CreateAccessClient(userAId);
+        const string question = "Покажи численность ТМК";
+        string[] options = ["За 2025 год", "За 2024 год"];
+        factory.FakeAgent.ClarificationOptions = options;
+
+        var clarification = await AskAsync(client, question);
+        Assert.True(clarification.GetProperty("needsClarification").GetBoolean());
+        Assert.Equal(options, clarification.GetProperty("clarificationOptions").Deserialize<string[]>());
+        Assert.False(clarification.TryGetProperty("reportId", out _));
+        var conversationId = clarification.GetProperty("conversationId").GetGuid();
+        var path = $"/api/analytics-agent/conversations/{conversationId}";
+        var history = await client.GetFromJsonAsync<JsonElement>(path);
+        var entry = Assert.Single(history.GetProperty("items").EnumerateArray());
+        Assert.True(entry.GetProperty("needsClarification").GetBoolean());
+        var restored = entry.GetProperty("clarificationOptions").Deserialize<string[]>();
+        Assert.NotNull(restored);
+        Assert.Equal(options, restored);
+
+        var answer = await AskAsync(client, restored[0], history);
+        Assert.Equal(conversationId, answer.GetProperty("conversationId").GetGuid());
+        Assert.False(answer.GetProperty("needsClarification").GetBoolean());
+        Assert.False(answer.TryGetProperty("clarificationOptions", out _));
+        var previous = Assert.Single(factory.FakeAgent.LastHistory);
+        Assert.Equal(question, previous.Question);
+        Assert.Equal(clarification.GetProperty("answer").GetString(), previous.Answer);
+
+        var updated = (await client.GetFromJsonAsync<JsonElement>(path)).GetProperty("items");
+        Assert.Equal(2, updated.GetArrayLength());
+        Assert.Equal(options, updated[0].GetProperty("clarificationOptions").Deserialize<string[]>());
+        Assert.Equal(options[0], updated[1].GetProperty("question").GetString());
+        Assert.False(updated[1].TryGetProperty("clarificationOptions", out _));
+
+        // Тестовый агент повторил варианты в обычном ответе. Сохранять их нужно только у уточнения.
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<HrAssistantDbContext>();
+        var entries = await db.ConversationEntries.Where(item => item.ConversationId == conversationId)
+            .OrderBy(item => item.Position).ToListAsync();
+        Assert.Equal(options, entries[0].ClarificationOptions);
+        Assert.Empty(entries[1].ClarificationOptions);
+    }
+
+    [Fact]
     public async Task EndToEnd_Clarification_MultiSql_CompletedContract_ConcurrentRefresh_And_Acl()
     {
         using var ownerClient = factory.CreateClient();
@@ -102,9 +146,12 @@ public sealed partial class ChatsAndReportsEndToEndTests : IAsyncLifetime
         });
 
         Assert.True(firstSse.GetProperty("needsClarification").GetBoolean());
+        Assert.False(firstSse.TryGetProperty("clarificationOptions", out _));
         Assert.False(firstSse.TryGetProperty("reportId", out _));
         var conversationId = firstSse.GetProperty("conversationId").GetGuid();
         var firstRunId = firstSse.GetProperty("runId").GetString();
+        var history = await ownerClient.GetFromJsonAsync<JsonElement>($"/api/analytics-agent/conversations/{conversationId}");
+        Assert.False(history.GetProperty("items")[0].TryGetProperty("clarificationOptions", out _));
 
         // 2. Второй вопрос в том же conversationId -> серверная история передаётся агенту,
         //    контракт completed сохраняет resultId и charts[], и добавляет reportId
@@ -566,6 +613,7 @@ public sealed partial class ChatsAndReportsEndToEndTests : IAsyncLifetime
     {
         public int CallCount { get; private set; }
         public bool ClarifyFirstQuestion { get; set; } = true;
+        public IReadOnlyList<string> ClarificationOptions { get; set; } = [];
         public bool Fail { get; set; }
         public IReadOnlyList<ConversationTurn> LastHistory { get; private set; } = [];
         public string? RefreshPlan { get; set; }
@@ -594,7 +642,10 @@ public sealed partial class ChatsAndReportsEndToEndTests : IAsyncLifetime
                     "Уточните период: за какой год показать численность?",
                     NeedsClarification: true,
                     Model: "fake-model",
-                    DataSets: []));
+                    DataSets: [])
+                {
+                    ClarificationOptions = ClarificationOptions
+                });
                 yield break;
             }
 
@@ -651,6 +702,7 @@ public sealed partial class ChatsAndReportsEndToEndTests : IAsyncLifetime
                 Model: "fake-model",
                 DataSets: [ds1, ds2])
             {
+                ClarificationOptions = ClarificationOptions,
                 ExecutedSql = [ds1.Sql, ds2.Sql]
             });
         }

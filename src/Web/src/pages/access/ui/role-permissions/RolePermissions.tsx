@@ -42,7 +42,9 @@ export function RolePermissions({ role, available, onSave }: Props) {
     <form className={styles.form} onSubmit={(event) => void submit(event)}>
       <fieldset disabled={saving}>
         <legend>Разрешения роли «{role.name}»</legend>
-        {available.filter((permission) => permission !== 'access.roles.manage').map((permission) => (
+        {available.filter((permission) => role.code === 'ADMIN'
+          ? permission === 'analytics.execute'
+          : permission !== 'access.roles.manage').map((permission) => (
           <label key={permission}>
             <input type="checkbox" checked={permissions.includes(permission)} onChange={(event) => {
               setDraft(event.currentTarget.checked

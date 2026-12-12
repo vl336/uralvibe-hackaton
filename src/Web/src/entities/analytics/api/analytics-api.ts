@@ -84,6 +84,7 @@ export async function streamAnalyticsChat(
     accessToken: options.accessToken,
     signal: options.signal,
     onEvent: ({ event, data }) => {
+      if (options.signal?.aborted) return;
       let parsedJson: unknown;
       try {
         parsedJson = JSON.parse(data);
