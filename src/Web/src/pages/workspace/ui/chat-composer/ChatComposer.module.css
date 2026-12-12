@@ -1,5 +1,7 @@
 .form {
   display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  align-items: center;
   flex: none;
   gap: 8px;
   padding: 10px;
@@ -10,6 +12,7 @@
 
 .form textarea {
   inline-size: 100%;
+  min-inline-size: 0;
   min-block-size: 18px;
   max-block-size: 110px;
   padding: 0;
@@ -29,8 +32,7 @@
   gap: 8px;
 }
 
-.actions small { margin-inline-end: auto; font-size: 11px; color: var(--text-secondary); }
 .actions .voice { inline-size: 44px; block-size: 40px; padding: 0; border-radius: 5px; }
 .actions .voice[aria-pressed='true'] { background: var(--surface-selected); }
 .actions [aria-disabled='true'] { cursor: default; }
-.error { font-size: 12px; }
+.error { grid-column: 1 / -1; font-size: 12px; overflow-wrap: anywhere; }

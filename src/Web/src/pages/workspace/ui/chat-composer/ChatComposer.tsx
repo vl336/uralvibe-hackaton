@@ -54,9 +54,7 @@ export function ChatComposer({ white, disabled = false, onSend }: Props) {
           }
         }}
       />
-      {dictation.error && <div className={styles.error} role="status">{dictation.error}</div>}
       <div className={styles.actions}>
-        <small>Enter — отправить</small>
         <VoiceButton
           recording={dictation.recording}
           transcribing={dictation.transcribing}
@@ -73,6 +71,7 @@ export function ChatComposer({ white, disabled = false, onSend }: Props) {
           aria-disabled={!text.trim() || dictation.recording || busy}
         />
       </div>
+      {dictation.error && <div className={styles.error} role="status">{dictation.error}</div>}
     </form>
   );
 }
