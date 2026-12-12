@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { ChartPngExport } from '@/shared/ui/charts';
+import { ChartExportMenu } from '@/shared/ui/charts';
 import type { HeadcountDashboard } from '../../api/headcount';
 import paper from '../../assets/dynamics-paper.png';
 import { HomeSurface } from '../home-surface/HomeSurface';
@@ -12,6 +12,7 @@ const periodFormat = new Intl.DateTimeFormat('ru-RU', { month: 'short', year: 'n
 const changeFormat = new Intl.NumberFormat('ru-RU', {
   style: 'percent', signDisplay: 'exceptZero', maximumFractionDigits: 1,
 });
+const title = 'Динамика численности';
 
 export function TrendCard({ dashboard }: { dashboard: HeadcountDashboard | null }) {
   const chartRef = useRef<HTMLDivElement>(null);
@@ -27,8 +28,18 @@ export function TrendCard({ dashboard }: { dashboard: HeadcountDashboard | null 
   return (
     <HomeSurface id="trend-title" className={styles.card} paper={paper}>
       <header className={styles.header}>
-        <h2 id="trend-title">Динамика численности</h2>
-        {first && latest && <p>{periodFormat.formatRange(new Date(first.date), new Date(latest.date))}</p>}
+        <h2 id="trend-title">{title}</h2>
+        {first && latest && (
+          <div className={styles.headerActions}>
+            <p>{periodFormat.formatRange(new Date(first.date), new Date(latest.date))}</p>
+            <ChartExportMenu
+              target={chartRef}
+              title={title}
+              columns={['Дата', 'Численность, чел.']}
+              rows={months.map(({ date, count }) => [date, count])}
+            />
+          </div>
+        )}
       </header>
       {latest && (
         <>
@@ -70,7 +81,6 @@ export function TrendCard({ dashboard }: { dashboard: HeadcountDashboard | null 
               </AreaChart>
             </ResponsiveContainer>
           </div>
-          <ChartPngExport target={chartRef} title="Динамика численности" />
         </>
       )}
     </HomeSurface>

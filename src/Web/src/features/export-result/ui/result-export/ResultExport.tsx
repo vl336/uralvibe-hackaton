@@ -1,5 +1,5 @@
 import { useId, useState, type SubmitEvent } from 'react';
-import { downloadResultFile } from '../../lib/download-result-file';
+import { downloadResultFile } from '@/shared/lib/download-file/download-result-file';
 import { exportFormats, type ExportFormat } from '../../model/export-format';
 import styles from './ResultExport.module.css';
 

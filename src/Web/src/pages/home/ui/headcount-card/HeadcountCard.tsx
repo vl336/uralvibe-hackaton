@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 import { Cell, Pie, PieChart, ResponsiveContainer } from 'recharts';
-import { ChartPngExport } from '@/shared/ui/charts';
+import { ChartExportMenu } from '@/shared/ui/charts';
 import type { HeadcountDashboard } from '../../api/headcount';
 import paper from '../../assets/headcount-paper.png';
 import { HomeSurface } from '../home-surface/HomeSurface';
@@ -17,6 +17,7 @@ const colors = [
 const countFormat = new Intl.NumberFormat('ru-RU');
 const shareFormat = new Intl.NumberFormat('ru-RU', { style: 'percent', maximumFractionDigits: 1 });
 const dateFormat = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeZone: 'UTC' });
+const title = 'Структура персонала';
 
 export function HeadcountCard({ dashboard }: { dashboard: HeadcountDashboard | null }) {
   const chartRef = useRef<HTMLDivElement>(null);
@@ -32,8 +33,20 @@ export function HeadcountCard({ dashboard }: { dashboard: HeadcountDashboard | n
   return (
     <HomeSurface id="headcount-title" className={styles.card} paper={paper}>
       <header className={styles.header}>
-        <h2 id="headcount-title">Структура персонала</h2>
-        {dashboard && <p>На {dateFormat.format(new Date(dashboard.reportDate))}</p>}
+        <h2 id="headcount-title">{title}</h2>
+        {dashboard && (
+          <div className={styles.headerActions}>
+            <p>На {dateFormat.format(new Date(dashboard.reportDate))}</p>
+            {total > 0 && (
+              <ChartExportMenu
+                target={chartRef}
+                title={title}
+                columns={['Дивизион', 'Численность, чел.', 'Доля, %']}
+                rows={visible.map(({ name, count }) => [name, count, 100 * count / total])}
+              />
+            )}
+          </div>
+        )}
       </header>
       {dashboard && total > 0 && (
         <div className={styles.body} ref={chartRef}>
@@ -71,7 +84,6 @@ export function HeadcountCard({ dashboard }: { dashboard: HeadcountDashboard | n
           </ul>
         </div>
       )}
-      {dashboard && total > 0 && <ChartPngExport target={chartRef} title="Структура персонала" />}
     </HomeSurface>
   );
 }

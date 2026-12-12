@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CartesianChart } from '../cartesian-chart/CartesianChart';
-import { ChartPngExport } from '../chart-png-export/ChartPngExport';
+import { ChartExportMenu } from '../chart-export-menu/ChartExportMenu';
 import { DonutChart } from '../donut-chart/DonutChart';
 import {
   hasNumericData,
+  DISPLAY_CATEGORY_KEY,
   prepareCartesianRows,
   prepareDonutBarRows,
   prepareDonutData,
@@ -133,21 +134,27 @@ export function ChartRenderer({ spec, rows, hideTitle = false, donutSummary }: P
   }
 
   const showHeader = !hideTitle && Boolean(spec.title || spec.subtitle || canToggleDonutView);
+  const series = spec.type === 'donut' ? spec.series.slice(0, 1) : spec.series;
+  const pie = !showBarFromDonut && donut?.kind === 'pie' ? donut : null;
+  const exportRows = pie
+    ? pie.slices.map(({ name, value }) => [name, value])
+    : cartesian.data.map((row) => [row[DISPLAY_CATEGORY_KEY], ...series.map(({ dataKey }) => row[dataKey] ?? null)]);
 
   return (
     <div className={styles.root} ref={chartRef}>
-      {showHeader && (
-        <header className={styles.header}>
-          <div className={styles.headerRow}>
+      <header className={styles.header}>
+        <div className={styles.headerRow}>
+          {showHeader && (
             <div className={styles.titles}>
               {spec.title && <h2 className={styles.title}>{spec.title}</h2>}
               {spec.subtitle && <p className={styles.subtitle}>{spec.subtitle}</p>}
             </div>
-            {canToggleDonutView && (
+          )}
+          <div className={styles.actions} data-png-exclude="">
+            {showHeader && canToggleDonutView && (
               <button
                 type="button"
                 className={styles.modeToggle}
-                data-png-exclude=""
                 onClick={() =>
                   setDonutOverride(showBarFromDonut ? 'pie' : 'bar')
                 }
@@ -155,15 +162,21 @@ export function ChartRenderer({ spec, rows, hideTitle = false, donutSummary }: P
                 {showBarFromDonut ? 'Круговая (топ-6)' : 'Столбцы'}
               </button>
             )}
+            <ChartExportMenu
+              target={chartRef}
+              title={spec.title}
+              columns={['Категория', ...series.map(({ label }) => label)]}
+              rows={exportRows}
+            />
           </div>
-          {statusNote && <p className={styles.note}>{statusNote}</p>}
-        </header>
-      )}
+        </div>
+        {showHeader && statusNote && <p className={styles.note}>{statusNote}</p>}
+      </header>
 
-      {spec.type === 'donut' && !showBarFromDonut && donut?.kind === 'pie' ? (
+      {pie ? (
         <DonutChart
-          slices={donut.slices}
-          total={donut.total}
+          slices={pie.slices}
+          total={pie.total}
           series={spec.series}
           donutSummary={donutSummary}
           prefersReducedMotion={prefersReducedMotion}
@@ -179,14 +192,13 @@ export function ChartRenderer({ spec, rows, hideTitle = false, donutSummary }: P
                 : false
           }
           data={cartesian.data}
-          series={spec.type === 'donut' ? spec.series.slice(0, 1) : spec.series}
+          series={series}
           labelMap={cartesian.labelMap}
           hasNegative={cartesian.hasNegative}
           hasPositive={cartesian.hasPositive}
           prefersReducedMotion={prefersReducedMotion}
         />
       )}
-      <ChartPngExport target={chartRef} title={spec.title} />
     </div>
   );
 }

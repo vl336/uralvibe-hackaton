@@ -1,6 +1,6 @@
 import type { Row } from 'write-excel-file/browser';
 
-type ExportCell = string | number | boolean | null;
+export type ExportCell = string | number | boolean | null;
 
 export async function createWorkbook(columns: readonly string[], rows: readonly ExportCell[][]): Promise<Blob> {
   const { default: writeXlsxFile } = await import('write-excel-file/browser');
