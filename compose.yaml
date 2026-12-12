@@ -1,0 +1,83 @@
+name: metron
+
+services:
+  migrate:
+    image: cr.yandex/crp5ukhktlta2pea27an/metron-api:${IMAGE_TAG:?Set IMAGE_TAG in .env}
+    profiles: [migration]
+    command: ["--migrate=true"]
+    environment:
+      ConnectionStrings__ApplicationMigrations: ${ConnectionStrings__ApplicationMigrations:?Set the migration connection string in .env}
+    volumes:
+      - ./yandex-postgresql-ca.pem:/etc/metron/postgresql-ca.pem:ro
+    networks: [edge]
+    restart: "no"
+    init: true
+    stop_grace_period: 1m
+    logging: &default-logging
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "5"
+
+  api:
+    image: cr.yandex/crp5ukhktlta2pea27an/metron-api:${IMAGE_TAG:?Set IMAGE_TAG in .env}
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_HTTP_PORTS: "8080"
+      ConnectionStrings__Application: ${ConnectionStrings__Application:?Set the runtime connection string in .env}
+      AnalyticsAgent__BaseUrl: ${AnalyticsAgent__BaseUrl:-https://ai.api.cloud.yandex.net/v1}
+      AnalyticsAgent__Model: ${AnalyticsAgent__Model:?Set AnalyticsAgent__Model in .env}
+      AnalyticsAgent__OpenAIApiKey: ${AnalyticsAgent__OpenAIApiKey:-}
+      Identity__SigningKey: ${Identity__SigningKey:-}
+      Identity__AllowedOrigins__0: https://${PUBLIC_HOST:?Set PUBLIC_HOST in .env}
+      ForwardedHeaders__KnownProxies__0: ${CADDY_IP:-172.30.240.10}
+    volumes:
+      - ./yandex-postgresql-ca.pem:/etc/metron/postgresql-ca.pem:ro
+    networks: [edge]
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:8080/api/health/ready"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 1m
+    logging: *default-logging
+
+  caddy:
+    image: cr.yandex/crp5ukhktlta2pea27an/metron-caddy:${IMAGE_TAG:?Set IMAGE_TAG in .env}
+    environment:
+      PUBLIC_HOST: ${PUBLIC_HOST:?Set PUBLIC_HOST in .env}
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "80:80/tcp"
+      - "443:443/tcp"
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      edge:
+        ipv4_address: ${CADDY_IP:-172.30.240.10}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:2019/config/"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 30s
+    logging: *default-logging
+
+networks:
+  edge:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: ${DOCKER_EDGE_SUBNET:-172.30.240.0/24}
+
+volumes:
+  caddy_data:
+  caddy_config:
