@@ -45,12 +45,16 @@
 
 ## Восстановление истории
 
-Оба маршрута требуют тот же Bearer-токен. Значение `limit` по умолчанию равно 50, допустимы значения от 1 до 100.
+Маршруты требуют тот же Bearer-токен. Значение `limit` по умолчанию равно 50, допустимы значения от 1 до 100.
 
 | Запрос | Ответ |
 | --- | --- |
-| `GET /api/analytics-agent/conversations?offset=0&limit=50` | Массив `{conversationId, firstQuestion, updatedAt}` по убыванию времени обновления. |
-| `GET /api/analytics-agent/conversations/{conversationId}?limit=50` | Объект `{conversationId, items}` с последними парами по возрастанию `position`. Чужой или неизвестный диалог возвращает 404. |
+| `GET /api/analytics-agent/conversations?offset=0&limit=50` | Массив `{conversationId, firstQuestion, updatedAt, title}` по убыванию времени обновления. |
+| `GET /api/analytics-agent/conversations/{conversationId}?limit=50` | Объект `{conversationId, items, title}` с последними парами по возрастанию `position`. |
+| `PATCH /api/analytics-agent/conversations/{conversationId}` с телом `{"title":"Новое название"}` | `204 No Content`. Название обрезается по краям и ограничено 120 символами. |
+| `DELETE /api/analytics-agent/conversations/{conversationId}` | `204 No Content`. Диалог скрывается из истории, связанные отчёты остаются доступны. |
+
+`title` равен `null`, если диалог ещё не переименован. Запрос по ID возвращает 404 для чужого, удалённого или неизвестного диалога.
 
 Для предыдущей страницы передайте в `beforePosition` первую позицию уже загруженной страницы. Граница исключается, первая позиция в диалоге равна 1. Ниже показана история диалога после уточняющего вопроса агента.
 

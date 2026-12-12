@@ -123,7 +123,7 @@ export function WorkspacePage() {
           </div>
           <div className={styles.chat} ref={chatRegion} hidden={!chatOpen}>
             <ChatPanel
-              title={workspace.title}
+              title={workspace.conversationTitle ?? workspace.title}
               white={workspace.white}
               messages={workspace.messages}
               isStreaming={workspace.isStreaming}

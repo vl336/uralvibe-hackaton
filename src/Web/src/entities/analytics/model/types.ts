@@ -51,6 +51,7 @@ export const conversationSummarySchema = z.object({
   conversationId: z.string(),
   firstQuestion: z.string(),
   updatedAt: z.string(),
+  title: z.string().nullish(),
 });
 
 export const conversationChartSchema = z.object({
@@ -74,6 +75,7 @@ export const conversationEntrySchema = z.object({
 export const conversationResponseSchema = z.object({
   conversationId: z.string(),
   items: z.array(conversationEntrySchema),
+  title: z.string().nullish(),
 });
 
 export type ChartData = z.infer<typeof chartDataSchema>;

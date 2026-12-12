@@ -44,6 +44,7 @@ export function useWorkspace() {
     () => urlConversationId || crypto.randomUUID(),
   );
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [conversationTitle, setConversationTitle] = useState<string | null>(null);
   const [isStreaming, setIsStreaming] = useState(false);
   const [streamingAnswer, setStreamingAnswer] = useState('');
   const [activeTool, setActiveTool] = useState<string | null>(null);
@@ -134,6 +135,7 @@ export function useWorkspace() {
         const history = await getConversation(targetId, token, { limit: 50, signal });
         if (signal.aborted) return;
         loadedConversationIdRef.current = targetId;
+        setConversationTitle(history.title ?? null);
 
         const restored: ChatMessage[] = [];
         for (const item of history.items) {
@@ -175,6 +177,7 @@ export function useWorkspace() {
         if (signal.aborted) return;
         if (err instanceof ApiError && err.status === 404) {
           setMessages([]);
+          setConversationTitle(null);
         } else {
           setNotice(err instanceof ApiError ? err.message : 'Не удалось загрузить историю диалога.');
         }
@@ -339,6 +342,7 @@ export function useWorkspace() {
       loadedConversationIdRef.current = null;
       setConversationId(urlConversationId);
       setMessages([]);
+      setConversationTitle(null);
       clearResult();
       void loadConversationHistory(urlConversationId, controller.signal);
     }
@@ -374,6 +378,7 @@ export function useWorkspace() {
     loadedConversationIdRef.current = nextId;
     setConversationId(nextId);
     setMessages([]);
+    setConversationTitle(null);
     clearResult();
     const { pathname, search } = latestLocation.current;
     const next = new URLSearchParams({ conversationId: nextId });
@@ -430,6 +435,7 @@ export function useWorkspace() {
   return {
     white,
     conversationId,
+    conversationTitle,
     messages,
     isStreaming,
     streamingAnswer,

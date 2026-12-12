@@ -4,10 +4,12 @@ using HrAssistant.Api.Features.Common.Contracts;
 namespace HrAssistant.Features.AnalyticsAgent.DTOs.Responses;
 
 /// <summary>Диалог в списке пользователя, начиная с недавно обновлённых.</summary>
-public sealed record ConversationSummaryResponse(Guid ConversationId, string FirstQuestion, DateTimeOffset UpdatedAt);
+public sealed record ConversationSummaryResponse(
+    Guid ConversationId, string FirstQuestion, DateTimeOffset UpdatedAt, string? Title);
 
 /// <summary>Страница завершённых реплик в порядке диалога.</summary>
-public sealed record ConversationResponse(Guid ConversationId, IReadOnlyList<ConversationEntryResponse> Items);
+public sealed record ConversationResponse(
+    Guid ConversationId, IReadOnlyList<ConversationEntryResponse> Items, string? Title);
 
 /// <summary>Сохранённая пара вопроса и ответа, включая уточнения агента.</summary>
 public sealed record ConversationEntryResponse(

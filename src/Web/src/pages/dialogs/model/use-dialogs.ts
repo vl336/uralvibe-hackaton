@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
-import { listConversations, type ConversationSummary } from '@/entities/analytics';
+import { deleteConversation, listConversations, renameConversation, type ConversationSummary } from '@/entities/analytics';
 import { useAuth } from '@/features/auth';
 import { ApiError } from '@/shared/api';
 
 const pageSize = 25;
+
+export type DialogChange = { kind: 'rename'; title: string } | { kind: 'delete' };
 
 type Request = { offset: number };
 
@@ -70,6 +72,32 @@ export function useDialogs() {
     return () => controller.abort();
   }, [getAccessToken, request]);
 
+  async function changeDialog(id: string, change: DialogChange) {
+    const token = await getAccessToken();
+    if (!token) throw new ApiError('Сессия истекла. Выполните вход повторно.', { status: 401 });
+
+    if (change.kind === 'rename') {
+      await renameConversation(id, change.title, token);
+      setState((current) => ({
+        ...current,
+        items: current.items.map((item) => item.conversationId === id ? { ...item, title: change.title } : item),
+      }));
+      return;
+    }
+
+    try {
+      await deleteConversation(id, token);
+    } catch (error) {
+      if (!(error instanceof ApiError && error.status === 404)) throw error;
+    }
+
+    setState((current) => ({
+      ...current,
+      items: current.items.filter((item) => item.conversationId !== id),
+      nextOffset: current.nextOffset === null ? null : current.nextOffset - 1,
+    }));
+  }
+
   return {
     items: state.items,
     loading,
@@ -78,6 +106,7 @@ export function useDialogs() {
     loadMore: () => {
       if (!loading && state.nextOffset !== null) setRequest({ offset: state.nextOffset });
     },
-    retry: () => setRequest({ offset: request.offset }),
+    retry: () => setRequest({ offset: state.nextOffset ?? 0 }),
+    changeDialog,
   };
 }

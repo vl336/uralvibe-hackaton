@@ -28,7 +28,7 @@ internal sealed class GetConversationHandler(ConversationRepository conversation
         return new ConversationResponse(conversation.Id,
             conversation.Entries.OrderBy(entry => entry.Position)
                 .Select(entry => ToResponse(entry, reportIds.GetValueOrDefault(entry.ResultId)))
-                .ToArray());
+                .ToArray(), conversation.Title);
     }
 
     private ConversationEntryResponse ToResponse(ConversationEntry entry, string? reportId) =>

@@ -50,4 +50,23 @@ public sealed class AnalyticsAgentController(ISender sender) : ControllerBase
         var conversation = await sender.Send(query, cancellationToken);
         return conversation is null ? NotFound() : Ok(conversation);
     }
+
+    [HttpPatch("conversations/{conversationId:guid}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Rename(
+        Guid conversationId, [FromBody] RenameConversationRequest request, CancellationToken cancellationToken)
+    {
+        var renamed = await sender.Send(new RenameConversationCommand(conversationId, request.Title.Trim()), cancellationToken);
+        return renamed ? NoContent() : NotFound();
+    }
+
+    [HttpDelete("conversations/{conversationId:guid}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Delete(Guid conversationId, CancellationToken cancellationToken)
+    {
+        var deleted = await sender.Send(new DeleteConversationCommand(conversationId), cancellationToken);
+        return deleted ? NoContent() : NotFound();
+    }
 }

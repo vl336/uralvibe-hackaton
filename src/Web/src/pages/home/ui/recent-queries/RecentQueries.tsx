@@ -45,7 +45,7 @@ export function RecentQueries({ themeSearch }: { themeSearch: string }) {
               return (
                 <li key={item.conversationId}>
                   <Link to={{ pathname: '/workspace', search: search.toString() }}>
-                    <span>{item.firstQuestion}</span>
+                    <span>{item.title ?? item.firstQuestion}</span>
                     <time dateTime={item.updatedAt}>{formatUpdatedAt(item.updatedAt)}</time>
                   </Link>
                 </li>

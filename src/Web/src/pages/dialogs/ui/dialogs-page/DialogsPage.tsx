@@ -1,9 +1,12 @@
+import { useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
+import type { ConversationSummary } from '@/entities/analytics';
 import { getUserRoleLabel } from '@/entities/user';
 import { useAuth } from '@/features/auth';
 import { Button } from '@/shared/ui/button/Button';
 import { AppSectionLayout } from '@/widgets/app-section-layout';
-import { useDialogs } from '../../model/use-dialogs';
+import { useDialogs, type DialogChange } from '../../model/use-dialogs';
+import { DialogActionDialog } from '../dialog-action-dialog/DialogActionDialog';
 import { DialogList } from '../dialog-list/DialogList';
 import styles from './DialogsPage.module.css';
 
@@ -13,7 +16,9 @@ export function DialogsPage() {
   const [params] = useSearchParams();
   const white = params.get('theme') === 'white';
   const search = white ? '?theme=white' : '';
-  const { items, loading, error, hasMore, loadMore, retry } = useDialogs();
+  const { items, loading, error, hasMore, loadMore, retry, changeDialog } = useDialogs();
+  const [action, setAction] = useState<{ item: ConversationSummary; kind: DialogChange['kind'] } | null>(null);
+  const newDialogButton = useRef<HTMLButtonElement>(null);
 
   function startDialog() {
     void navigate({ pathname: '/workspace', search, hash: '#workspace-chat' });
@@ -29,9 +34,16 @@ export function DialogsPage() {
       <div className={styles.page}>
         <div className={styles.heading}>
           <h1>Диалоги</h1>
-          <Button size="medium" onClick={startDialog}>+ Новый диалог</Button>
+          <Button ref={newDialogButton} size="medium" onClick={startDialog}>+ Новый диалог</Button>
         </div>
-        {items.length > 0 && <DialogList items={items} themeSearch={search} />}
+        {items.length > 0 && (
+          <DialogList
+            items={items}
+            themeSearch={search}
+            loading={loading}
+            onAction={(item, kind) => setAction({ item, kind })}
+          />
+        )}
         {loading && items.length === 0 && (
           <p className={styles.message} role="status">Загружаем диалоги…</p>
         )}
@@ -41,7 +53,7 @@ export function DialogsPage() {
             <Button size="compact" variant="secondary" onClick={retry}>Повторить</Button>
           </div>
         )}
-        {!loading && !error && items.length === 0 && (
+        {!loading && !error && !hasMore && items.length === 0 && (
           <p className={styles.message}>Здесь появятся диалоги после первого ответа Metron.</p>
         )}
         {hasMore && !error && (
@@ -50,6 +62,17 @@ export function DialogsPage() {
               {loading ? 'Загрузка…' : 'Показать ещё'}
             </Button>
           </div>
+        )}
+        {action && (
+          <DialogActionDialog
+            kind={action.kind}
+            title={action.item.title ?? action.item.firstQuestion}
+            onConfirm={(change) => changeDialog(action.item.conversationId, change)}
+            onClose={() => {
+              if (!document.activeElement?.closest('main button')) newDialogButton.current?.focus();
+              setAction(null);
+            }}
+          />
         )}
       </div>
     </AppSectionLayout>
