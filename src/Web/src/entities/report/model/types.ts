@@ -43,6 +43,41 @@ export const reportCapabilitiesSchema = z.object({
   canViewSql: z.boolean(),
 });
 
+export const reportSummarySchema = z.object({
+  id: z.string(),
+  scope: z.enum(['owned', 'shared']),
+  title: z.string(),
+  author: z.string(),
+  updated: z.string(),
+  updatedAt: z.string(),
+  type: z.enum(['table', 'chart']),
+  view: z.string(),
+  rows: z.number().int(),
+  isFavorite: z.boolean(),
+  shareUrl: z.string(),
+  capabilities: reportCapabilitiesSchema,
+});
+
+export const reportListResponseSchema = z.object({
+  items: z.array(reportSummarySchema),
+  total: z.number().int(),
+  offset: z.number().int(),
+  limit: z.number().int(),
+  authors: z.array(z.string()),
+});
+
+export type ListReportsParams = {
+  scope?: 'owned' | 'shared';
+  query?: string;
+  author?: string;
+  type?: 'all' | 'table' | 'chart';
+  favorites?: 'all' | 'only';
+  period?: 'all' | '7' | '30' | '90';
+  sort?: 'newest' | 'oldest' | 'title' | 'favorites';
+  offset?: number;
+  limit?: number;
+};
+
 export const reportResponseSchema = z.object({
   id: z.string(),
   title: z.string(),
@@ -69,4 +104,6 @@ export type ReportViewConfig = z.infer<typeof reportViewConfigSchema>;
 export type ReportPanel = z.infer<typeof reportPanelSchema>;
 export type ReportSnapshot = z.infer<typeof reportSnapshotSchema>;
 export type ReportCapabilities = z.infer<typeof reportCapabilitiesSchema>;
+export type ReportSummary = z.infer<typeof reportSummarySchema>;
+export type ReportListResponse = z.infer<typeof reportListResponseSchema>;
 export type Report = z.infer<typeof reportResponseSchema>;
