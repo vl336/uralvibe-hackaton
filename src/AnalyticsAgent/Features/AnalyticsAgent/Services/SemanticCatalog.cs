@@ -14,10 +14,15 @@ internal sealed class SemanticCatalog
     public IReadOnlyDictionary<string, JsonObject> Dimensions { get; }
     public IReadOnlyDictionary<string, JsonObject> Metrics { get; }
     private readonly IReadOnlyDictionary<string, JsonObject> rules;
+    private readonly IReadOnlyDictionary<string, string> viewSources;
 
     public SemanticCatalog(IOptions<DatabaseConfig> config)
     {
         var catalog = Load();
+        viewSources = catalog.Fields("entities").Select(entry => entry.Value).OfType<JsonObject>()
+            .Where(table => table["source_entity"] is not null)
+            .ToDictionary(table => table.Text("physical_name"), table => table.Text("source_entity"));
+
         if (config.Value.ViewsOnly)
         {
             SemanticCatalogFilter.KeepSources(catalog, table =>
@@ -41,6 +46,9 @@ internal sealed class SemanticCatalog
             ResolveFilters(metric["filters"]);
         }
     }
+
+    public bool IsViewSource(string view, string table) =>
+        viewSources.TryGetValue(view, out var source) && source == table;
 
     public IEnumerable<JsonObject> RulesFor(string tool, IEnumerable<JsonObject> entries)
     {

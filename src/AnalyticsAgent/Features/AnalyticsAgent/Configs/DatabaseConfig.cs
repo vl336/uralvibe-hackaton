@@ -2,13 +2,9 @@ namespace HrAssistant.Features.AnalyticsAgent.Configs;
 
 public sealed class DatabaseConfig
 {
-    public string SourceId { get; set; } = "hr";
+    public string SourceId { get; set; } = "hr-synthetic";
 
-    public string DatabaseConnectionString { get; set; } = string.Empty;
-
-    public string[] AllowedSchemas { get; set; } = [];
-
-    public bool ViewsOnly { get; set; } = true;
+    public bool ViewsOnly { get; set; }
 
     public int MaxRows { get; set; } = 100;
 

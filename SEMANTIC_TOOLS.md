@@ -2,13 +2,13 @@
 
 `semantic_layer.yaml` содержит пять разделов — `entities`, `relationships`, `dimensions`, `metrics`, `rules`. Файл встраивается в сборку AnalyticsAgent. После правок YAML нужно пересобрать проект. Инструменты читают каталог без подключения к БД. Бэкенд выбирает объекты по точным ID и ссылкам. SQL строит основная LLM.
 
-В YAML типы и примеры выражений относятся к SQLite. Агент адаптирует их к PostgreSQL для выполнения через `query_analytics`. Дата текущего снимка определяется по `MAX(f_hc_month.rep_dt)`.
+Типы и выражения в YAML соответствуют [базе SQLite](data/hr_synthetic.sqlite). Инструмент `query_analytics` выполняет один SELECT в схеме `main`. Допускаются промежуточные расчёты через WITH. Дата текущего снимка определяется по `MAX(f_hc_month.rep_dt)`.
 
 ## Вызовы native tool calling
 
 ```json
 [
-  {"name":"get_sql_instructions","description":"Правила PostgreSQL, разрешённые схемы, названия источников и ID метрик.","parameters":{"type":"object","properties":{},"additionalProperties":false}},
+  {"name":"get_sql_instructions","description":"Правила SQLite, разрешённые схемы, названия источников и ID метрик.","parameters":{"type":"object","properties":{},"additionalProperties":false}},
   {"name":"get_database_schema","description":"Компактный каталог сущностей, связей, измерений, метрик и их обязательных правил.","parameters":{"type":"object","properties":{},"additionalProperties":false}},
   {"name":"get_table_schema","description":"Подробная схема одной таблицы или представления.","parameters":{"type":"object","required":["table_name"],"additionalProperties":false,"properties":{"table_name":{"type":"string","minLength":1}}}},
   {"name":"get_metric","description":"Формула одной метрики, источники, фильтры, допустимые измерения и зависимости.","parameters":{"type":"object","required":["metric_id"],"additionalProperties":false,"properties":{"metric_id":{"type":"string","minLength":1}}}}
@@ -25,7 +25,7 @@
 
 Для каждого источника в SQL, включая JOIN и подзапросы, вызови `get_table_schema` в текущем запросе. Только после первого такого успешного вызова агент получает `query_analytics`. Перед выполнением сервер сверяет имена схем, таблиц и колонок с полученными описаниями.
 
-`AnalyticsAgent:ViewsOnly` — общий фильтр каталога. При `true` сохраняются сущности типа `view` и `view_*` и связанные с ними доступные сведения. Сейчас этому условию соответствует только `v_org_path`. Тип источника берётся из YAML. Права пользователя и фактические разрешения роли PostgreSQL задаются отдельно.
+`AnalyticsAgent:ViewsOnly` — общий фильтр каталога. В API и консоли для синтетических данных задано `false`. При `true` сохраняются сущности типа `view` и `view_*` и связанные с ними доступные сведения. Сейчас этому условию соответствует только `v_org_path`. Тип источника и связь представления с исходной таблицей берутся из YAML. Политика авторизации API действует отдельно.
 
 ### `get_database_schema()`
 
