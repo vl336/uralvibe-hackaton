@@ -4,6 +4,7 @@ import { getUserRoleLabel } from '@/entities/user';
 import { useAuth } from '@/features/auth';
 import grain from '@/shared/styles/page-grain.module.css';
 import { AccountControls, SectionSidebar } from '@/widgets/app-section-layout';
+import { useHeadcount } from '../../model/use-headcount';
 import { HeadcountCard } from '../headcount-card/HeadcountCard';
 import { HomeHeader } from '../home-header/HomeHeader';
 import { QueryComposer } from '../query-composer/QueryComposer';
@@ -16,6 +17,8 @@ export function HomePage() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const [notice, setNotice] = useState('');
+  const headcount = useHeadcount();
+  const dashboard = headcount.status === 'ready' ? headcount.data : null;
   const white = params.get('theme') === 'white';
   const themeSearch = white ? '?theme=white' : '';
   const role = user ? getUserRoleLabel(user.role) : '';
@@ -34,10 +37,12 @@ export function HomePage() {
         </HomeHeader>
         <QueryComposer onSubmit={askQuestion} />
         <RecentQueries themeSearch={themeSearch} />
-        <div className={styles.charts}>
-          <HeadcountCard />
-          <TrendCard />
+        <div className={styles.charts} aria-busy={headcount.status === 'loading'}>
+          <HeadcountCard dashboard={dashboard} />
+          <TrendCard dashboard={dashboard} />
         </div>
+        {headcount.status === 'loading' && <p role="status">Загружаем данные о численности…</p>}
+        {headcount.status === 'error' && <p role="alert">{headcount.message}</p>}
         <div className={styles.notice} role="status">
           {notice && (
             <><span>{notice}</span><button type="button" aria-label="Закрыть уведомление" onClick={() => setNotice('')}>×</button></>

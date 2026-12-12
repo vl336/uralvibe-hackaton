@@ -30,6 +30,7 @@ public static class DependencyInjection
         services.AddSingleton<SqlQueryResultReader>();
         services.AddSingleton<SqlQueryExecutor>();
         services.AddScoped<IAnalyticsQueryRunner, AnalyticsQueryRunner>();
+        services.AddScoped<IHeadcountDashboard, HeadcountDashboardReader>();
         services.AddSingleton<SemanticTools>();
         services.AddSingleton<QueryAnalyticsTool>();
         services.AddSingleton<TypicalAnalyticsTools>();

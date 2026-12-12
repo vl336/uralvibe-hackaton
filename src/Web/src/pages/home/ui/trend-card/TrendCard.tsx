@@ -1,53 +1,74 @@
-import { Area, AreaChart, CartesianGrid, ResponsiveContainer, XAxis, YAxis } from 'recharts';
+import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import type { HeadcountDashboard } from '../../api/headcount';
 import paper from '../../assets/dynamics-paper.png';
 import { HomeSurface } from '../home-surface/HomeSurface';
 import styles from './TrendCard.module.css';
 
-const headcountByMonth = [
-  { month: 'Июл', count: 1084 },
-  { month: 'Авг', count: 1119 },
-  { month: 'Сен', count: 1177 },
-  { month: 'Окт', count: 1183 },
-  { month: 'Ноя', count: 1239 },
-  { month: 'Дек', count: 1284 },
-];
+const countFormat = new Intl.NumberFormat('ru-RU');
+const monthFormat = new Intl.DateTimeFormat('ru-RU', { month: 'short', timeZone: 'UTC' });
+const periodFormat = new Intl.DateTimeFormat('ru-RU', { month: 'short', year: 'numeric', timeZone: 'UTC' });
+const changeFormat = new Intl.NumberFormat('ru-RU', {
+  style: 'percent', signDisplay: 'exceptZero', maximumFractionDigits: 1,
+});
 
-export function TrendCard() {
+export function TrendCard({ dashboard }: { dashboard: HeadcountDashboard | null }) {
+  const months = dashboard?.months ?? [];
+  const first = months[0];
+  const latest = months.at(-1);
+  const previousDate = latest ? new Date(latest.date.slice(0, 7) + '-01') : null;
+  previousDate?.setUTCMonth(previousDate.getUTCMonth() - 3);
+  const previousMonth = previousDate?.toISOString().slice(0, 7);
+  const previous = months.find(({ date }) => date.slice(0, 7) === previousMonth);
+  const change = latest && previous?.count ? (latest.count - previous.count) / previous.count : null;
+
   return (
     <HomeSurface id="trend-title" className={styles.card} paper={paper}>
       <header className={styles.header}>
         <h2 id="trend-title">Динамика численности</h2>
-        <p>Пример за 6 месяцев</p>
+        {first && latest && <p>{periodFormat.formatRange(new Date(first.date), new Date(latest.date))}</p>}
       </header>
-      <div className={styles.metric}><strong>1 284</strong><span>+5,2% к прошлому кварталу</span></div>
-      <div className={styles.plot} role="img" aria-label="Пример роста численности с июля по декабрь, с 1 084 до 1 284 сотрудников">
-        <ResponsiveContainer width="100%" height="100%">
-          <AreaChart data={headcountByMonth} baseValue={1080} margin={{ top: 20, right: 18, bottom: 5, left: 46 }} accessibilityLayer={false}>
-            <CartesianGrid vertical={false} stroke="var(--border-default)" />
-            <XAxis
-              dataKey="month"
-              height={24}
-              tickMargin={7}
-              tick={{ fill: 'var(--text-secondary)', fontSize: 12 }}
-              interval={0}
-              axisLine={false}
-              tickLine={false}
-              padding={{ left: 4, right: 4 }}
-            />
-            <YAxis domain={[1080, 1290]} ticks={[1080, 1150, 1220, 1290]} hide />
-            <Area
-              type="linear"
-              dataKey="count"
-              fill="var(--accent-primary)"
-              fillOpacity={0.10}
-              stroke="var(--accent-primary)"
-              strokeWidth={2.5}
-              dot={{ r: 4, fill: 'var(--surface-card)', strokeWidth: 2 }}
-              isAnimationActive={false}
-            />
-          </AreaChart>
-        </ResponsiveContainer>
-      </div>
+      {latest && (
+        <>
+          <div className={styles.metric}>
+            <strong>{countFormat.format(latest.count)}</strong>
+            {change !== null && <span>{changeFormat.format(change)} за 3 месяца</span>}
+          </div>
+          <div className={styles.plot} role="img" aria-label={months.map(({ date, count }) =>
+            `${periodFormat.format(new Date(date))} — ${countFormat.format(count)} чел.`).join(', ')}>
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={months} baseValue="dataMin" margin={{ top: 20, right: 18, bottom: 5, left: 46 }} accessibilityLayer={false}>
+                <CartesianGrid vertical={false} stroke="var(--border-default)" />
+                <XAxis
+                  dataKey="date"
+                  tickFormatter={(date: string) => monthFormat.format(new Date(date))}
+                  height={24}
+                  tickMargin={7}
+                  tick={{ fill: 'var(--text-secondary)', fontSize: 12 }}
+                  interval={0}
+                  axisLine={false}
+                  tickLine={false}
+                  padding={{ left: 4, right: 4 }}
+                />
+                <YAxis domain={['auto', 'auto']} hide />
+                <Tooltip
+                  labelFormatter={(date) => periodFormat.format(new Date(String(date)))}
+                  formatter={(value) => [countFormat.format(Number(value)), 'Численность']}
+                />
+                <Area
+                  type="linear"
+                  dataKey="count"
+                  fill="var(--accent-primary)"
+                  fillOpacity={0.10}
+                  stroke="var(--accent-primary)"
+                  strokeWidth={2.5}
+                  dot={{ r: 4, fill: 'var(--surface-card)', strokeWidth: 2 }}
+                  isAnimationActive={false}
+                />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
+        </>
+      )}
     </HomeSurface>
   );
 }
