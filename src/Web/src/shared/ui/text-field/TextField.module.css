@@ -51,3 +51,10 @@
   color: var(--text-secondary);
   opacity: 1;
 }
+
+.error {
+  margin: 0;
+  color: var(--accent-primary);
+  font: 400 13px/1.35 var(--font-ui);
+  overflow-wrap: anywhere;
+}

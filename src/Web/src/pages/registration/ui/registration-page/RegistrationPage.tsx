@@ -1,4 +1,12 @@
-import { useRef, useState } from 'react';
+import { useState, type FormEvent } from 'react';
+import { useNavigate } from 'react-router';
+import {
+  mapAuthApiError,
+  useAuth,
+  validateRegisterInput,
+  type AuthFieldName,
+  type AuthFormErrors,
+} from '@/features/auth';
 import { Button } from '@/shared/ui/button/Button';
 import { Checkbox } from '@/shared/ui/checkbox/Checkbox';
 import { Icon } from '@/shared/ui/icon/Icon';
@@ -7,31 +15,79 @@ import { TextLink } from '@/shared/ui/text-link/TextLink';
 import { AuthLayout } from '@/widgets/auth-layout';
 import styles from './RegistrationPage.module.css';
 
-export function RegistrationPage({ loginHref }: { loginHref: string }) {
-  const [submitted, setSubmitted] = useState(false);
-  const confirmationRef = useRef<HTMLInputElement>(null);
+export function RegistrationPage({
+  loginHref,
+  successHref,
+}: {
+  loginHref: string;
+  successHref: string;
+}) {
+  const { register } = useAuth();
+  const navigate = useNavigate();
+  const [errors, setErrors] = useState<AuthFormErrors>({});
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  function clearPasswordError() {
-    confirmationRef.current?.setCustomValidity('');
+  function clearFieldError(field: AuthFieldName) {
+    setErrors((prev) => {
+      if (!prev.form && !prev.fields?.[field]) {
+        return prev;
+      }
+      const nextFields = prev.fields ? { ...prev.fields } : undefined;
+      if (nextFields) {
+        delete nextFields[field];
+      }
+      return {
+        fields: nextFields && Object.keys(nextFields).length > 0 ? nextFields : undefined,
+      };
+    });
+  }
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (isSubmitting) return;
+
+    const formData = new FormData(event.currentTarget);
+    const name = String(formData.get('name') ?? '');
+    const email = String(formData.get('email') ?? '');
+    const password = String(formData.get('password') ?? '');
+    const passwordConfirmation = String(formData.get('passwordConfirmation') ?? '');
+    const consent = formData.get('consent') === 'on';
+
+    const validationErrors = validateRegisterInput({
+      name,
+      email,
+      password,
+      passwordConfirmation,
+      consent,
+    });
+    if (validationErrors) {
+      setErrors(validationErrors);
+      return;
+    }
+
+    setErrors({});
+    setIsSubmitting(true);
+    try {
+      const result = await register({ name, email, password });
+      if (result.autoLoggedIn) {
+        navigate(successHref, { replace: true });
+      } else {
+        navigate(loginHref, {
+          replace: true,
+          state: { notice: 'Аккаунт создан. Войдите с указанными данными.' },
+        });
+      }
+    } catch (error) {
+      setErrors(mapAuthApiError(error));
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   return (
     <AuthLayout
       title="Создание аккаунта"
-      onSubmit={(event) => {
-        event.preventDefault();
-        const fields = new FormData(event.currentTarget);
-        const confirmation = confirmationRef.current;
-        if (!confirmation) {
-          return;
-        }
-
-        const passwordsMatch = fields.get('password') === confirmation.value;
-        confirmation.setCustomValidity(passwordsMatch ? '' : 'Пароли должны совпадать.');
-        if (confirmation.reportValidity()) {
-          setSubmitted(true);
-        }
-      }}
+      onSubmit={handleSubmit}
       fields={
         <>
           <TextField
@@ -40,6 +96,9 @@ export function RegistrationPage({ loginHref }: { loginHref: string }) {
             name="name"
             autoComplete="name"
             leadingIcon={<Icon name="user" />}
+            disabled={isSubmitting}
+            error={errors.fields?.name}
+            onChange={() => clearFieldError('name')}
             required
           />
           <TextField
@@ -49,28 +108,37 @@ export function RegistrationPage({ loginHref }: { loginHref: string }) {
             type="email"
             autoComplete="email"
             leadingIcon={<Icon name="mail" />}
+            disabled={isSubmitting}
+            error={errors.fields?.email}
+            onChange={() => clearFieldError('email')}
             required
           />
           <TextField
             label="Пароль"
-            placeholder="Введите пароль"
+            placeholder="Минимум 12 символов"
             name="password"
             type="password"
             autoComplete="new-password"
             leadingIcon={<Icon name="lock" />}
-            onChange={clearPasswordError}
+            disabled={isSubmitting}
+            error={errors.fields?.password}
+            onChange={() => {
+              clearFieldError('password');
+              clearFieldError('passwordConfirmation');
+            }}
             passwordToggle
             required
           />
           <TextField
-            ref={confirmationRef}
             label="Повторите пароль"
             placeholder="Повторите пароль"
             name="passwordConfirmation"
             type="password"
             autoComplete="new-password"
             leadingIcon={<Icon name="lock" />}
-            onChange={clearPasswordError}
+            disabled={isSubmitting}
+            error={errors.fields?.passwordConfirmation}
+            onChange={() => clearFieldError('passwordConfirmation')}
             passwordToggle
             required
           />
@@ -83,15 +151,32 @@ export function RegistrationPage({ loginHref }: { loginHref: string }) {
         </>
       }
     >
-      <Checkbox className={styles.consent} name="consent" required>
+      <Checkbox
+        className={styles.consent}
+        name="consent"
+        disabled={isSubmitting}
+        onChange={() => clearFieldError('consent')}
+        required
+      >
         <span>
           Я принимаю <u>пользовательское соглашение</u>
           <br />
           и <u>политику конфиденциальности</u>
         </span>
       </Checkbox>
-      <Button type="submit" fullWidth>Создать аккаунт</Button>
-      {submitted && <output>Регистрация станет доступна после подключения сервера авторизации.</output>}
+      {errors.fields?.consent && (
+        <p className={styles.message} role="alert">
+          {errors.fields.consent}
+        </p>
+      )}
+      <Button type="submit" fullWidth disabled={isSubmitting}>
+        {isSubmitting ? 'Создание аккаунта…' : 'Создать аккаунт'}
+      </Button>
+      {errors.form && (
+        <p className={styles.message} role="alert">
+          {errors.form}
+        </p>
+      )}
     </AuthLayout>
   );
 }
