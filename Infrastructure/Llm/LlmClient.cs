@@ -24,7 +24,7 @@ internal sealed class LlmClient(ChatClient? chatClient, string model, int maxOut
         if (chatClient is null)
         {
             throw new AgentException(
-                "Не настроен ключ OpenAI. Задайте переменную окружения OPENAI_API_KEY.");
+                "Не настроен ключ OpenAI. Укажите AnalyticsAgent:OpenAIApiKey в конфигурации API.");
         }
 
         if (maxOutputTokens is < 100 or > 8_000)
