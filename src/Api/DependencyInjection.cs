@@ -1,6 +1,7 @@
 using HrAssistant.Api.Features.Common.Services;
 using HrAssistant.Data.Contexts;
 using HrAssistant.Features.AnalyticsAgent;
+using HrAssistant.Features.Reports;
 using Microsoft.EntityFrameworkCore;
 
 namespace HrAssistant.Api;
@@ -14,6 +15,7 @@ internal static class DependencyInjection
         services.AddDbContext<HrAssistantDbContext>(options => options.UseNpgsql(applicationDb));
         services.AddScoped<LocalWorkspace>();
         services.AddAgentChat();
+        services.AddReports();
         return services.AddAnalyticsAgent("AnalyticsAgent", "Langfuse");
     }
 }
