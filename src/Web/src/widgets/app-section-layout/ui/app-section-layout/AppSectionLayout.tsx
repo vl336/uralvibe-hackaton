@@ -5,7 +5,7 @@ import { SectionToolbar } from '../section-toolbar/SectionToolbar';
 import styles from './AppSectionLayout.module.css';
 
 type Props = {
-  section: 'reports' | 'settings';
+  section: 'reports' | 'usage' | 'settings';
   breadcrumb: string;
   white: boolean;
   role: string;

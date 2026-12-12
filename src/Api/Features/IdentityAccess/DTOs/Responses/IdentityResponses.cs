@@ -11,4 +11,5 @@ public sealed record CurrentUserResponse(
     string Role,
     IReadOnlyList<string> Permissions,
     bool AllOrganizations,
-    IReadOnlyList<OrganizationScopeResponse> OrganizationScopes);
+    IReadOnlyList<OrganizationScopeResponse> OrganizationScopes,
+    bool CanViewUsage);

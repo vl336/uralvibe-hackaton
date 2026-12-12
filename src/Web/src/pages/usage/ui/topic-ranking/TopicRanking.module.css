@@ -1,0 +1,37 @@
+.topics {
+  display: grid;
+  gap: 17px;
+  margin: 22px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.topics:has(li:nth-child(7)) { gap: 10px; }
+
+.topics li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 4.5em;
+  align-items: baseline;
+  gap: 7px 8px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.topics strong { font-weight: 600; }
+.share { text-align: end; color: var(--chart-muted); font-size: var(--chart-label-size); }
+
+.track {
+  grid-column: 1 / -1;
+  display: flex;
+  block-size: 10px;
+  border-radius: var(--chart-bar-radius);
+  background: color-mix(in srgb, var(--chart-series-01) 10%, transparent);
+  overflow: hidden;
+}
+
+.track span {
+  background: var(--chart-series-01);
+  border-radius: inherit;
+}
+
+.empty { padding: 36px 0; }

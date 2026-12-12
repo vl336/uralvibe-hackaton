@@ -101,6 +101,11 @@ export function HomePage() {
           Metron
         </Link>
         <div className={styles.userBar}>
+          {user?.canViewUsage && (
+            <Link className={styles.historyLink} to={white ? '/usage?theme=white' : '/usage'}>
+              Статистика
+            </Link>
+          )}
           {user && (
             <span className={styles.userMeta}>
               <span className={styles.userName}>{user.name}</span> · {user.role}

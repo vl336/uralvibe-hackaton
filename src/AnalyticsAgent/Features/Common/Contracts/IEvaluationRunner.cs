@@ -40,6 +40,8 @@ public sealed record EvaluationResult(
     public IReadOnlyList<string> ExecutedSql { get; init; } = [];
     public int ExecutedSqlCount => ExecutedSql.Count;
     public JudgeVerdict? JudgeVerdict { get; init; }
+    public long AnswerDurationMs { get; init; }
+    public ModelUsage? Usage { get; init; }
 }
 
 public enum EvaluationStatus { Passed, Failed, Error }

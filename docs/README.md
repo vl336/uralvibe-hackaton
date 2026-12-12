@@ -7,6 +7,7 @@
 - [План фронтенда и границы FSD](web/architecture.md)
 - [Текущий HTTP/SSE-контракт](web/integration.md)
 - [Каталог отчётов и избранное](engineering/report-catalog.md)
+- [Использование ассистента и оценка ответов](engineering/usage-dashboard.md)
 - [Оценка агента на открытом наборе](engineering/evaluations.md)
 - [Правила репозитория](../AGENTS.md) и [правила фронтенда](../src/Web/AGENTS.md)
 

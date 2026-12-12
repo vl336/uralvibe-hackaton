@@ -15,17 +15,29 @@ internal sealed class AgentSseStream(ILogger<AgentSseStream> logger)
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         await using var stream = updates.GetAsyncEnumerator(cancellationToken);
-        while (!cancellationToken.IsCancellationRequested)
+        var terminal = false;
+        try
         {
-            if (await ReadNextAsync(stream, save, fail, cancellationToken) is not { } item)
+            while (!cancellationToken.IsCancellationRequested)
             {
-                yield break;
-            }
+                if (await ReadNextAsync(stream, save, fail, cancellationToken) is not { } item)
+                {
+                    yield break;
+                }
 
-            yield return item;
-            if (item.EventType is "completed" or "error")
+                terminal = item.EventType is "completed" or "error";
+                yield return item;
+                if (terminal)
+                {
+                    yield break;
+                }
+            }
+        }
+        finally
+        {
+            if (!terminal)
             {
-                yield break;
+                await RecordTerminationAsync(fail, "cancelled", null);
             }
         }
     }
@@ -49,7 +61,6 @@ internal sealed class AgentSseStream(ILogger<AgentSseStream> logger)
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            await RecordTerminationAsync("cancelled", null);
             return null;
         }
         catch (OperationCanceledException)
@@ -68,21 +79,22 @@ internal sealed class AgentSseStream(ILogger<AgentSseStream> logger)
 
         async Task<SseItem<object>> FailedAsync(int statusCode, string message)
         {
-            await RecordTerminationAsync("failed", message);
+            await RecordTerminationAsync(fail, "failed", message);
             return Error(statusCode, message);
         }
+    }
 
-        async Task RecordTerminationAsync(string status, string? message)
+    private async Task RecordTerminationAsync(
+        Func<string, string?, CancellationToken, Task> fail, string status, string? message)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        try
         {
-            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-            try
-            {
-                await fail(status, message, timeout.Token);
-            }
-            catch (Exception exception)
-            {
-                logger.LogError(exception, "Не удалось сохранить статус запуска аналитики.");
-            }
+            await fail(status, message, timeout.Token);
+        }
+        catch (Exception exception)
+        {
+            logger.LogError(exception, "Не удалось сохранить статус запуска аналитики.");
         }
     }
 
