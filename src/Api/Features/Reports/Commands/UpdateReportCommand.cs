@@ -60,7 +60,7 @@ internal sealed class UpdateReportHandler(
             report.ViewConfig = JsonSerializer.Serialize(newViewConfig, JsonOptions);
         }
 
-        await reports.SaveAsync(report, timeProvider.GetUtcNow(), cancellationToken);
+        await reports.ApplyResultAndSaveAsync(report, command.Request.ResultId, timeProvider.GetUtcNow(), cancellationToken);
         return GetReportHandler.MapReport(report, evaluation.Capabilities);
     }
 }
