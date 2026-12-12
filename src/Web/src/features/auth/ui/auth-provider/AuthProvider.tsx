@@ -7,6 +7,7 @@ import {
   type ReactNode,
 } from 'react';
 import { getCurrentUser, type User } from '@/entities/user';
+import { ApiError } from '@/shared/api';
 import {
   loginRequest,
   logoutRequest,
@@ -67,16 +68,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           if (epoch !== sessionEpochRef.current) {
             return;
           }
-          const currentUser = await getCurrentUser(next.accessToken);
-          if (epoch !== sessionEpochRef.current) {
-            return;
-          }
           tokenRef.current = {
             value: next.accessToken,
             expiresAt: Date.now() + next.expiresIn * 1000,
           };
-          setUser(currentUser);
           scheduleRefresh(next.expiresIn, epoch);
+          try {
+            const currentUser = await getCurrentUser(next.accessToken);
+            if (epoch === sessionEpochRef.current) {
+              setUser(currentUser);
+            }
+          } catch (err) {
+            if (err instanceof ApiError && (err.status === 401 || err.status === 403)
+              && epoch === sessionEpochRef.current) {
+              clearSession();
+            }
+          }
         } catch {
           if (epoch === sessionEpochRef.current) {
             clearSession();
@@ -143,12 +150,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (epoch !== sessionEpochRef.current) {
         return null;
       }
-      const currentUser = await getCurrentUser(next.accessToken);
-      if (epoch !== sessionEpochRef.current) {
-        return null;
+      const token = applyTokens(next, epoch);
+      try {
+        const currentUser = await getCurrentUser(next.accessToken);
+        if (epoch === sessionEpochRef.current) {
+          setUser(currentUser);
+        }
+      } catch (err) {
+        if (err instanceof ApiError && (err.status === 401 || err.status === 403)
+          && epoch === sessionEpochRef.current) {
+          clearSession();
+          return null;
+        }
       }
-      setUser(currentUser);
-      return applyTokens(next, epoch);
+      return token;
     } catch {
       if (epoch === sessionEpochRef.current) {
         clearSession();

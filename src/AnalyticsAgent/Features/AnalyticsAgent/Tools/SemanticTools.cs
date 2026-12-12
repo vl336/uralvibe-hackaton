@@ -60,10 +60,10 @@ internal sealed class SemanticTools(SemanticCatalog catalog)
                 }
             }
         }
-        if (!context.Access.AllOrganizations && table.Text("physical_name") == "v_org_path")
+        if (!context.Access.AllOrganizations && physicalName == "v_org_path")
         {
-            columns.Fields("ent_name").Remove("aliases");
-            columns.Fields("div_name").Remove("allowed_values");
+            if (columns["ent_name"] is JsonObject entName) entName.Remove("aliases");
+            if (columns["div_name"] is JsonObject divName) divName.Remove("allowed_values");
         }
 
         visible["columns"] = columns;
@@ -91,7 +91,10 @@ internal sealed class SemanticTools(SemanticCatalog catalog)
                 catalog.Metrics.Keys.Where(id => AnalyticsPlanValidator.AllowsMetric(context.Access, id)));
         }
 
-        var dependencies = metric.Values("metric_dependencies").Select(id => catalog.Metrics[id]).ToArray();
+        var dependencies = metric.Values("metric_dependencies")
+            .Where(id => AnalyticsPlanValidator.AllowsMetric(context.Access, id) && catalog.Metrics.ContainsKey(id))
+            .Select(id => catalog.Metrics[id])
+            .ToArray();
         return new ToolExecutionResult(new
         {
             metric = MetricDetails(metric),

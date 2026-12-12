@@ -38,7 +38,7 @@ function parseScopesInput(input: string, includeChildren: boolean): Organization
     .map((part) => part.trim())
     .filter(Boolean);
   const ids = Array.from(new Set(tokens.map((token) => Number(token))));
-  if (ids.some((id) => !Number.isInteger(id) || id <= 0)) {
+  if (ids.some((id) => !Number.isInteger(id) || id <= 0 || id > 2_147_483_647)) {
     throw new Error('Укажите положительные числовые ID подразделений через запятую.');
   }
   return ids.map((organizationUnitId) => ({ organizationUnitId, includeChildren }));
