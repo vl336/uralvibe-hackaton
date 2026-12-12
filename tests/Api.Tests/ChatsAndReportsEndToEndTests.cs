@@ -451,6 +451,7 @@ public sealed partial class ChatsAndReportsEndToEndTests : IAsyncLifetime
     private sealed class FakeAiAgent : IAiAgent
     {
         public IReadOnlyList<ConversationTurn> LastHistory { get; private set; } = [];
+        public string? RefreshPlan { get; set; }
 
         public Task<AiAgentResult> AskAsync(string question, IReadOnlyList<ConversationTurn> history, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
@@ -495,7 +496,10 @@ public sealed partial class ChatsAndReportsEndToEndTests : IAsyncLifetime
                 "ds_2",
                 "hr",
                 "SELECT rep_dt AS month, SUM(hc) AS headcount FROM v_hc GROUP BY rep_dt",
-                new HashSet<string>(["headcount"]));
+                new HashSet<string>(["headcount"]))
+            {
+                RefreshPlan = RefreshPlan
+            };
 
             var answer = """
                 Численность ТМК в январе 2025 года составила 1240 чел.
