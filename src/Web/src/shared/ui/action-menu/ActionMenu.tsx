@@ -15,6 +15,7 @@ type ActionMenuProps = {
     hint?: string;
     disabled?: boolean;
     selected?: boolean;
+    checked?: boolean;
     onSelect: () => void;
   }[];
 };
@@ -56,23 +57,31 @@ export function ActionMenu({ label, compact, items, triggerContent, triggerClass
         role="group"
         aria-label={label}
       >
-        {items.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            className={styles.item}
-            disabled={item.disabled}
-            aria-pressed={item.selected}
-            onClick={() => {
-              panel.current?.hidePopover();
-              trigger.current?.focus();
-              item.onSelect();
-            }}
-          >
-            {item.label}
-            {item.hint && <span className={styles.hint}>{item.hint}</span>}
-          </button>
-        ))}
+        {items.map((item) => {
+          const isSwitch = item.checked !== undefined;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              className={styles.item}
+              disabled={item.disabled}
+              role={isSwitch ? 'switch' : undefined}
+              aria-checked={item.checked}
+              aria-pressed={isSwitch ? undefined : item.selected}
+              onClick={() => {
+                if (!isSwitch) {
+                  panel.current?.hidePopover();
+                  trigger.current?.focus();
+                }
+                item.onSelect();
+              }}
+            >
+              {item.label}
+              {item.hint && <span className={styles.hint}>{item.hint}</span>}
+              {isSwitch && <span className={styles.switchTrack} aria-hidden="true" />}
+            </button>
+          );
+        })}
       </div>
     </>
   );

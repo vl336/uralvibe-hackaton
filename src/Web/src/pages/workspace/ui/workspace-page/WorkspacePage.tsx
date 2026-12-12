@@ -203,7 +203,6 @@ export function WorkspacePage() {
             onSelect={(id) => {
               const themeParam = workspace.white ? '&theme=white' : '';
               void navigate(`/workspace?conversationId=${encodeURIComponent(id)}${themeParam}`);
-              closeHistory(false);
               openChat();
             }}
           />

@@ -1,6 +1,5 @@
 .wrapper {
   display: grid;
-  gap: 8px;
   inline-size: 100%;
 }
 
@@ -71,6 +70,12 @@
 }
 
 .error {
+  margin-block-start: 8px;
   font-size: 12px;
   color: var(--text-secondary);
+}
+
+@media (max-width: 480px) {
+  .composer { gap: 7px; padding-inline: 8px; }
+  .input { font-size: 16px; }
 }

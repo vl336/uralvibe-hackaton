@@ -10,11 +10,12 @@ import styles from './AccountControls.module.css';
 
 type Props = {
   white: boolean;
+  initials?: string;
   onNotifications: () => void;
   items: ComponentProps<typeof ActionMenu>['items'];
 };
 
-export function AccountControls({ white, onNotifications, items }: Props) {
+export function AccountControls({ white, initials = 'АВ', onNotifications, items }: Props) {
   return (
     <div className={styles.controls}>
       <button type="button" className={styles.notifications} aria-label="Уведомления" onClick={onNotifications}>
@@ -29,7 +30,7 @@ export function AccountControls({ white, onNotifications, items }: Props) {
           <>
             <span className={styles.avatar}>
               <img alt="" src={white ? avatarWhite : avatarPaper} />
-              <span aria-hidden="true">АВ</span>
+              <span aria-hidden="true">{initials}</span>
             </span>
             <img alt="" src={chevron} />
           </>

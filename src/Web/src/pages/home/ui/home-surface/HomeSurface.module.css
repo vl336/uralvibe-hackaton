@@ -1,0 +1,28 @@
+.surface {
+  position: relative;
+  isolation: isolate;
+  min-inline-size: 0;
+  border-radius: 9px;
+}
+
+.surface:where([data-theme='white'] *) {
+  background: var(--surface-card);
+  box-shadow: inset 0 0 0 1px var(--border-card);
+}
+
+.paper {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  overflow: clip;
+  opacity: var(--appearance-paper-grain);
+  pointer-events: none;
+}
+
+.paper img {
+  position: absolute;
+  inset: -2% -1.65%;
+  display: block;
+  inline-size: 103.3%;
+  block-size: 106%;
+}
