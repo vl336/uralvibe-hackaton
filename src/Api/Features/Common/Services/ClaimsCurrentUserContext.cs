@@ -1,7 +1,6 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using HrAssistant.Api.Features.Common.Interfaces;
-using HrAssistant.Data.Entities;
 
 namespace HrAssistant.Api.Features.Common.Services;
 
@@ -33,23 +32,5 @@ internal sealed class ClaimsCurrentUserContext(IHttpContextAccessor httpContextA
         httpContextAccessor.HttpContext?.User.FindFirstValue(ClaimTypes.Role)
         ?? string.Empty;
 
-    public bool CanViewSql
-    {
-        get
-        {
-            var principal = httpContextAccessor.HttpContext?.User;
-            if (principal?.Identity is not { IsAuthenticated: true })
-            {
-                return false;
-            }
-
-            if (principal.FindFirstValue("sql:read") is { } sqlClaim
-                && bool.TryParse(sqlClaim, out var allowed))
-            {
-                return allowed;
-            }
-
-            return principal.IsInRole(UserAccount.UserRole) || principal.IsInRole(UserAccount.AdminRole);
-        }
-    }
+    public bool CanViewSql => Role == "HR";
 }
