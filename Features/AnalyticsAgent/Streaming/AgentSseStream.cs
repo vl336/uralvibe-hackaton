@@ -65,7 +65,8 @@ public sealed class AgentSseStream(ILogger<AgentSseStream> logger)
         AgentStreamCompleted completed => new(new
         {
             answer = ChartAnswerFormatter.EmbedData(completed.Result.Answer, completed.Result.DataSets),
-            needsClarification = completed.Result.NeedsClarification
+            needsClarification = completed.Result.NeedsClarification,
+            executedSql = completed.Result.ExecutedSql
         }, "completed"),
         _ => throw new InvalidOperationException("Неизвестное событие аналитического агента.")
     };

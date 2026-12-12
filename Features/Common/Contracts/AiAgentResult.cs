@@ -6,7 +6,10 @@ public sealed record AiAgentResult(
     string Answer,
     bool NeedsClarification,
     string Model,
-    IReadOnlyList<QueryDataSet> DataSets);
+    IReadOnlyList<QueryDataSet> DataSets)
+{
+    public IReadOnlyList<string> ExecutedSql { get; init; } = [];
+}
 
 public sealed record QueryDataSet(
     string Name,

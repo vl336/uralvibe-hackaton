@@ -22,6 +22,11 @@ internal sealed class QueryAnalyticsTool(SqlQueryExecutor queryExecutor)
         }
 
         var queryResult = await queryExecutor.ExecuteAsync(sql, schema, cancellationToken);
+        if (queryResult.ExecutedSql is { } executedSql)
+        {
+            context.ExecutedSql.Add(executedSql);
+        }
+
         if (queryResult.DataSet is not { } dataSet)
         {
             return ToolExecutionResult.Failure(queryResult.Error ?? "Запрос не вернул набор данных.");

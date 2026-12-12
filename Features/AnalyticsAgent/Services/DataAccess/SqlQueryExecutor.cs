@@ -48,7 +48,8 @@ internal sealed class SqlQueryExecutor(
                 CommandTimeout = config.CommandTimeoutSeconds
             };
             await using var reader = await command.ExecuteReaderAsync(cancellationToken);
-            return await resultReader.ReadAsync(reader, cancellationToken);
+            var result = await resultReader.ReadAsync(reader, cancellationToken);
+            return result with { ExecutedSql = safeSql };
         }
         catch (PostgresException exception) when (exception.SqlState == PostgresErrorCodes.QueryCanceled)
         {
