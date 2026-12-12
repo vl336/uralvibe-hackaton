@@ -1,15 +1,17 @@
-using HrAssistant.Features.AnalyticsAgent;
+using HrAssistant.Api.Features.Common.Contracts;
+using HrAssistant.Features.AnalyticsAgent.Repositories;
+using HrAssistant.Features.AnalyticsAgent.Services;
 using HrAssistant.Features.AnalyticsAgent.Streaming;
 
-namespace HrAssistant.Api;
+namespace HrAssistant.Features.AnalyticsAgent;
 
 internal static class DependencyInjection
 {
-    internal static IServiceCollection AddApiFeatures(
-        this IServiceCollection services)
+    public static IServiceCollection AddAgentChat(this IServiceCollection services)
     {
-        services.AddMediatR(config => config.RegisterServicesFromAssembly(typeof(DependencyInjection).Assembly));
-        services.AddSingleton<AgentSseStream>();
-        return services.AddAnalyticsAgent("AnalyticsAgent", "Langfuse");
+        services.AddScoped<AnalyticsResultRepository>();
+        services.AddScoped<IResultChartReader>(sp => sp.GetRequiredService<AnalyticsResultRepository>());
+        services.AddScoped<AnalyticsResultService>();
+        return services.AddScoped<AgentSseStream>();
     }
 }

@@ -1,12 +1,12 @@
 using System.Net.ServerSentEvents;
 using System.Runtime.CompilerServices;
-using HrAssistant.Features.AnalyticsAgent.Helpers;
+using HrAssistant.Features.AnalyticsAgent.Services;
 using HrAssistant.Features.Common.Contracts;
 using HrAssistant.Features.Common.Exceptions;
 
 namespace HrAssistant.Features.AnalyticsAgent.Streaming;
 
-public sealed class AgentSseStream(ILogger<AgentSseStream> logger)
+internal sealed class AgentSseStream(ILogger<AgentSseStream> logger, AnalyticsResultService results)
 {
     public async IAsyncEnumerable<SseItem<object>> ReadAsync(
         IAsyncEnumerable<AgentStreamEvent> updates,
@@ -35,7 +35,7 @@ public sealed class AgentSseStream(ILogger<AgentSseStream> logger)
         try
         {
             return await stream.MoveNextAsync()
-                ? FormatEvent(stream.Current)
+                ? await FormatEventAsync(stream.Current, cancellationToken)
                 : Error(StatusCodes.Status502BadGateway, "Поток агента завершился без результата.");
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -57,17 +57,16 @@ public sealed class AgentSseStream(ILogger<AgentSseStream> logger)
         }
     }
 
-    private static SseItem<object> FormatEvent(AgentStreamEvent update) => update switch
+    private async ValueTask<SseItem<object>> FormatEventAsync(
+        AgentStreamEvent update,
+        CancellationToken cancellationToken) => update switch
     {
         AgentTextDelta delta => new(new { text = delta.Text, round = delta.Round }, "text_delta"),
         AgentToolStarted tool => new(new { id = tool.Id, name = tool.Name }, "tool_started"),
         AgentToolCompleted tool => new(new { id = tool.Id, name = tool.Name, succeeded = tool.Succeeded }, "tool_completed"),
-        AgentStreamCompleted completed => new(new
-        {
-            answer = ChartAnswerFormatter.EmbedData(completed.Result.Answer, completed.Result.DataSets),
-            needsClarification = completed.Result.NeedsClarification,
-            executedSql = completed.Result.ExecutedSql
-        }, "completed"),
+        AgentStreamCompleted completed => new(
+            await results.SaveAsync(completed.Result, cancellationToken),
+            "completed"),
         _ => throw new InvalidOperationException("Неизвестное событие аналитического агента.")
     };
 

@@ -49,9 +49,8 @@ internal sealed class SemanticTools(SemanticCatalog catalog, IOptions<DatabaseCo
             return Unknown("unknown_table", table_name, catalog.Tables.Keys);
         }
 
-        var physicalName = table.Text("physical_name");
-        context.Schema.Include(config.Value.AllowedSchemas, physicalName, table.Fields("columns").Select(c => c.Key));
-        var prefix = physicalName + ".";
+        context.Schema.Include(config.Value.AllowedSchemas, table);
+        var prefix = table.Text("physical_name") + ".";
         var relationships = catalog.Relationships.Values.Where(link =>
             link.Text("from").StartsWith(prefix, StringComparison.Ordinal)
             || link.Text("to").StartsWith(prefix, StringComparison.Ordinal)).ToArray();

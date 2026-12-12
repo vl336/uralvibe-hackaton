@@ -48,7 +48,7 @@ internal sealed class SqlQueryExecutor(
                 CommandTimeout = config.CommandTimeoutSeconds
             };
             await using var reader = await command.ExecuteReaderAsync(cancellationToken);
-            var result = await resultReader.ReadAsync(reader, cancellationToken);
+            var result = await resultReader.ReadAsync(reader, safeSql, cancellationToken);
             return result with { ExecutedSql = safeSql };
         }
         catch (PostgresException exception) when (exception.SqlState == PostgresErrorCodes.QueryCanceled)
@@ -59,8 +59,12 @@ internal sealed class SqlQueryExecutor(
                 504,
                 exception);
         }
+        catch (PostgresException exception) when (exception.SqlState == PostgresErrorCodes.InsufficientPrivilege)
+        {
+            throw new AgentException("Нет доступа к данным аналитического запроса.", 403, exception);
+        }
         catch (PostgresException exception)
-            when (exception.SqlState is PostgresErrorCodes.InsufficientPrivilege or PostgresErrorCodes.LockNotAvailable
+            when (exception.SqlState == PostgresErrorCodes.LockNotAvailable
                 || exception.SqlState.StartsWith("08", StringComparison.Ordinal))
         {
             logger.LogWarning("Аналитическая база не выполнила SQL-запрос. Код PostgreSQL: {SqlState}.", exception.SqlState);

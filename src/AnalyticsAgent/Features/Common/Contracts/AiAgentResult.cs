@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace HrAssistant.Features.Common.Contracts;
 
@@ -15,4 +16,8 @@ public sealed record QueryDataSet(
     string Name,
     IReadOnlyList<string> Columns,
     IReadOnlyList<IReadOnlyDictionary<string, JsonElement>> Rows,
-    bool Truncated);
+    bool Truncated,
+    [property: JsonIgnore] string DataSetId,
+    [property: JsonIgnore] string SourceId,
+    [property: JsonIgnore] string Sql,
+    [property: JsonIgnore] IReadOnlySet<string> NumericColumns);
