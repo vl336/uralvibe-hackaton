@@ -4,10 +4,6 @@ public sealed record AdminUserResponse(
     Guid Id,
     string Email,
     string Name,
-    string AccountRole,
-    IReadOnlyList<UserRoleAssignmentResponse> Assignments);
-
-public sealed record UserRoleAssignmentResponse(
     string RoleCode,
     bool AllOrganizations,
     IReadOnlyList<OrganizationScopeResponse> OrganizationScopes);

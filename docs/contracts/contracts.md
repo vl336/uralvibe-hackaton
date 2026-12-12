@@ -5,7 +5,7 @@ JSON camelCase, UUID strings, UTC ISO 8601, enum lowercase strings, null тол�
 ## 1. Public API
 | Method + path | Request | Response |
 |---|---|---|
-| POST /api/auth/register | email, password, name | 201 `{userId}`, сервер присваивает роль `user` |
+| POST /api/auth/register | email, password, name | 201 `{userId}`, сервер присваивает роль `MEMBER` |
 | POST /api/auth/login | email, password | 200 `{accessToken,expiresIn}` + refresh cookie |
 | POST /api/auth/refresh | refresh cookie | rotated access token + rotated cookie; повтор отозванного токена отзывает сессии |
 | POST /api/auth/logout | refresh cookie | 204; refresh session отозвана |
@@ -30,14 +30,14 @@ JSON camelCase, UUID strings, UTC ISO 8601, enum lowercase strings, null тол�
 | POST /api/reports/{id}/access | userId,permission=viewer | 201 or idempotent 200 |
 | DELETE /api/reports/{id}/access/{userId} | — | 204 |
 | POST /api/reports/{id}/export | format,viewConfig? | Файл XLSX, CSV или SQL. См. [экспорт](#7-экспорт). |
-| GET /api/admin/users | — | `{id,email,name,accountRole,assignments}` |
+| GET /api/admin/users | — | `{id,email,name,role,allOrganizations,organizationScopes}` |
 | GET /api/admin/roles | — | `{availablePermissions,roles:[{code,name,permissions,dataGrants}]}` |
-| PUT /api/admin/users/{id}/roles | `{assignments:[{roleCode,allOrganizations,organizationScopes:[{organizationUnitId,includeChildren}]}]}` | 204, full replacement |
+| PUT /api/admin/users/{id}/roles | `{roleCode,allOrganizations,organizationScopes:[{organizationUnitId,includeChildren}]}` | 204, full replacement |
 | PUT /api/admin/roles/{roleCode}/permissions | `{permissions:[code],dataGrants:[{sourceKey,allowedColumns,allowedMetrics,operation}]}` | 204, full replacement |
 
-No execute-sql endpoint. Report scope=owned/shared lists exclude or redact unauthorized metadata. Pagination default 20 max 100 (proposal). Admin endpoints require the account role `admin`; capabilities are UX hints only and backend rechecks each call.
+No execute-sql endpoint. Report scope=owned/shared lists exclude or redact unauthorized metadata. Pagination default 20 max 100 (proposal). Admin endpoints require the account role `ADMIN`; capabilities are UX hints only and backend rechecks each call.
 
-Администрирование доступа использует data-роли `HR_ANALYST`, `MANAGER`, `RECRUITER`; `ADMIN` из матрицы безопасности соответствует `user_accounts.role=admin`, которое открывает admin endpoints, но не даёт доступ к HR-данным. Ручки чтения пользователей и data-ролей нужны администратору для просмотра текущих назначений и выбора целей. Для data-роли задаются операции `analytics.execute` и `reports.share`, grants вида `{sourceKey,allowedColumns,allowedMetrics,operation}` (операция источника — `read`) и область подразделений для пользовательского назначения. Новые аккаунты не получают data-role автоматически. Сохранённые grants пока не применяются при выполнении аналитических запросов, поэтому аналитика и отчёты остаются закрытыми.
+Используются только роли `ADMIN`, `HR`, `MANAGER`, `MEMBER`; у аккаунта одна роль. `ADMIN` может управлять ролями через эти endpoints, но не получает доступ к HR-данным. `MEMBER` не получает операций, grants или области подразделений. Для `HR` и `MANAGER` администратор задаёт операции `analytics.execute` и при необходимости `reports.share`, grants вида `{sourceKey,allowedColumns,allowedMetrics,operation}` (операция источника — `read`) и область подразделений. Регистрация назначает `MEMBER`. Сохранённые grants пока не применяются при выполнении аналитических запросов, поэтому аналитика и отчёты остаются закрытыми.
 
 `POST /api/auth/*` requires an HTTPS `Origin` from `Identity:AllowedOrigins`. The refresh cookie is named `__Host-hr_refresh` and uses `HttpOnly`, `Secure`, `SameSite=Strict` and `Path=/` in all environments. Refresh tokens rotate and are stored as hashes. Analytics and report routes stay closed until query execution can enforce data grants and organization scopes.
 

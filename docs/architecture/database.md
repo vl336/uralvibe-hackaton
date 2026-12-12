@@ -1,15 +1,15 @@
 # База данных
 
 ## 1. Владение и типы
-App DB работает на PostgreSQL. API читает и записывает данные через EF Core, схему меняет Evolve. Между App DB и HR DB нет внешних ключей. Идентификаторы аккаунтов имеют тип UUID, HR `ou_id` имеет целочисленный тип. [Миграция V1](../../src/Infrastructure/Data/Migrations/V1__identity_access.sql) создаёт `user_accounts` и `refresh_sessions`; [V2](../../src/Infrastructure/Data/Migrations/V2__analytics_results_and_reports.sql) создаёт результаты и отчёты; [V3](../../src/Infrastructure/Data/Migrations/V3__access_roles.sql) добавляет каталог ролей и назначения.
+App DB работает на PostgreSQL. API читает и записывает данные через EF Core, схему меняет Evolve. Между App DB и HR DB нет внешних ключей. Идентификаторы аккаунтов имеют тип UUID, HR `ou_id` имеет целочисленный тип. [Миграция V1](../../src/Infrastructure/Data/Migrations/V1__identity_access.sql) создаёт `user_accounts` и `refresh_sessions`; [V2](../../src/Infrastructure/Data/Migrations/V2__analytics_results_and_reports.sql) создаёт результаты и отчёты; [V3](../../src/Infrastructure/Data/Migrations/V3__access_roles.sql) обновляет роли аккаунтов и добавляет каталог ролей и области доступа.
 
 ## 2. Application DB
 | Таблица (владелец) | Поля (NN по умолчанию) | Ограничения/индексы |
 |---|---|---|
-| user_accounts (Identity) | id uuid PK, email, display_name, password_hash, role, status, created_at | unique `lower(email)`, состояние `active/disabled`, роль `user/admin` |
+| user_accounts (Identity) | id uuid PK, email, display_name, password_hash, role, status, created_at | unique `lower(email)`, состояние `active/disabled`, роль `HR/MANAGER/ADMIN/MEMBER`; регистрация → `MEMBER` |
 | refresh_sessions (Identity) | id, user_id FK, token_hash, expires_at, revoked_at?, replaced_by_session_id?, created_at | unique token_hash; index `(user_id,expires_at)`; rotation and replay revocation |
-| access_roles (Access) | code PK, name, permissions text[], data_grants jsonb | data-роли `HR_ANALYST`, `MANAGER`, `RECRUITER`; `admin` остаётся ролью аккаунта и не является data grant |
-| user_role_assignments (Access) | user_id FK, role_code FK, all_organizations, organization_scopes jsonb | composite PK; назначение явное; пустая область не означает все подразделения |
+| access_roles (Access) | code PK, name, permissions text[], data_grants jsonb | каталог `ADMIN`, `HR`, `MANAGER`, `MEMBER`; `ADMIN` управляет ролями, но не имеет HR-grants по умолчанию |
+| user_role_scopes (Access) | user_id PK/FK, all_organizations, organization_scopes jsonb | область для единственной роли аккаунта; пустая область означает отсутствие доступа |
 | conversations (Chat) | id, owner_id FK, title, created_at, updated_at, deleted_at? | index(owner_id,updated_at); soft delete |
 | messages (Chat) | id, conversation_id FK, sequence_no bigint, role, content, client_message_id?, reply_to_id?, data_scope jsonb?, created_at | unique(conversation_id,sequence_no); partial unique(conversation_id,client_message_id) where not null; assistant provenance обязательна для data-bearing ответа |
 | analytics_runs (Analytics) | id, user_message_id FK, conversation_id FK, user_id FK, policy_version, status, error_code?, started_at, finished_at?, version bigint | partial unique(conversation_id) where status in ('pending','running'); unique user_message_id для MVP без retries |
@@ -23,8 +23,7 @@ App DB работает на PostgreSQL. API читает и записывае�
 
 ```mermaid
 erDiagram
- USER_ACCOUNTS ||--o{ USER_ROLE_ASSIGNMENTS : receives
- ACCESS_ROLES ||--o{ USER_ROLE_ASSIGNMENTS : assigned
+ USER_ACCOUNTS ||--o| USER_ROLE_SCOPES : scoped
  USER_ACCOUNTS ||--o{ CONVERSATIONS : owns
  CONVERSATIONS ||--o{ MESSAGES : contains
  MESSAGES ||--o| ANALYTICS_RUNS : starts

@@ -2,11 +2,6 @@ namespace HrAssistant.Features.IdentityAccess.DTOs.Requests;
 
 public sealed class ReplaceUserRolesRequest
 {
-    public required List<UserRoleAssignmentRequest> Assignments { get; init; }
-}
-
-public sealed class UserRoleAssignmentRequest
-{
     public required string RoleCode { get; init; }
     public bool AllOrganizations { get; init; }
     public required List<OrganizationScopeRequest> OrganizationScopes { get; init; }

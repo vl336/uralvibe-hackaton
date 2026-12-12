@@ -18,24 +18,23 @@ internal sealed class AccessRepository(HrAssistantDbContext dbContext) : IAccess
             .Select(user => new { user.Id, user.Email, Name = user.DisplayName, user.Role })
             .ToListAsync(cancellationToken);
 
-        var assignments = await dbContext.UserRoleAssignments.AsNoTracking()
-            .OrderBy(assignment => assignment.RoleCode)
-            .ToListAsync(cancellationToken);
-        var assignmentsByUser = assignments.ToLookup(assignment => assignment.UserId);
+        var scopes = await dbContext.UserRoleScopes.AsNoTracking()
+            .ToDictionaryAsync(scope => scope.UserId, cancellationToken);
 
-        return users.Select(user => new AdminUserProfile(
+        return users.Select(user =>
+        {
+            scopes.TryGetValue(user.Id, out var userScope);
+            return new AdminUserProfile(
                 user.Id,
                 user.Email,
                 user.Name,
                 user.Role,
-                assignmentsByUser[user.Id]
-                    .Select(assignment => new RoleAssignmentDefinition(
-                        assignment.RoleCode,
-                        assignment.AllOrganizations,
-                        JsonSerializer.Deserialize<OrganizationScopeDefinition[]>(
-                            assignment.OrganizationScopes, JsonOptions) ?? []))
-                    .ToArray()))
-            .ToArray();
+                userScope?.AllOrganizations ?? false,
+                userScope is null
+                    ? []
+                    : JsonSerializer.Deserialize<OrganizationScopeDefinition[]>(
+                        userScope.OrganizationScopes, JsonOptions) ?? []);
+        }).ToArray();
     }
 
     public async Task<IReadOnlyList<AccessRoleDefinition>> GetRolesAsync(CancellationToken cancellationToken)
@@ -52,32 +51,46 @@ internal sealed class AccessRepository(HrAssistantDbContext dbContext) : IAccess
             .ToArray();
     }
 
-    public async Task<bool> ReplaceUserRolesAsync(
+    public async Task<bool> ReplaceUserRoleAsync(
         Guid userId,
-        IReadOnlyList<RoleAssignmentDefinition> assignments,
+        string roleCode,
+        bool allOrganizations,
+        IReadOnlyList<OrganizationScopeDefinition> organizationScopes,
         CancellationToken cancellationToken)
     {
-        var userExists = await dbContext.UserAccounts.AnyAsync(user => user.Id == userId, cancellationToken);
-        var roleCodes = assignments.Select(assignment => assignment.RoleCode).Distinct().ToArray();
-        var existingRoles = await dbContext.AccessRoles.CountAsync(
-            role => ((IEnumerable<string>)roleCodes).Contains(role.Code), cancellationToken);
-        if (!userExists || existingRoles != roleCodes.Length)
+        var user = await dbContext.UserAccounts.SingleOrDefaultAsync(
+            account => account.Id == userId, cancellationToken);
+        var roleExists = await dbContext.AccessRoles.AnyAsync(role => role.Code == roleCode, cancellationToken);
+        if (user is null || !roleExists)
         {
             return false;
         }
 
         await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
-        await dbContext.UserRoleAssignments
-            .Where(assignment => assignment.UserId == userId)
-            .ExecuteDeleteAsync(cancellationToken);
-
-        dbContext.UserRoleAssignments.AddRange(assignments.Select(assignment => new UserRoleAssignment
+        user.Role = roleCode;
+        var currentScope = await dbContext.UserRoleScopes.SingleOrDefaultAsync(
+            scope => scope.UserId == userId, cancellationToken);
+        if (!allOrganizations && organizationScopes.Count == 0)
         {
-            UserId = userId,
-            RoleCode = assignment.RoleCode,
-            AllOrganizations = assignment.AllOrganizations,
-            OrganizationScopes = JsonSerializer.Serialize(assignment.OrganizationScopes, JsonOptions)
-        }));
+            if (currentScope is not null)
+            {
+                dbContext.UserRoleScopes.Remove(currentScope);
+            }
+        }
+        else if (currentScope is null)
+        {
+            dbContext.UserRoleScopes.Add(new UserRoleScope
+            {
+                UserId = userId,
+                AllOrganizations = allOrganizations,
+                OrganizationScopes = JsonSerializer.Serialize(organizationScopes, JsonOptions)
+            });
+        }
+        else
+        {
+            currentScope.AllOrganizations = allOrganizations;
+            currentScope.OrganizationScopes = JsonSerializer.Serialize(organizationScopes, JsonOptions);
+        }
 
         await dbContext.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);

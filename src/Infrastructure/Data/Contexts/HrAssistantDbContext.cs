@@ -9,7 +9,7 @@ public sealed class HrAssistantDbContext(DbContextOptions<HrAssistantDbContext> 
     public DbSet<UserAccount> UserAccounts => Set<UserAccount>();
     public DbSet<RefreshSession> RefreshSessions => Set<RefreshSession>();
     public DbSet<AccessRole> AccessRoles => Set<AccessRole>();
-    public DbSet<UserRoleAssignment> UserRoleAssignments => Set<UserRoleAssignment>();
+    public DbSet<UserRoleScope> UserRoleScopes => Set<UserRoleScope>();
     public DbSet<AnalyticsResult> AnalyticsResults => Set<AnalyticsResult>();
     public DbSet<Conversation> Conversations => Set<Conversation>();
     public DbSet<ConversationEntry> ConversationEntries => Set<ConversationEntry>();
@@ -57,15 +57,12 @@ public sealed class HrAssistantDbContext(DbContextOptions<HrAssistantDbContext> 
             entity.Property(role => role.DataGrants).HasColumnType("jsonb").IsRequired();
         });
 
-        modelBuilder.Entity<UserRoleAssignment>(entity =>
+        modelBuilder.Entity<UserRoleScope>(entity =>
         {
-            entity.ToTable("user_role_assignments");
-            entity.HasKey(assignment => new { assignment.UserId, assignment.RoleCode });
-            entity.Property(assignment => assignment.RoleCode).HasMaxLength(64).IsRequired();
-            entity.Property(assignment => assignment.OrganizationScopes).HasColumnType("jsonb").IsRequired();
-            entity.HasOne<UserAccount>().WithMany().HasForeignKey(assignment => assignment.UserId)
-                .OnDelete(DeleteBehavior.Cascade);
-            entity.HasOne<AccessRole>().WithMany().HasForeignKey(assignment => assignment.RoleCode)
+            entity.ToTable("user_role_scopes");
+            entity.HasKey(scope => scope.UserId);
+            entity.Property(scope => scope.OrganizationScopes).HasColumnType("jsonb").IsRequired();
+            entity.HasOne<UserAccount>().WithMany().HasForeignKey(scope => scope.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
 

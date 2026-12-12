@@ -41,13 +41,10 @@ public sealed class AccessAdminController(IMediator mediator) : ControllerBase
         [FromBody] ReplaceUserRolesRequest request,
         CancellationToken cancellationToken)
     {
-        var assignments = request.Assignments.Select(assignment => new RoleAssignmentDefinition(
-            assignment.RoleCode,
-            assignment.AllOrganizations,
-            assignment.OrganizationScopes.Select(scope =>
-                new OrganizationScopeDefinition(scope.OrganizationUnitId, scope.IncludeChildren)).ToArray())).ToArray();
+        var scopes = request.OrganizationScopes.Select(scope =>
+            new OrganizationScopeDefinition(scope.OrganizationUnitId, scope.IncludeChildren)).ToArray();
         var updated = await mediator.Send(
-            new ReplaceUserRolesCommand(userId, assignments), cancellationToken);
+            new ReplaceUserRoleCommand(userId, request.RoleCode, request.AllOrganizations, scopes), cancellationToken);
         return updated ? NoContent() : NotFound();
     }
 
@@ -72,12 +69,10 @@ public sealed class AccessAdminController(IMediator mediator) : ControllerBase
         user.Id,
         user.Email,
         user.Name,
-        user.AccountRole,
-        user.Assignments.Select(assignment => new UserRoleAssignmentResponse(
-            assignment.RoleCode,
-            assignment.AllOrganizations,
-            assignment.OrganizationScopes.Select(scope =>
-                new OrganizationScopeResponse(scope.OrganizationUnitId, scope.IncludeChildren)).ToArray())).ToArray());
+        user.RoleCode,
+        user.AllOrganizations,
+        user.OrganizationScopes.Select(scope =>
+            new OrganizationScopeResponse(scope.OrganizationUnitId, scope.IncludeChildren)).ToArray());
 
     private static AccessRoleResponse ToResponse(AccessRoleDefinition role) => new(
         role.Code,
