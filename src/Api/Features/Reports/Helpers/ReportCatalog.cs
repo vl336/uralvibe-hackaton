@@ -7,11 +7,11 @@ namespace HrAssistant.Features.Reports.Helpers;
 internal static class ReportCatalog
 {
     public static ReportSummaryResponse Summarize(
-        ReportCatalogEntry item, string scope, string author, ReportCapabilitiesDto capabilities)
+        ReportCatalogEntry item, string author, ReportCapabilitiesDto capabilities)
     {
         var report = item.Report;
         return new ReportSummaryResponse(
-            report.Id, scope, report.Title, author,
+            report.Id, item.Scope, report.Title, author,
             DateOnly.FromDateTime(report.UpdatedAt.UtcDateTime), report.UpdatedAt,
             item.HasChart ? "chart" : "table",
             item.HasChart ? "График" : "Таблица",

@@ -43,4 +43,6 @@ public sealed class Report
     public ICollection<ReportSnapshot> Snapshots { get; } = [];
 
     public ICollection<ReportAccess> AccessGrants { get; } = [];
+
+    public ICollection<ReportFavorite> Favorites { get; } = [];
 }
