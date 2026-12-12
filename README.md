@@ -1,6 +1,6 @@
 # Metron
 
-Карта проектов и зависимости описаны в [ARCHITECTURE.md](ARCHITECTURE.md). План фронтенда и границы FSD находятся в [docs/web/architecture.md](docs/web/architecture.md).
+Карта проектов и зависимости описаны в [ARCHITECTURE.md](ARCHITECTURE.md). План фронтенда, описание API и исходные материалы из архива собраны в [оглавлении документации](docs/README.md).
 
 ## Локальный запуск
 
