@@ -32,11 +32,13 @@ dotnet run --project tools/Evaluations --no-build
 
 ## Входы и выходы в локальном Langfuse
 
-В корне репозитория запустите `docker compose -f compose.lite.yaml up -d --build --wait`. API в Development и консоль Evaluations по умолчанию используют `Langfuse__UseLite=true` и `http://127.0.0.1:3000`. У Lite нет авторизации. При активном UseLite экспортёр игнорирует ключи и разрешает только локальный адрес. Образ содержит поправку для приёма поля schema_url экспортёра OTLP .NET в версии 0.1.2. Трассы и аргументы могут содержать данные, используйте только синтетический набор.
+Запустите [полный Langfuse](../../README.md#наблюдаемость) командой `./tools/Start-Langfuse.ps1`. В том же окне PowerShell запустите Evaluations. Скрипт проверяет доступ к проекту и задаёт `Langfuse__BaseUrl`, `Langfuse__ProjectId`, `Langfuse__SecretKey` и `Langfuse__UseLite=false` для дочерних процессов. API и Evaluations сами не читают `.env.local`.
 
-Для отключения Lite установите `Langfuse__UseLite=false`. При пустых `Langfuse__ProjectId` и `Langfuse__SecretKey` экспорт выключен. Для обычного Langfuse задайте оба параметра и `Langfuse__BaseUrl`. Вне loopback допустим только HTTPS, содержимое запросов и ответов в удалённые трассы не добавляется.
+Для запуска из IDE передайте эти переменные в профиль запуска либо задайте значения через User Secrets отдельно для `src/Api` и `tools/Evaluations`. Переменные окружения имеют приоритет. При пустых проекте и ключе экспорт отключён. Вне loopback допустим только HTTPS, содержимое запросов и ответов в удалённые трассы не добавляется.
 
-В [локальном интерфейсе](http://127.0.0.1:3000) откройте новую трассу `analytics.agent` и выберите нужный вызов.
+Для режима Lite остановите полный стек по инструкции в README, запустите `docker compose -f compose.lite.yaml up -d --build --wait` и задайте `$env:Langfuse__UseLite = 'true'` перед запуском клиента. Обе версии занимают порт 3000. Lite работает локально без авторизации, хранит данные отдельно и игнорирует ключи. Для обоих режимов используйте синтетические данные.
+
+В [локальном интерфейсе](http://localhost:3000) откройте трассу `analytics.agent` и выберите нужный вызов.
 
 | Запись | Input | Output |
 | --- | --- | --- |

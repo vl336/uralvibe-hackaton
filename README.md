@@ -160,25 +160,22 @@ pnpm --dir src/Web build
 
 ## Наблюдаемость
 
-### Трассировка в Langfuse Lite
+### Полный Langfuse в Docker
 
-Локальный образ `metron/langfuse-lite:0.1.2` запускается отдельным контейнером с SQLite. Соберите и запустите его из корня проекта.
-
-```sh
-docker compose -f compose.lite.yaml up --build -d --wait
-```
-
-[Интерфейс](http://127.0.0.1:3000) доступен только на этом компьютере, без авторизации. API в Development и Evaluations отправляют туда трассы без ключей. Данные остаются в томе `metron-lite_traces` после остановки через `docker compose -f compose.lite.yaml down`. Для подробностей см. [настройки трассировки](docs/engineering/evaluations.md).
-
-### Полный локальный Langfuse (опционально)
-
-Если нужна полная версия, остановите Lite и задайте `Langfuse__UseLite=false`. Для запуска PostgreSQL вместе с полным Langfuse выполните команды в PowerShell.
+В Development и Evaluations по умолчанию выбран Langfuse 4. Для локальных дашбордов и трасс запустите в PowerShell из корня репозитория следующую команду. Если на порту 3000 уже запущен Lite, сначала выполните `docker compose -f compose.lite.yaml stop`. Том с данными Lite сохранится.
 
 ```powershell
-./tools/Initialize-Local.ps1
-docker compose --env-file .env.local -f compose.local.yaml --profile langfuse up -d --wait
+./tools/Start-Langfuse.ps1
 ```
 
-Для этого профиля укажите в строке подключения API адрес `127.0.0.1:5433`, базу и пользователя `metron`. Пароль берётся из `METRON_POSTGRES_PASSWORD` в `.env.local`. Для отправки трасс передайте API значения `Langfuse__ProjectId` и `Langfuse__SecretKey` из того же файла через переменные окружения или User Secrets (`Langfuse:ProjectId` и `Langfuse:SecretKey`).
+Скрипт подготовит `.env.local` при первом запуске, поднимет веб-сервис, воркер, PostgreSQL, ClickHouse, Redis и MinIO. После проверки доступа к проекту он задаст переменные Langfuse в текущем терминале. Из этого же окна запустите API или [Evaluations](docs/engineering/evaluations.md#входы-и-выходы-в-локальном-langfuse). Для второго терминала повторите команду. Уже работающие процессы нужно перезапустить.
 
-Для входа в [локальный Langfuse](http://localhost:3000) используйте `LANGFUSE_USER_EMAIL` и `LANGFUSE_USER_PASSWORD` из `.env.local`.
+Войдите в [локальный Langfuse](http://localhost:3000) с `LANGFUSE_USER_EMAIL` и `LANGFUSE_USER_PASSWORD` из `.env.local`. В проекте Metron откройте Dashboards или Tracing. Храните файл вместе с локальными томами и не добавляйте его в Git. Если тома созданы в другой рабочей копии, передайте путь к исходному файлу через `./tools/Start-Langfuse.ps1 -EnvFile <путь>`.
+
+Скрипт не запускает базу приложения и Mailpit. Если они тоже нужны, выполните `docker compose --env-file .env.local -f compose.local.yaml up -d --wait postgres mailpit`. Для подключения API к этой базе укажите адрес `127.0.0.1:5433`, базу и пользователя `metron`. Пароль хранится в `METRON_POSTGRES_PASSWORD` в том же файле.
+
+Чтобы остановить только Langfuse с сохранением данных, выполните команду из корня репозитория.
+
+```powershell
+docker compose --env-file .env.local -f compose.local.yaml --profile langfuse stop langfuse-worker langfuse minio redis clickhouse langfuse-postgres
+```

@@ -1,6 +1,6 @@
 # Кэш ответов чата
 
-Для запуска API на хосте в Development запустите в корне репозитория `docker compose -f compose.cache.yaml up -d --wait`. Redis доступен только на `127.0.0.1:6380`. В основном `compose.yaml` он работает в закрытой сети с API по адресу `answer-cache:6379`. Langfuse Lite ничего не хранит в этом Redis.
+Для запуска API на хосте в Development запустите в корне репозитория `docker compose -f compose.cache.yaml up -d --wait`. Redis доступен только на `127.0.0.1:6380`. В основном `compose.yaml` он работает в закрытой сети с API по адресу `answer-cache:6379`. Для очереди Langfuse используется отдельный Redis в профиле `langfuse` файла `compose.local.yaml`.
 
 Без строки `ConnectionStrings:Redis` кэш выключен. Для отключения в Compose задайте `AnalyticsAgent__AnswerCache__Lifetime=00:00:00`. Значение по умолчанию — один час с момента публикации. Redis вытесняет записи по LRU при достижении 64 МиБ, данные на диск не пишет. Кэш содержит результаты запросов и служебный SQL, поэтому Redis должен быть доступен только приложению и доверенным администраторам.
 
