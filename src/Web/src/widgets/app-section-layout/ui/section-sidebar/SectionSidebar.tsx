@@ -1,5 +1,5 @@
 import { useId, useState, type Ref } from 'react';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { useAuth } from '@/features/auth';
 import report from '@/shared/assets/icons/report.svg';
 import grain from '@/shared/styles/page-grain.module.css';
@@ -42,6 +42,7 @@ function readExpanded() {
 
 export function SectionSidebar({ section, white, role, dialogs }: Props) {
   const { user } = useAuth();
+  const location = useLocation();
   const [expanded, setExpanded] = useState(readExpanded);
   const navigationId = useId();
   const search = white ? '?theme=white' : '';
@@ -80,7 +81,11 @@ export function SectionSidebar({ section, white, role, dialogs }: Props) {
               key={item.section}
               ref={historyControl?.linkRef}
               className={styles.link}
-              to={{ pathname: item.pathname, search, hash: !historyControl?.open && 'hash' in item ? item.hash : undefined }}
+              to={{
+                pathname: item.pathname,
+                search: historyControl ? location.search : search,
+                hash: !historyControl?.open && 'hash' in item ? item.hash : undefined,
+              }}
               aria-label={item.title}
               aria-expanded={historyControl?.open}
               aria-controls={historyControl?.open ? 'workspace-dialogs' : undefined}

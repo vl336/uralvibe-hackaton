@@ -35,5 +35,6 @@ internal sealed class GetConversationHandler(ConversationRepository conversation
         new(entry.Position, entry.Question, entry.Answer, entry.NeedsClarification, entry.Result.CreatedAt,
             entry.ResultId, user.CanViewSql ? entry.ExecutedSql : [], entry.Result.ResultCharts.OrderBy(chart => chart.Position)
                 .Select(chart => new ConversationChartResponse(chart.Id, ChartSpecReader.Read(chart.ChartSpec)))
-                .ToArray(), entry.Result.SuggestedReportTitle, reportId);
+                .ToArray(), entry.Result.SuggestedReportTitle, reportId,
+            entry.NeedsClarification && entry.ClarificationOptions.Length > 0 ? entry.ClarificationOptions : null);
 }
