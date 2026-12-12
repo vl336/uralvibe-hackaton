@@ -7,18 +7,18 @@
 .twinkle {
   transform-box: fill-box;
   transform-origin: center;
-  animation: twinkle 1.4s ease-in-out infinite;
+  animation: twinkle 1.05s ease-in-out infinite;
 }
 
 @keyframes twinkle {
   0%, 100% {
-    opacity: 0.55;
-    transform: scale(0.8);
+    opacity: 0.3;
+    transform: scale(0.45) rotate(-20deg);
   }
 
   50% {
     opacity: 1;
-    transform: scale(1.12);
+    transform: scale(1.4) rotate(25deg);
   }
 }
 
