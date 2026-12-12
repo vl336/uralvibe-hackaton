@@ -11,5 +11,6 @@
     <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.10" />
     <ProjectReference Include="../../src/AnalyticsAgent/AnalyticsAgent.csproj" />
     <None Update="appsettings.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Data/hr_synthetic.sqlite" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
