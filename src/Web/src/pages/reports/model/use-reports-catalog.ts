@@ -23,8 +23,10 @@ export function useReportsCatalog(
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
-  const [debouncedQuery, setDebouncedQuery] = useState(filters.query);
+  const [debouncedQuery, setDebouncedQuery] = useState(filters.query.trim());
   const pendingFavoriteIds = useRef(new Set<string>());
+  const epochRef = useRef(0);
+  const previousScopeRef = useRef(scope);
 
   useEffect(() => {
     const trimmed = filters.query.trim();
@@ -39,6 +41,14 @@ export function useReportsCatalog(
   }, [filters.query]);
 
   useEffect(() => {
+    epochRef.current += 1;
+    if (previousScopeRef.current !== scope) {
+      previousScopeRef.current = scope;
+      setItems([]);
+      setTotal(0);
+      setAuthors([]);
+    }
+
     const controller = new AbortController();
     setIsLoading(true);
     setError(null);
@@ -48,6 +58,8 @@ export function useReportsCatalog(
         const token = await getAccessToken();
         if (controller.signal.aborted) return;
         if (!token) {
+          setItems([]);
+          setTotal(0);
           setError('Сессия истекла. Выполните вход повторно.');
           setIsLoading(false);
           return;
@@ -75,6 +87,8 @@ export function useReportsCatalog(
         setAuthors(response.authors);
       } catch (err) {
         if (controller.signal.aborted) return;
+        setItems([]);
+        setTotal(0);
         setError(err instanceof ApiError ? err.message : 'Не удалось загрузить список отчётов.');
       } finally {
         if (!controller.signal.aborted) {
@@ -106,13 +120,13 @@ export function useReportsCatalog(
       const target = items.find((item) => item.id === reportId);
       if (!target) return;
 
-      const nextFavorite = !target.isFavorite;
+      const requestEpoch = epochRef.current;
+      const previousFavorite = target.isFavorite;
+      const nextFavorite = !previousFavorite;
+      const removedFromFavoritesFilter = filters.favorites === 'only' && !nextFavorite;
       pendingFavoriteIds.current.add(reportId);
 
-      const previousItems = items;
-      const previousTotal = total;
-
-      if (filters.favorites === 'only' && !nextFavorite) {
+      if (removedFromFavoritesFilter) {
         setItems((current) => current.filter((item) => item.id !== reportId));
         setTotal((current) => Math.max(0, current - 1));
       } else {
@@ -133,8 +147,20 @@ export function useReportsCatalog(
           await removeReportFavorite(reportId, token);
         }
       } catch (err) {
-        setItems(previousItems);
-        setTotal(previousTotal);
+        if (epochRef.current === requestEpoch) {
+          if (removedFromFavoritesFilter) {
+            setItems((current) =>
+              current.some((item) => item.id === reportId) ? current : [target, ...current],
+            );
+            setTotal((current) => current + 1);
+          } else {
+            setItems((current) =>
+              current.map((item) =>
+                item.id === reportId ? { ...item, isFavorite: previousFavorite } : item,
+              ),
+            );
+          }
+        }
         onNotice(
           err instanceof ApiError || err instanceof Error
             ? err.message
@@ -144,7 +170,7 @@ export function useReportsCatalog(
         pendingFavoriteIds.current.delete(reportId);
       }
     },
-    [filters.favorites, getAccessToken, items, onNotice, total],
+    [filters.favorites, getAccessToken, items, onNotice],
   );
 
   return {

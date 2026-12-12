@@ -29,7 +29,7 @@ export function ReportList({
     <div className={styles.surface}>
       <img className={styles.paper} src={scope === 'owned' ? ownedPaper : sharedPaper} alt="" />
       {error ? (
-        <div className={styles.empty}>
+        <div className={styles.empty} role="alert">
           <p>{error}</p>
           <Button size="compact" variant="secondary" onClick={onRetry}>
             Повторить

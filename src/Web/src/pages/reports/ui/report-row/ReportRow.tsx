@@ -14,7 +14,8 @@ type Props = {
 
 export function ReportRow({ report, onToggleFavorite, onOpen }: Props) {
   const { title, view, rows, author, updated, scope, isFavorite, capabilities } = report;
-  const [year, month, day] = updated.split('-');
+  const parts = updated.split('-');
+  const formattedUpdated = parts.length === 3 ? `${parts[2]}.${parts[1]}.${parts[0]}` : updated;
   const favoriteLabel = isFavorite ? 'Убрать из избранного' : 'В избранное';
   const accessLabel = scope === 'owned' ? 'Владелец' : capabilities.canEdit ? 'Редактирование' : 'Просмотр';
 
@@ -30,7 +31,7 @@ export function ReportRow({ report, onToggleFavorite, onOpen }: Props) {
         </button>
       </td>
       <td>{author}</td>
-      <td><time dateTime={updated}>{day}.{month}.{year}</time></td>
+      <td><time dateTime={updated}>{formattedUpdated}</time></td>
       <td>{accessLabel}</td>
       <td>
         <div className={styles.actions}>

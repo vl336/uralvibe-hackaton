@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import type { ReportSummary } from '@/entities/report';
 import { useAuth } from '@/features/auth';
@@ -30,6 +30,12 @@ export function ReportsPage() {
     filters,
     setNotice,
   );
+
+  useEffect(() => {
+    if (scope === 'owned' && filters.author) {
+      setFilters((current) => (current.author ? { ...current, author: '' } : current));
+    }
+  }, [scope, filters.author]);
 
   function changeScope(nextScope: ReportScope) {
     if (nextScope === 'owned' && filters.author) {
@@ -91,7 +97,13 @@ export function ReportsPage() {
           onOpen={openReport}
         />
         <p className={styles.count} role="status">
-          {isLoading ? 'Загрузка отчётов…' : formatReportCount(total, ['отчёт', 'отчёта', 'отчётов'])}
+          {error
+            ? 'Не удалось загрузить отчёты'
+            : isLoading
+              ? 'Загрузка отчётов…'
+              : total > items.length
+                ? `Показано ${items.length} из ${formatReportCount(total, ['отчёт', 'отчёта', 'отчётов'])}`
+                : formatReportCount(total, ['отчёт', 'отчёта', 'отчётов'])}
         </p>
       </div>
     </AppSectionLayout>

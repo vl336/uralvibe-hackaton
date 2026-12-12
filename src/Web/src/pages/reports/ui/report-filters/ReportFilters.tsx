@@ -34,9 +34,13 @@ type Props = {
 };
 
 export function ReportFilters({ scope, filters, authors, onChange }: Props) {
+  const allAuthors =
+    scope === 'shared' && filters.author && !authors.includes(filters.author)
+      ? [filters.author, ...authors]
+      : authors;
   const authorOptions = [
     { value: '', label: 'Все авторы' },
-    ...authors.map((author) => ({ value: author, label: author })),
+    ...allAuthors.map((author) => ({ value: author, label: author })),
   ];
   const hasChanges = filters.query !== defaultFilters.query
     || filters.favorites !== defaultFilters.favorites
@@ -49,7 +53,7 @@ export function ReportFilters({ scope, filters, authors, onChange }: Props) {
     <div className={styles.filters}>
       <div className={styles.controls} data-scope={scope} role="group" aria-label="Фильтры отчётов">
         <TextField
-          compact type="search" label="Поиск отчётов" placeholder="Поиск отчётов"
+          compact type="search" maxLength={200} label="Поиск отчётов" placeholder="Поиск отчётов"
           value={filters.query} onChange={(event) => onChange({ ...filters, query: event.target.value })}
         />
         <ReportFilter label="Избранное" value={filters.favorites} options={favorites}
