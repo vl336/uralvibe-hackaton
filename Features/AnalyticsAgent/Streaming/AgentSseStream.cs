@@ -1,5 +1,6 @@
 using System.Net.ServerSentEvents;
 using System.Runtime.CompilerServices;
+using HrAssistant.Features.AnalyticsAgent.Helpers;
 using HrAssistant.Features.Common.Contracts;
 using HrAssistant.Features.Common.Exceptions;
 
@@ -63,7 +64,7 @@ public sealed class AgentSseStream(ILogger<AgentSseStream> logger)
         AgentToolCompleted tool => new(new { id = tool.Id, name = tool.Name, succeeded = tool.Succeeded }, "tool_completed"),
         AgentStreamCompleted completed => new(new
         {
-            answer = completed.Result.Answer,
+            answer = ChartAnswerFormatter.EmbedData(completed.Result.Answer, completed.Result.DataSets),
             needsClarification = completed.Result.NeedsClarification
         }, "completed"),
         _ => throw new InvalidOperationException("Неизвестное событие аналитического агента.")

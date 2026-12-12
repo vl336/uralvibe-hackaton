@@ -1,3 +1,4 @@
+using HrAssistant.Features.AnalyticsAgent.Constants;
 using HrAssistant.Features.AnalyticsAgent.Services;
 using HrAssistant.Features.AnalyticsAgent.Tools;
 using Microsoft.Extensions.DependencyInjection;
@@ -23,6 +24,11 @@ internal static class ToolConfigurator
             "request_clarification",
             "Задать один уточняющий вопрос, если неясны показатель, период, группа сотрудников и так далее",
             RequestClarificationTool.Execute);
+        registry.Register(
+            "get_chart_instructions",
+            "Получить инструкцию по выбору графика, JSON-описанию и оформлению в Recharts. " +
+            "Используй, когда пользователь просит график или данные уместно представить в виде графика.",
+            static () => new { instructions = ChartInstructions.Recharts });
         return registry;
     }
 }

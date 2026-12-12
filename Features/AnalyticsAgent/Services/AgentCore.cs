@@ -106,7 +106,7 @@ internal sealed class AgentCore(
     {
         var messages = new List<ChatMessage>
         {
-            ChatMessage.CreateSystemMessage(Prompts.System)
+            ChatMessage.CreateSystemMessage(Prompts.System + "\n\n" + AnswerFormat.Instructions)
         };
         foreach (var turn in history)
         {
