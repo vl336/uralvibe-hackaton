@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'react';
 import { BrowserRouter } from 'react-router';
+import { AuthProvider } from '@/features/auth';
 import { AppRouter } from '../../routes/router';
 
 const UiKitPreview = import.meta.env.DEV
@@ -18,7 +19,9 @@ export function App() {
 
   return (
     <BrowserRouter>
-      <AppRouter />
+      <AuthProvider>
+        <AppRouter />
+      </AuthProvider>
     </BrowserRouter>
   );
 }

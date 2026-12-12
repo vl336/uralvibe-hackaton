@@ -39,9 +39,9 @@ public sealed class AuthController(
         var userId = await mediator.Send(command, cancellationToken);
         if (userId is null)
         {
-            return Problem(statusCode: StatusCodes.Status409Conflict,
-                title: "Учётная запись с таким адресом уже существует.",
-                extensions: new Dictionary<string, object?> { ["code"] = "EMAIL_ALREADY_REGISTERED" });
+            return ProblemWithCode(StatusCodes.Status409Conflict,
+                "Учётная запись с таким адресом уже существует.",
+                "EMAIL_ALREADY_REGISTERED");
         }
 
         return StatusCode(StatusCodes.Status201Created, new RegisterResponse(userId.Value));
@@ -61,8 +61,9 @@ public sealed class AuthController(
         var tokens = await mediator.Send(new LoginCommand(request.Email ?? "", request.Password ?? ""), cancellationToken);
         if (tokens is null)
         {
-            return Problem(statusCode: StatusCodes.Status401Unauthorized, title: "Неверный адрес или пароль.",
-                extensions: new Dictionary<string, object?> { ["code"] = "INVALID_CREDENTIALS" });
+            return ProblemWithCode(StatusCodes.Status401Unauthorized,
+                "Неверный адрес или пароль.",
+                "INVALID_CREDENTIALS");
         }
 
         Response.Cookies.Append(RefreshCookieName, tokens.RefreshToken, RefreshCookieOptions(tokens.RefreshExpiresAt));
@@ -83,8 +84,9 @@ public sealed class AuthController(
         if (tokens is null)
         {
             Response.Cookies.Delete(RefreshCookieName, RefreshCookieOptions());
-            return Problem(statusCode: StatusCodes.Status401Unauthorized, title: "Сессия истекла или была отозвана.",
-                extensions: new Dictionary<string, object?> { ["code"] = "INVALID_REFRESH_SESSION" });
+            return ProblemWithCode(StatusCodes.Status401Unauthorized,
+                "Сессия истекла или была отозвана.",
+                "INVALID_REFRESH_SESSION");
         }
 
         Response.Cookies.Append(RefreshCookieName, tokens.RefreshToken, RefreshCookieOptions(tokens.RefreshExpiresAt));
@@ -136,8 +138,16 @@ public sealed class AuthController(
     }
 
     private ObjectResult OriginNotAllowed() =>
-        Problem(statusCode: StatusCodes.Status403Forbidden, title: "Origin этого запроса не разрешён.",
-            extensions: new Dictionary<string, object?> { ["code"] = "ORIGIN_NOT_ALLOWED" });
+        ProblemWithCode(StatusCodes.Status403Forbidden,
+            "Origin этого запроса не разрешён.",
+            "ORIGIN_NOT_ALLOWED");
+
+    private ObjectResult ProblemWithCode(int statusCode, string title, string code)
+    {
+        var problem = ProblemDetailsFactory.CreateProblemDetails(HttpContext, statusCode: statusCode, title: title);
+        problem.Extensions["code"] = code;
+        return new ObjectResult(problem) { StatusCode = statusCode };
+    }
 
     private static CookieOptions RefreshCookieOptions(DateTimeOffset? expiresAt = null) => new()
     {

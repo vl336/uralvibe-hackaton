@@ -6,22 +6,28 @@ type TextFieldProps = ComponentProps<'input'> & {
   label: string;
   leadingIcon?: ReactNode;
   passwordToggle?: boolean;
+  error?: string;
 };
 
 export function TextField({
   label,
   leadingIcon,
   passwordToggle = false,
+  error,
   className,
   id,
   type = 'text',
   disabled,
+  'aria-describedby': ariaDescribedBy,
+  'aria-invalid': ariaInvalid,
   ...props
 }: TextFieldProps) {
   const generatedId = useId();
   const fieldId = id ?? generatedId;
+  const errorId = `${fieldId}-error`;
   const [passwordVisible, setPasswordVisible] = useState(false);
   const canTogglePassword = type === 'password' && passwordToggle;
+  const describedBy = [ariaDescribedBy, error ? errorId : undefined].filter(Boolean).join(' ') || undefined;
 
   return (
     <div className={[styles.field, className].filter(Boolean).join(' ')}>
@@ -34,6 +40,8 @@ export function TextField({
           disabled={disabled}
           id={fieldId}
           type={canTogglePassword && passwordVisible ? 'text' : type}
+          aria-invalid={error ? true : ariaInvalid}
+          aria-describedby={describedBy}
         />
         {canTogglePassword && (
           <IconButton
@@ -46,6 +54,11 @@ export function TextField({
           />
         )}
       </div>
+      {error && (
+        <p id={errorId} className={styles.error} role="alert">
+          {error}
+        </p>
+      )}
     </div>
   );
 }
