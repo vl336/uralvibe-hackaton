@@ -1,204 +1,188 @@
+import { useEffect, useMemo, useState } from 'react';
+import { CartesianChart } from '../cartesian-chart/CartesianChart';
+import { DonutChart } from '../donut-chart/DonutChart';
 import {
-  Area,
-  AreaChart,
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Cell,
-  Legend,
-  Line,
-  LineChart,
-  Pie,
-  PieChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts';
-import type { ChartRow, ChartSpec } from '../model/chart-spec';
+  hasNumericData,
+  prepareCartesianRows,
+  prepareDonutBarRows,
+  prepareDonutData,
+  shouldUseHorizontalBar,
+} from '../model/chart-adaptation';
+import type { ChartRow, ChartSpec, DonutSummary } from '../model/chart-spec';
 import styles from './ChartRenderer.module.css';
-
-const SERIES_COLORS = [
-  'var(--chart-series-01)',
-  'var(--chart-series-02)',
-  'var(--chart-series-03)',
-  'var(--chart-series-04)',
-  'var(--chart-series-05)',
-  'var(--chart-series-06)',
-  'var(--chart-series-07)',
-  'var(--chart-series-08)',
-] as const;
-
-function getSeriesColor(index: number): string {
-  return SERIES_COLORS[index % SERIES_COLORS.length];
-}
-
-function toChartNumber(value: unknown): number | null {
-  if (typeof value === 'number' && Number.isFinite(value)) {
-    return value;
-  }
-  if (typeof value === 'string' && value.trim() !== '') {
-    const parsed = Number(value);
-    if (Number.isFinite(parsed)) {
-      return parsed;
-    }
-  }
-  return null;
-}
-
-function normalizeRows(rows: readonly ChartRow[], spec: ChartSpec): Record<string, string | number | null>[] {
-  return rows.map((row) => {
-    const normalized: Record<string, string | number | null> = {
-      [spec.categoryKey]: row[spec.categoryKey] == null ? '—' : String(row[spec.categoryKey]),
-    };
-    for (const s of spec.series) {
-      normalized[s.dataKey] = toChartNumber(row[s.dataKey]);
-    }
-    return normalized;
-  });
-}
 
 type Props = {
   spec: ChartSpec;
   rows: readonly ChartRow[];
   hideTitle?: boolean;
-  donutSummary?: { value: string; caption: string; colors: readonly string[] };
+  donutSummary?: DonutSummary;
 };
 
+type DonutOverride = 'auto' | 'pie' | 'bar';
+
+function usePrefersReducedMotion(): boolean {
+  const [reduced, setReduced] = useState(() =>
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+      return;
+    }
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const onChange = () => setReduced(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
+  return reduced;
+}
+
 export function ChartRenderer({ spec, rows, hideTitle = false, donutSummary }: Props) {
-  if (rows.length === 0 || spec.series.length === 0) {
-    return <p className={styles.empty}>Нет данных для построения графика.</p>;
+  const [donutOverride, setDonutOverride] = useState<DonutOverride>('auto');
+  const prefersReducedMotion = usePrefersReducedMotion();
+
+  useEffect(() => {
+    setDonutOverride('auto');
+  }, [spec, rows]);
+
+  const isKnownType =
+    spec.type === 'bar' ||
+    spec.type === 'line' ||
+    spec.type === 'area' ||
+    spec.type === 'donut';
+
+  const hasNumbers = useMemo(
+    () => isKnownType && rows.length > 0 && spec.series.length > 0 && hasNumericData(rows, spec.series),
+    [isKnownType, rows, spec.series],
+  );
+
+  const donut = useMemo(() => {
+    if (!hasNumbers || spec.type !== 'donut') {
+      return null;
+    }
+    return prepareDonutData(rows, spec, {
+      donutColors: donutSummary?.colors,
+      forcePie: donutOverride === 'pie',
+      isSummary: Boolean(donutSummary),
+    });
+  }, [hasNumbers, spec, rows, donutSummary, donutOverride]);
+
+  const showBarFromDonut =
+    spec.type === 'donut' &&
+    !donutSummary &&
+    (donutOverride === 'bar' || donut?.kind === 'bar-fallback');
+
+  const cartesian = useMemo(() => {
+    if (!hasNumbers) {
+      return null;
+    }
+    if (showBarFromDonut) {
+      return prepareDonutBarRows(rows, spec);
+    }
+    return prepareCartesianRows(rows, spec);
+  }, [hasNumbers, showBarFromDonut, rows, spec]);
+
+  if (!isKnownType) {
+    return (
+      <div className={styles.root}>
+        <p className={styles.empty}>Неизвестный тип графика.</p>
+      </div>
+    );
   }
 
-  const data = normalizeRows(rows, spec);
-  const tooltipStyle = {
-    backgroundColor: 'var(--chart-surface)',
-    border: '1px solid var(--chart-border)',
-    borderRadius: 'var(--chart-radius)',
-    color: 'var(--chart-text)',
-    fontSize: 'var(--chart-label-size)',
-  };
+  if (rows.length === 0 || spec.series.length === 0) {
+    return (
+      <div className={styles.root}>
+        <p className={styles.empty}>Нет данных для построения графика.</p>
+      </div>
+    );
+  }
+
+  if (!hasNumbers || !cartesian) {
+    return (
+      <div className={styles.root}>
+        <p className={styles.empty}>Нет числовых данных для построения графика.</p>
+      </div>
+    );
+  }
+
+  const canToggleDonutView =
+    spec.type === 'donut' &&
+    !donutSummary &&
+    (donut?.kind === 'pie'
+      ? donut.canSwitchToBar
+      : donut?.kind === 'bar-fallback' && donut.canSwitchToPie);
+
+  let statusNote: string | null = null;
+  if (spec.type === 'donut' && !donutSummary && donut) {
+    if (donut.kind === 'bar-fallback') {
+      statusNote =
+        donut.reason === 'too-many-categories'
+          ? 'Показано как столбчатая диаграмма (много категорий).'
+          : 'Показано как столбчатая диаграмма (неподходящие значения для круга).';
+    } else if (showBarFromDonut) {
+      statusNote = 'Показано как столбчатая диаграмма.';
+    } else if (donut.groupedOtherCount > 0) {
+      statusNote = `Топ-6 категорий; ещё ${donut.groupedOtherCount} объединены в «Прочее».`;
+    }
+  }
+
+  const showHeader = !hideTitle && Boolean(spec.title || spec.subtitle || canToggleDonutView);
 
   return (
     <div className={styles.root}>
-      {!hideTitle && (spec.title || spec.subtitle) && (
+      {showHeader && (
         <header className={styles.header}>
-          {spec.title && <h2 className={styles.title}>{spec.title}</h2>}
-          {spec.subtitle && <p className={styles.subtitle}>{spec.subtitle}</p>}
+          <div className={styles.headerRow}>
+            <div className={styles.titles}>
+              {spec.title && <h2 className={styles.title}>{spec.title}</h2>}
+              {spec.subtitle && <p className={styles.subtitle}>{spec.subtitle}</p>}
+            </div>
+            {canToggleDonutView && (
+              <button
+                type="button"
+                className={styles.modeToggle}
+                onClick={() =>
+                  setDonutOverride(showBarFromDonut ? 'pie' : 'bar')
+                }
+              >
+                {showBarFromDonut ? 'Круговая (топ-6)' : 'Столбцы'}
+              </button>
+            )}
+          </div>
+          {statusNote && <p className={styles.note}>{statusNote}</p>}
         </header>
       )}
-      <div className={styles.canvas} data-summary={donutSummary ? true : undefined}>
-        <ResponsiveContainer width="100%" height="100%">
-          {spec.type === 'bar' ? (
-            spec.orientation === 'horizontal' ? (
-              <BarChart data={data} layout="vertical" margin={{ top: 8, right: 20, left: 16, bottom: 8 }}>
-                <CartesianGrid stroke="var(--chart-grid)" strokeDasharray="3 3" horizontal={false} />
-                <XAxis type="number" tick={{ fill: 'var(--chart-muted)', fontSize: 12 }} />
-                <YAxis
-                  type="category"
-                  dataKey={spec.categoryKey}
-                  width={130}
-                  tick={{ fill: 'var(--chart-text)', fontSize: 12 }}
-                />
-                <Tooltip contentStyle={tooltipStyle} />
-                {spec.series.length > 1 && <Legend />}
-                {spec.series.map((s, index) => (
-                  <Bar
-                    key={s.dataKey}
-                    dataKey={s.dataKey}
-                    name={s.unit ? `${s.label} (${s.unit})` : s.label}
-                    fill={getSeriesColor(index)}
-                    radius={[0, 3, 3, 0]}
-                  />
-                ))}
-              </BarChart>
-            ) : (
-              <BarChart data={data} margin={{ top: 8, right: 20, left: 8, bottom: 8 }}>
-                <CartesianGrid stroke="var(--chart-grid)" strokeDasharray="3 3" vertical={false} />
-                <XAxis dataKey={spec.categoryKey} tick={{ fill: 'var(--chart-muted)', fontSize: 12 }} />
-                <YAxis tick={{ fill: 'var(--chart-muted)', fontSize: 12 }} />
-                <Tooltip contentStyle={tooltipStyle} />
-                {spec.series.length > 1 && <Legend />}
-                {spec.series.map((s, index) => (
-                  <Bar
-                    key={s.dataKey}
-                    dataKey={s.dataKey}
-                    name={s.unit ? `${s.label} (${s.unit})` : s.label}
-                    fill={getSeriesColor(index)}
-                    radius={[3, 3, 0, 0]}
-                  />
-                ))}
-              </BarChart>
-            )
-          ) : spec.type === 'line' ? (
-            <LineChart data={data} margin={{ top: 8, right: 20, left: 8, bottom: 8 }}>
-              <CartesianGrid stroke="var(--chart-grid)" strokeDasharray="3 3" vertical={false} />
-              <XAxis dataKey={spec.categoryKey} tick={{ fill: 'var(--chart-muted)', fontSize: 12 }} />
-              <YAxis tick={{ fill: 'var(--chart-muted)', fontSize: 12 }} />
-              <Tooltip contentStyle={tooltipStyle} />
-              {spec.series.length > 1 && <Legend />}
-              {spec.series.map((s, index) => (
-                <Line
-                  key={s.dataKey}
-                  type="monotone"
-                  dataKey={s.dataKey}
-                  name={s.unit ? `${s.label} (${s.unit})` : s.label}
-                  stroke={getSeriesColor(index)}
-                  strokeWidth={2.5}
-                  dot={{ r: 3 }}
-                />
-              ))}
-            </LineChart>
-          ) : spec.type === 'area' ? (
-            <AreaChart data={data} margin={{ top: 8, right: 20, left: 8, bottom: 8 }}>
-              <CartesianGrid stroke="var(--chart-grid)" strokeDasharray="3 3" vertical={false} />
-              <XAxis dataKey={spec.categoryKey} tick={{ fill: 'var(--chart-muted)', fontSize: 12 }} />
-              <YAxis tick={{ fill: 'var(--chart-muted)', fontSize: 12 }} />
-              <Tooltip contentStyle={tooltipStyle} />
-              {spec.series.length > 1 && <Legend />}
-              {spec.series.map((s, index) => (
-                <Area
-                  key={s.dataKey}
-                  type="monotone"
-                  dataKey={s.dataKey}
-                  name={s.unit ? `${s.label} (${s.unit})` : s.label}
-                  stroke={getSeriesColor(index)}
-                  fill={getSeriesColor(index)}
-                  fillOpacity={0.16}
-                  strokeWidth={2.5}
-                />
-              ))}
-            </AreaChart>
-          ) : (
-            <PieChart>
-              <Tooltip contentStyle={tooltipStyle} />
-              {!donutSummary && <Legend />}
-              <Pie
-                data={data}
-                dataKey={spec.series[0].dataKey}
-                nameKey={spec.categoryKey}
-                cx="50%"
-                cy="50%"
-                innerRadius={donutSummary ? '67%' : '52%'}
-                outerRadius={donutSummary ? '95%' : '80%'}
-                paddingAngle={2}
-                isAnimationActive={donutSummary ? false : 'auto'}
-                stroke={donutSummary ? 'var(--chart-surface)' : undefined}
-              >
-                {data.map((_, index) => (
-                  <Cell key={`cell-${index}`} fill={donutSummary?.colors[index] ?? getSeriesColor(index)} />
-                ))}
-              </Pie>
-            </PieChart>
-          )}
-        </ResponsiveContainer>
-        {donutSummary && (
-          <div className={styles.summary}>
-            <strong>{donutSummary.value}</strong>
-            <span>{donutSummary.caption}</span>
-          </div>
-        )}
-      </div>
+
+      {spec.type === 'donut' && !showBarFromDonut && donut?.kind === 'pie' ? (
+        <DonutChart
+          slices={donut.slices}
+          total={donut.total}
+          series={spec.series}
+          donutSummary={donutSummary}
+          prefersReducedMotion={prefersReducedMotion}
+        />
+      ) : (
+        <CartesianChart
+          kind={spec.type === 'donut' ? 'bar' : spec.type}
+          horizontal={
+            spec.type === 'donut'
+              ? true
+              : spec.type === 'bar'
+                ? shouldUseHorizontalBar(spec, cartesian.data)
+                : false
+          }
+          data={cartesian.data}
+          series={spec.type === 'donut' ? spec.series.slice(0, 1) : spec.series}
+          labelMap={cartesian.labelMap}
+          hasNegative={cartesian.hasNegative}
+          hasPositive={cartesian.hasPositive}
+          prefersReducedMotion={prefersReducedMotion}
+        />
+      )}
     </div>
   );
 }

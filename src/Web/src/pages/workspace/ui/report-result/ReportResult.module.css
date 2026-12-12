@@ -16,8 +16,8 @@
   font-size: 14px;
 }
 
-.inner h2 { margin: 0; font: 400 20px/26px var(--font-heading); }
-.inner p { line-height: 1.6; }
+.inner > h2 { margin: 0; font: 400 20px/26px var(--font-heading); }
+.inner > p { line-height: 1.6; }
 .chart { display: grid; gap: 12px; margin: 24px 0 0; padding: 0; list-style: none; }
 .chart li { display: grid; grid-template-columns: minmax(85px, 120px) minmax(30px, 1fr) 4ch; align-items: center; gap: 12px; }
 .chart strong { text-align: end; font-weight: 500; font-variant-numeric: tabular-nums; }

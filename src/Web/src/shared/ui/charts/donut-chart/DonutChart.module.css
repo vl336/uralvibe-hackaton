@@ -1,0 +1,51 @@
+.layout {
+  display: grid;
+  grid-template-columns: minmax(210px, 250px) minmax(0, 1fr);
+  align-items: center;
+  gap: 16px 20px;
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+
+.ringCanvas {
+  inline-size: 100%;
+  block-size: 240px;
+  min-inline-size: 0;
+}
+
+.legendPane {
+  min-inline-size: 0;
+}
+
+@container (max-width: 520px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ringCanvas {
+    block-size: 220px;
+  }
+}
+
+.summaryCanvas {
+  position: relative;
+  inline-size: 100%;
+  block-size: 198px;
+  min-inline-size: 0;
+}
+
+.summary {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  color: var(--chart-muted);
+  font-size: var(--chart-label-size);
+  pointer-events: none;
+}
+
+.summary strong {
+  color: var(--chart-text);
+  font: 500 28px/1.3 var(--chart-heading-font);
+}

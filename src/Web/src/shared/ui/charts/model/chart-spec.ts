@@ -24,3 +24,9 @@ export type ChartOrientation = z.infer<typeof chartOrientationSchema>;
 export type ChartSeries = z.infer<typeof chartSeriesSchema>;
 export type ChartSpec = z.infer<typeof chartSpecSchema>;
 export type ChartRow = Record<string, unknown>;
+
+export type DonutSummary = {
+  value: string;
+  caption: string;
+  colors: readonly string[];
+};

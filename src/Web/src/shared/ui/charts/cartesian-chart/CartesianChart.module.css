@@ -1,0 +1,22 @@
+.wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+
+.canvas {
+  inline-size: 100%;
+  block-size: 300px;
+  min-inline-size: 0;
+}
+
+.scrollCanvas {
+  inline-size: 100%;
+  max-block-size: 460px;
+  min-inline-size: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-inline-end: 4px;
+}
