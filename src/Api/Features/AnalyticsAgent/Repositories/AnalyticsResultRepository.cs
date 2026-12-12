@@ -14,6 +14,12 @@ internal sealed class AnalyticsResultRepository(HrAssistantDbContext db) : IResu
         await db.SaveChangesAsync(cancellationToken);
     }
 
+    public Task<SavedResult?> FindResultAsync(string resultId, CancellationToken cancellationToken) =>
+        db.AnalyticsResults
+            .Where(result => result.Id == resultId && result.OwnerId == LocalWorkspace.OwnerId)
+            .Select(result => new SavedResult(result.SuggestedReportTitle))
+            .SingleOrDefaultAsync(cancellationToken);
+
     public Task<SavedChart?> FindAsync(string resultId, string chartId, CancellationToken cancellationToken) =>
         db.ResultCharts
             .Where(chart => chart.Id == chartId && chart.ResultId == resultId
