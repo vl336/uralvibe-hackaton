@@ -106,7 +106,7 @@ internal sealed class TypicalAnalyticsTools(SqlQueryExecutor executor, SemanticC
         {
             ShareCategory = shareCategory, ResolveOrganization = true
         };
-        var result = await executor.ExecuteAsync(plan, context.Access, token);
+        var result = await executor.ExecuteAsync(plan, context, token);
         if (result.Clarification is { } clarification) return RequestClarificationTool.Execute(clarification);
         if (result.DataSet is not { } data) return ToolExecutionResult.Failure(result.Error ?? "Нет результата запроса.");
         context.ExecutedSql.Add(data.Sql);
