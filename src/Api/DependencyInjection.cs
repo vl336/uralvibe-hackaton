@@ -12,7 +12,8 @@ internal static class DependencyInjection
         this IServiceCollection services, string? applicationDb)
     {
         services.AddMediatR(config => config.RegisterServicesFromAssembly(typeof(DependencyInjection).Assembly));
-        services.AddDbContext<HrAssistantDbContext>(options => options.UseNpgsql(applicationDb));
+        services.AddDbContext<HrAssistantDbContext>(options =>
+            options.UseNpgsql(applicationDb).UseSnakeCaseNamingConvention());
         services.AddScoped<LocalWorkspace>();
         services.AddAgentChat();
         services.AddReports();

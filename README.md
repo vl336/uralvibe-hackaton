@@ -8,19 +8,30 @@ API, .NET 10 SDK:
 
 ```sh
 dotnet build HrAssistant.slnx
-dotnet run --project src/Api
+dotnet dev-certs https --trust
 ```
 
-Профиль запуска слушает `http://localhost:5050`. Чат и отчёты работают в `Development` с локальными запросами и синтетическими данными. Перед запуском задайте параметры в User Secrets проекта API или через переменные окружения.
+Профиль запуска слушает `https://localhost:7050` и `http://localhost:5050`. Вход с refresh-cookie выполняется через HTTPS. Перед запуском задайте параметры в User Secrets проекта API или через переменные окружения:
 
 | Переменная окружения | Назначение |
 | --- | --- |
-| `ConnectionStrings__Application` | Отдельная созданная база приложения PostgreSQL. При запуске Evolve применяет встроенные миграции. |
+| `ConnectionStrings__Application` | База приложения PostgreSQL. В `Development` Evolve применяет миграции при запуске. |
+| `Identity__SigningKey` | Случайный секрет для подписи JWT длиной от 32 байт. |
+| `Identity__AllowedOrigins__0` | HTTPS origin клиента. |
 | `AnalyticsAgent__DatabaseConnectionString` | Подключение с правом чтения к синтетической аналитической БД. |
-| `AnalyticsAgent__OpenAIApiKey` | Ключ для чата. Обновление сохранённых панелей работает без модели. |
-| `AnalyticsAgent__SourceId` | Стабильное имя источника, по умолчанию `hr`. При смене источника задайте новое имя, чтобы старые панели не обращались к другой базе. |
+| `AnalyticsAgent__OpenAIApiKey` | Ключ для чата. |
+| `AnalyticsAgent__SourceId` | Стабильное имя источника, по умолчанию `hr`. |
 
-Для User Secrets замените двойное подчёркивание на двоеточие. Строка подключения к базе приложения нужна для сохранения результатов перед завершением SSE. [Контракт чата и отчётов](docs/web/integration.md).
+Для User Secrets замените двойное подчёркивание на двоеточие. Например:
+
+```sh
+dotnet user-secrets set "ConnectionStrings:Application" "<PostgreSQL connection string>" --project src/Api
+dotnet user-secrets set "Identity:SigningKey" "<at least 32 cryptographically random bytes>" --project src/Api
+dotnet user-secrets set "Identity:AllowedOrigins:0" "https://localhost:7050" --project src/Api
+dotnet run --project src/Api
+```
+
+В `Development` Evolve применяет [миграции App DB](src/Infrastructure/Data/Migrations). Новые аккаунты получают роль `user`. Маршруты аналитики и отчётов закрыты до подключения проверки прав на данные; их контракт описан в [документации Web](docs/web/integration.md).
 
 Фронтенд, Node.js 24 и pnpm:
 

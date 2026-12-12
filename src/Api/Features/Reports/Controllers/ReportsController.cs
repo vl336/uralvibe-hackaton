@@ -3,12 +3,15 @@ using HrAssistant.Features.Reports.Commands;
 using HrAssistant.Features.Reports.DTOs.Requests;
 using HrAssistant.Features.Reports.DTOs.Responses;
 using HrAssistant.Features.Reports.Queries;
+using HrAssistant.Features.IdentityAccess.Constants;
 using MediatR;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace HrAssistant.Features.Reports.Controllers;
 
 [ApiController]
+[Authorize(Policy = IdentityPolicies.Analytics)]
 [ServiceFilter<LocalWorkspace>]
 [Route("api/reports")]
 [ProducesResponseType(StatusCodes.Status403Forbidden)]

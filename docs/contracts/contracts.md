@@ -5,11 +5,11 @@ JSON camelCase, UUID strings, UTC ISO 8601, enum lowercase strings, null тол�
 ## 1. Public API
 | Method + path | Request | Response |
 |---|---|---|
-| POST /api/auth/register | email, password, name | 201 userId (без HR-grants) |
-| POST /api/auth/login | email, password | 200 accessToken, expiresIn + refresh cookie |
-| POST /api/auth/refresh | cookie | rotated token + cookie |
-| POST /api/auth/logout | cookie | 204 |
-| GET /api/users/me | — | id,name,roles,permissions |
+| POST /api/auth/register | email, password, name | 201 `{userId}`, сервер присваивает роль `user` |
+| POST /api/auth/login | email, password | 200 `{accessToken,expiresIn}` + refresh cookie |
+| POST /api/auth/refresh | refresh cookie | rotated access token + rotated cookie; повтор отозванного токена отзывает сессии |
+| POST /api/auth/logout | refresh cookie | 204; refresh session отозвана |
+| GET /api/users/me | bearer JWT | 200 `{id,email,name,role}` |
 | GET /api/users?search= | search, cursor, limit | safe directory items(id,name), nextCursor; reports.share required |
 | GET /api/conversations | cursor,limit | items(id,title,updatedAt),nextCursor |
 | POST /api/conversations | title | 201 id,title |
@@ -36,6 +36,8 @@ JSON camelCase, UUID strings, UTC ISO 8601, enum lowercase strings, null тол�
 | PUT /api/admin/roles/{id}/permissions | permissions, dataGrants | 204, policy version bump |
 
 No execute-sql endpoint. Report scope=owned/shared lists exclude or redact unauthorized metadata. Pagination default 20 max 100 (proposal). Admin endpoints restricted by explicit operations. Capabilities are UX hints only; backend rechecks each call.
+
+`POST /api/auth/*` requires an HTTPS `Origin` from `Identity:AllowedOrigins`. The refresh cookie is named `__Host-hr_refresh` and uses `HttpOnly`, `Secure`, `SameSite=Strict` and `Path=/` in all environments. Refresh tokens rotate and are stored as hashes. Analytics and report routes stay closed until query execution can enforce data grants and organization scopes.
 
 ## 2. Chat / SSE
 `POST /api/conversations/{id}/messages`, header Authorization: Bearer, body:
