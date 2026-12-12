@@ -11,4 +11,16 @@ internal interface IIdentityRepository
     Task AddSessionAsync(UserAccount account, NewRefreshSession session, string? passwordHash, CancellationToken cancellationToken);
     Task<Guid?> RotateSessionAsync(string previousTokenHash, NewRefreshSession session, CancellationToken cancellationToken);
     Task RevokeSessionAsync(string tokenHash, DateTimeOffset revokedAt, CancellationToken cancellationToken);
+    Task<bool> CreatePasswordResetTokenAsync(
+        Guid userId,
+        string tokenHash,
+        DateTimeOffset createdAt,
+        DateTimeOffset expiresAt,
+        TimeSpan cooldown,
+        CancellationToken cancellationToken);
+    Task<bool> ResetPasswordAsync(
+        string tokenHash,
+        DateTimeOffset now,
+        Func<UserAccount, string> hashPassword,
+        CancellationToken cancellationToken);
 }
