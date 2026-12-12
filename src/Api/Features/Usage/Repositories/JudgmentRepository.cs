@@ -34,7 +34,7 @@ internal sealed class JudgmentRepository(HrAssistantDbContext db)
         db.ConversationEntries
             .Where(entry => entry.ConversationId == candidate.ConversationId && entry.Position < candidate.Position)
             .OrderByDescending(entry => entry.Position).Take(3)
-            .Select(entry => new ConversationTurn(entry.Question, entry.Answer))
+            .Select(entry => new ConversationTurn(entry.Question, entry.Answer, entry.NeedsClarification))
             .ToListAsync(cancellationToken);
 
     public async Task<bool> TryClaimAsync(

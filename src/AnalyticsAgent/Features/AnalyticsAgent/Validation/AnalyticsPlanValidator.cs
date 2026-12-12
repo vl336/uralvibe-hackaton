@@ -33,12 +33,35 @@ internal static class AnalyticsPlanValidator
             || !plan.GroupBy.SequenceEqual(["personnel_category"]) || plan.ShareCategory.Length is 0 or > 160))
             throw new SqlValidationException("Целевая категория допускается только при расчёте доли по категориям.");
 
+        if (plan.EmployeeList)
+        {
+            ValidateEmployeeList(plan);
+        }
+
         if (!IsDate(plan.StartDate) || !IsDate(plan.EndDate)
             || plan.EndDate is not null && string.CompareOrdinal(plan.StartDate, plan.EndDate) > 0)
         {
             throw new SqlValidationException("Укажите корректные границы периода в формате YYYY-MM-DD.");
         }
     }
+
+    private static void ValidateEmployeeList(AnalyticsPlan plan)
+    {
+        if (plan.Metric != "headcount" || plan.StartDate is not null || plan.Top is not null ||
+            plan.GroupBy.Length == 0 || !plan.ResolveOrganization)
+        {
+            throw new SqlValidationException("Для списка укажите поля и одну дату среза.");
+        }
+
+        if (plan.GroupBy.Any(field => !IsListField(field)) ||
+            plan.Filters.Any(filter => !IsListField(filter.Field) && filter.Field != "organization_type"))
+        {
+            throw new SqlValidationException("Для обезличенного списка доступны только оргструктура, категория персонала, должность, грейд и вид занятости.");
+        }
+    }
+
+    private static bool IsListField(string field) => field is
+        "division" or "enterprise" or "shop" or "unit" or "personnel_category" or "position" or "grade" or "employment_type";
 
     public static bool AllowsMetric(AnalyticsAccess access, string metric) =>
         access.Grants.Count == 0 || access.Grants.Any(grant => grant.AllowedMetrics.Contains(metric));

@@ -96,7 +96,10 @@ internal sealed class QueryBreakdown(MetricSource source, QueryParameters parame
             case "sex" or "city" or "education" when source.Table == "f_assign":
                 JoinEmployee();
                 return field == "education" ? "emp.edu_cd" : $"emp.{field}";
-            case "employment_type" when source.Table == "f_assign": return "f.emp_type";
+            case "employment_type" when source.Table == "f_assign":
+                if (useCode) return "f.emp_type";
+                joins.Add("JOIN d_emp_type employment ON employment.emp_type = f.emp_type");
+                return "employment.emp_type_nm";
             case "personnel_category" when source.Table != "f_move":
                 var category = source.Table == "f_hc_month" ? "f.cat_cd" : "pos.cat_cd";
                 if (source.Table != "f_hc_month")
