@@ -7,6 +7,12 @@ const organizationScopeSchema = z.object({
   includeChildren: z.boolean(),
 });
 
+export type AccessAssignment = {
+  roleCode: string;
+  allOrganizations: boolean;
+  organizationScopes: OrganizationScope[];
+};
+
 const adminUserSchema = z.object({
   id: z.string().min(1),
   email: z.string().email(),
@@ -61,16 +67,12 @@ export function getAccessRoles(accessToken: string, signal?: AbortSignal): Promi
 export function replaceUserRole(
   accessToken: string,
   userId: string,
-  payload: {
-    roleCode: string;
-    allOrganizations: boolean;
-    organizationScopes: OrganizationScope[];
-  },
+  payload: AccessAssignment,
 ): Promise<void> {
   return requestVoid(`/api/admin/users/${encodeURIComponent(userId)}/roles`, {
     method: 'PUT',
     accessToken,
-    body: JSON.stringify(payload),
+    body: payload,
   });
 }
 
@@ -85,6 +87,6 @@ export function replaceRolePermissions(
   return requestVoid(`/api/admin/roles/${encodeURIComponent(roleCode)}/permissions`, {
     method: 'PUT',
     accessToken,
-    body: JSON.stringify(payload),
+    body: payload,
   });
 }

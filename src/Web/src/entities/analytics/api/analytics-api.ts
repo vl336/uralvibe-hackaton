@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { requestJson, streamSse } from '@/shared/api';
+import { requestJson, requestVoid, streamSse } from '@/shared/api';
 import {
   completedResponseSchema,
   conversationResponseSchema,
@@ -53,6 +53,21 @@ export async function getConversation(
     accessToken,
     signal: options.signal,
     schema: conversationResponseSchema,
+  });
+}
+
+export function renameConversation(conversationId: string, title: string, accessToken: string): Promise<void> {
+  return requestVoid(`/api/analytics-agent/conversations/${encodeURIComponent(conversationId)}`, {
+    method: 'PATCH',
+    body: { title },
+    accessToken,
+  });
+}
+
+export function deleteConversation(conversationId: string, accessToken: string): Promise<void> {
+  return requestVoid(`/api/analytics-agent/conversations/${encodeURIComponent(conversationId)}`, {
+    method: 'DELETE',
+    accessToken,
   });
 }
 

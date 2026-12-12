@@ -1,8 +1,10 @@
 import type { ReactNode } from 'react';
-import { Navigate, Route, Routes, useSearchParams } from 'react-router';
+import { Navigate, Route, Routes, useLocation, useSearchParams } from 'react-router';
 import { useAuth } from '@/features/auth';
 import { ResultExport } from '@/features/export-result';
+import { AccessPage } from '@/pages/access';
 import { ConfirmEmailPage } from '@/pages/confirm-email';
+import { DialogsPage } from '@/pages/dialogs';
 import { ForgotPasswordPage } from '@/pages/forgot-password';
 import { HomePage } from '@/pages/home';
 import { LoginPage } from '@/pages/login';
@@ -22,16 +24,22 @@ function SessionLoading() {
 function ProtectedRoute({
   loginHref,
   children,
+  adminOnly = false,
 }: {
   loginHref: string;
   children: ReactNode;
+  adminOnly?: boolean;
 }) {
-  const { status } = useAuth();
+  const { status, user } = useAuth();
+  const { search } = useLocation();
   if (status === 'loading') {
     return <SessionLoading />;
   }
   if (status === 'unauthenticated') {
     return <Navigate to={loginHref} replace />;
+  }
+  if (adminOnly && user?.role !== 'ADMIN') {
+    return <Navigate to={{ pathname: '/settings', search }} replace />;
   }
   return <>{children}</>;
 }
@@ -54,6 +62,7 @@ function GuestOnlyRoute({
 }
 
 export function AppRouter() {
+  const { hash } = useLocation();
   const [params] = useSearchParams();
   const theme = params.get('theme') === 'white' ? 'white' : 'paper';
   const themeSearch = params.get('theme') === theme ? `?theme=${theme}` : '';
@@ -115,11 +124,22 @@ export function AppRouter() {
           path="/workspace"
           element={
             <ProtectedRoute loginHref={loginHref}>
-              <WorkspacePage />
+              {hash === '#workspace-dialogs'
+                ? <Navigate to={{ pathname: '/dialogs', search: themeSearch }} replace />
+                : <WorkspacePage />}
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/dialogs"
+          element={
+            <ProtectedRoute loginHref={loginHref}>
+              <DialogsPage />
             </ProtectedRoute>
           }
         />
         <Route path="/settings" element={<ProtectedRoute loginHref={loginHref}><ProfilePage /></ProtectedRoute>} />
+        <Route path="/access" element={<ProtectedRoute loginHref={loginHref} adminOnly><AccessPage /></ProtectedRoute>} />
         <Route path="/reports" element={<ProtectedRoute loginHref={loginHref}><ReportsPage /></ProtectedRoute>} />
         <Route path="/usage" element={<ProtectedRoute loginHref={loginHref}><UsagePage /></ProtectedRoute>} />
         <Route path="/export" element={<main><ResultExport /></main>} />

@@ -20,6 +20,11 @@ namespace HrAssistant.Features.AnalyticsAgent.Controllers;
 [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
 public sealed class AnalyticsAgentController(ISender sender) : ControllerBase
 {
+    [HttpGet("headcount")]
+    [ProducesResponseType<HeadcountDashboardResponse>(StatusCodes.Status200OK)]
+    public Task<HeadcountDashboardResponse> Headcount(CancellationToken cancellationToken) =>
+        sender.Send(new GetHeadcountDashboardQuery(), cancellationToken);
+
     [HttpPost("chat")]
     [ProducesResponseType(typeof(void), StatusCodes.Status200OK, "text/event-stream")]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -49,5 +54,24 @@ public sealed class AnalyticsAgentController(ISender sender) : ControllerBase
         var query = new GetConversationQuery(conversationId, beforePosition, limit);
         var conversation = await sender.Send(query, cancellationToken);
         return conversation is null ? NotFound() : Ok(conversation);
+    }
+
+    [HttpPatch("conversations/{conversationId:guid}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Rename(
+        Guid conversationId, [FromBody] RenameConversationRequest request, CancellationToken cancellationToken)
+    {
+        var renamed = await sender.Send(new RenameConversationCommand(conversationId, request.Title.Trim()), cancellationToken);
+        return renamed ? NoContent() : NotFound();
+    }
+
+    [HttpDelete("conversations/{conversationId:guid}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Delete(Guid conversationId, CancellationToken cancellationToken)
+    {
+        var deleted = await sender.Send(new DeleteConversationCommand(conversationId), cancellationToken);
+        return deleted ? NoContent() : NotFound();
     }
 }

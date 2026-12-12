@@ -21,7 +21,7 @@ internal sealed class ConversationRepository(
     private Guid CurrentUserId => Guid.Parse(currentUser.UserId);
 
     private IQueryable<Conversation> Owned(string scopeKey) =>
-        db.Conversations.Where(c => c.OwnerId == CurrentUserId && c.AccessScope == scopeKey
+        db.Conversations.Where(c => c.OwnerId == CurrentUserId && c.AccessScope == scopeKey && c.DeletedAt == null
             && !c.Entries.Any(e => e.Result.AccessScope != scopeKey || e.Result.OwnerId != currentUser.UserId));
 
     public async Task<List<ConversationSummaryResponse>> ListAsync(int offset, int limit, CancellationToken cancellationToken)
@@ -31,7 +31,7 @@ internal sealed class ConversationRepository(
             .Skip(offset).Take(limit)
             .Select(c => new ConversationSummaryResponse(c.Id,
                 c.Entries.OrderBy(entry => entry.Position).Select(entry => entry.Question).First(),
-                c.UpdatedAt))
+                c.UpdatedAt, c.Title))
             .ToListAsync(cancellationToken);
     }
 
@@ -56,6 +56,23 @@ internal sealed class ConversationRepository(
         }
 
         return conversation;
+    }
+
+    public async Task<bool> RenameAsync(Guid id, string title, CancellationToken cancellationToken)
+    {
+        var scopeKey = await access.RequireScopeKeyAsync(cancellationToken);
+        var updated = await Owned(scopeKey).Where(c => c.Id == id)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(c => c.Title, title), cancellationToken);
+        return updated > 0;
+    }
+
+    public async Task<bool> DeleteAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var scopeKey = await access.RequireScopeKeyAsync(cancellationToken);
+        var deletedAt = DateTimeOffset.UtcNow;
+        var updated = await Owned(scopeKey).Where(c => c.Id == id)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(c => c.DeletedAt, deletedAt), cancellationToken);
+        return updated > 0;
     }
 
     public async Task<Dictionary<string, string>> GetReportIdsByResultIdsAsync(

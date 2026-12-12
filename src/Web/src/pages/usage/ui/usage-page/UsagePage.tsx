@@ -18,7 +18,7 @@ const periods = [
 ] as const;
 
 export function UsagePage() {
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const [params, setParams] = useSearchParams();
   const [notice, setNotice] = useState('');
   const days = periods.find((period) => period.value === params.get('days'))?.value ?? '30';
@@ -40,7 +40,6 @@ export function UsagePage() {
       notice={notice}
       onDismissNotice={() => setNotice('')}
       onNotifications={() => setNotice('Новых уведомлений нет.')}
-      onSignOut={() => void logout()}
     >
       <div className={styles.page} aria-busy={state.status === 'loading'}>
         <header className={styles.heading}>

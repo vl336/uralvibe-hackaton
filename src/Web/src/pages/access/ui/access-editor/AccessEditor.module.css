@@ -1,0 +1,12 @@
+.form { display: grid; align-content: start; gap: 16px; min-block-size: 100%; }
+.form p { margin: 5px 0 0; color: var(--text-secondary); font-size: 13px; }
+.form p[role='status'] { color: var(--status-positive); }
+.person { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 6px; background: var(--surface-selected); overflow-wrap: anywhere; }
+.person span { display: grid; place-items: center; flex: 0 0 36px; block-size: 36px; border-radius: 50%; background: var(--surface-avatar); }
+.person small { display: block; font-size: 12px; color: var(--text-secondary); }
+.scope { min-inline-size: 0; margin: 0; border: 0; padding: 0; font-size: 13px; }
+.scope legend { margin-block-end: 8px; padding: 0; font: 400 20px/1.2 var(--font-heading); }
+.scope input[type='checkbox'] { accent-color: var(--accent-primary); }
+.scopeRow { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 5px 8px; margin-block-end: 12px; }
+.children { grid-column: 1 / -1; grid-row: 2; }
+.actions { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-self: end; border-block-start: 1px solid var(--border-default); padding-block-start: 16px; margin-block-start: auto; }

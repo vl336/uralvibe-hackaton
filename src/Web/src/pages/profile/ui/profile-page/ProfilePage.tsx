@@ -1,10 +1,8 @@
-import { useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { formatUserRole } from '@/entities/user';
+import { getUserInitials, getUserRoleLabel } from '@/entities/user';
 import { useAuth } from '@/features/auth';
 import { AppSectionLayout } from '@/widgets/app-section-layout';
-import { AccessAdminPanel } from '../access-admin-panel/AccessAdminPanel';
-import { AccessSummary } from '../access-summary/AccessSummary';
+import { ProfileAccess } from '../profile-access/ProfileAccess';
 import { ProfileAppearance } from '../profile-appearance/ProfileAppearance';
 import { ProfileDetails } from '../profile-details/ProfileDetails';
 import { ProfileSession } from '../profile-session/ProfileSession';
@@ -12,9 +10,13 @@ import styles from './ProfilePage.module.css';
 
 export function ProfilePage() {
   const [params, setParams] = useSearchParams();
-  const { user, logout } = useAuth();
-  const [notice, setNotice] = useState('');
+  const { user, changeName, logout } = useAuth();
   const theme = params.get('theme') === 'white' ? 'white' : 'paper';
+
+  if (!user) return null;
+
+  const role = getUserRoleLabel(user.role);
+  const initials = getUserInitials(user.name);
 
   function changeTheme(nextTheme: 'paper' | 'white') {
     setParams((current) => {
@@ -31,29 +33,19 @@ export function ProfilePage() {
   return (
     <AppSectionLayout
       section="settings"
-      breadcrumb={'Настройки\u00a0 / \u00a0Личный кабинет'}
+      breadcrumb={'Настройки  /  Личный кабинет'}
       white={theme === 'white'}
-      role={user ? formatUserRole(user.role) : ''}
-      notice={notice}
-      onDismissNotice={() => setNotice('')}
-      onNotifications={() => setNotice('Уведомлений пока нет.')}
-      onSignOut={signOut}
+      role={role}
     >
       <div className={styles.title}>
         <h1>Личный кабинет</h1>
-        <p>Ваш профиль, доступ к данным и настройки рабочего пространства.</p>
+        <p>Ваш профиль и настройки рабочего пространства.</p>
       </div>
       <div className={styles.cards}>
-        {user && (
-          <>
-            <ProfileDetails user={user} onUnavailable={() => setNotice('Изменение профиля пока недоступно.')} />
-            <ProfileAppearance theme={theme} onTheme={changeTheme} />
-            <AccessSummary user={user} />
-            {user.permissions.includes('access.roles.manage') && (
-              <AccessAdminPanel onNotice={setNotice} />
-            )}
-          </>
-        )}
+        <ProfileDetails key={user.id} name={user.name} email={user.email} role={role}
+          initials={initials} onChangeName={changeName} />
+        <ProfileAppearance theme={theme} onTheme={changeTheme} />
+        <ProfileAccess user={user} />
         <ProfileSession onSignOut={signOut} />
       </div>
     </AppSectionLayout>

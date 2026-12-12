@@ -43,6 +43,41 @@
 
 .item:enabled:hover { background: var(--surface-selected); }
 
+.item[role='switch']:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: -2px;
+}
+
+.switchTrack {
+  box-sizing: border-box;
+  display: flex;
+  flex: none;
+  align-items: center;
+  inline-size: 34px;
+  block-size: 20px;
+  margin-inline-start: auto;
+  padding-inline: 3px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  color: var(--text-secondary);
+  background: var(--surface-card);
+}
+
+.switchTrack::before {
+  content: '';
+  inline-size: 12px;
+  block-size: 12px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.item[aria-checked='true'] .switchTrack {
+  justify-content: flex-end;
+  color: var(--accent-on-primary);
+  border-color: var(--accent-primary);
+  background: var(--accent-primary);
+}
+
 .item:disabled {
   opacity: 0.55;
   cursor: default;

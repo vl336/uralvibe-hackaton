@@ -11,7 +11,6 @@
 }
 
 .sidebar::before { opacity: calc(var(--appearance-paper-grain) * 0.48); }
-.sidebar:has(.link[aria-expanded='true']) { z-index: 4; }
 .brand { align-self: flex-start; margin-inline-start: 12px; color: inherit; font: 400 36px/1.26 var(--font-heading); text-decoration: none; }
 .brand::after { display: block; content: ''; block-size: 2px; inline-size: 95px; margin-block-start: 2px; background: var(--accent-primary); }
 .toggle {

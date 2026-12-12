@@ -1,0 +1,30 @@
+.card { min-block-size: 190px; margin-block-start: 18px; padding: 18px 24px 8px; }
+.header { display: flex; align-items: center; justify-content: space-between; gap: 8px 14px; min-block-size: 33px; margin-block-end: 11px; }
+.header h2 { margin: 0; font: italic 400 26px/1.25 var(--font-heading); }
+.header a { color: var(--accent-primary); font-size: 14px; text-decoration: none; white-space: nowrap; }
+.header a:hover { text-decoration: underline; }
+.header a span { margin-inline-start: 5px; }
+.list { padding: 0; margin: 0; list-style: none; }
+.list li { border-block-start: 1px solid var(--border-default); }
+.list a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-block-size: 39px;
+  padding: 5px 33px 5px 12px;
+  color: var(--text-primary);
+  text-decoration: none;
+  font-size: 15px;
+}
+.list a:hover { background: var(--surface-selected); }
+.list a span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.list time { flex: none; color: var(--text-secondary); font-size: 12px; }
+.status { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 0; padding-block: 14px; font-size: 14px; color: var(--text-secondary); }
+
+@media (max-width: 540px) {
+  .card { padding-inline: 14px; }
+  .header { flex-wrap: wrap; }
+  .header h2 { font-size: 22px; }
+  .list a { padding-inline: 4px; font-size: 14px; }
+}

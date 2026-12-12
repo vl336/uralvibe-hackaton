@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useAuth } from '@/features/auth';
 import { useVoiceDictation, VoiceButton } from '@/features/voice-input';
 import { IconButton } from '@/shared/ui/icon-button/IconButton';
+import { QuickPrompts } from '../quick-prompts/QuickPrompts';
 import sparkle from './sparkle.svg';
 import styles from './QueryComposer.module.css';
 
@@ -11,6 +12,7 @@ type QueryComposerProps = {
 
 export function QueryComposer({ onSubmit }: QueryComposerProps) {
   const [text, setText] = useState('');
+  const inputRef = useRef<HTMLInputElement>(null);
   const { getAccessToken } = useAuth();
   const dictation = useVoiceDictation(
     (phrase) => setText((draft) => (draft.trim() ? `${draft.trimEnd()} ${phrase}` : phrase)),
@@ -32,6 +34,7 @@ export function QueryComposer({ onSubmit }: QueryComposerProps) {
         <span className={styles.paper} aria-hidden="true" />
         <img className={styles.icon} src={sparkle} alt="" width={30} height={30} />
         <input
+          ref={inputRef}
           className={styles.input}
           name="query"
           aria-label="Вопрос для Metron"
@@ -54,6 +57,13 @@ export function QueryComposer({ onSubmit }: QueryComposerProps) {
         />
       </form>
       {dictation.error && <div className={styles.error} role="status">{dictation.error}</div>}
+      <QuickPrompts
+        disabled={dictation.recording || dictation.transcribing}
+        onSelect={(query) => {
+          setText(query);
+          inputRef.current?.focus();
+        }}
+      />
     </div>
   );
 }

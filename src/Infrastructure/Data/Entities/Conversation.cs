@@ -8,6 +8,10 @@ public sealed class Conversation
 
     public string? AccessScope { get; set; }
 
+    public string? Title { get; set; }
+
+    public DateTimeOffset? DeletedAt { get; set; }
+
     public DateTimeOffset UpdatedAt { get; set; }
 
     public ICollection<ConversationEntry> Entries { get; } = [];

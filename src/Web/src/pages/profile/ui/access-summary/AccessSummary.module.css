@@ -1,9 +1,0 @@
-.access { min-block-size: 324px; }
-.caption { color: var(--text-secondary); font-size: 12px; }
-.permissions { display: grid; padding: 0; margin: 0; list-style: none; }
-.permissions li { min-block-size: 57px; display: flex; gap: 10px; align-items: flex-start; }
-.permissions li + li { min-block-size: 72px; border-block-start: 1px solid var(--border-default); padding-block-start: 14px; }
-.permissions li:last-child { min-block-size: 48px; }
-.icon { inline-size: 20px; block-size: 20px; flex: none; display: grid; place-content: center; }
-.icon img { display: block; }
-.permissions .title { margin-block-end: 4px; font-size: 14px; font-weight: 500; }

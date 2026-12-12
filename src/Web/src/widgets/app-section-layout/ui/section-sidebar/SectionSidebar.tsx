@@ -1,35 +1,33 @@
-import { useId, useState, type Ref } from 'react';
-import { Link, useLocation } from 'react-router';
+import { useId, useState } from 'react';
+import { Link } from 'react-router';
 import { useAuth } from '@/features/auth';
+import lock from '@/shared/assets/icons/lock.svg';
 import report from '@/shared/assets/icons/report.svg';
 import grain from '@/shared/styles/page-grain.module.css';
 import chevron from '../../assets/chevron-left.svg';
 import home from '../../assets/home.svg';
 import message from '../../assets/message.svg';
 import settings from '../../assets/settings.svg';
-import usage from '../../assets/usage.svg';
 import togglePaper from '../../assets/toggle-paper.svg';
 import toggleWhite from '../../assets/toggle-white.svg';
+import usage from '../../assets/usage.svg';
 import styles from './SectionSidebar.module.css';
 
 const items = [
   { section: 'workspace', title: 'Главная', icon: home, pathname: '/' },
-  { section: 'dialogs', title: 'Диалоги', icon: message, pathname: '/workspace', hash: '#workspace-dialogs' },
+  { section: 'dialogs', title: 'Диалоги', icon: message, pathname: '/dialogs' },
   { section: 'reports', title: 'Отчёты', icon: report, pathname: '/reports' },
   { section: 'usage', title: 'Статистика', icon: usage, pathname: '/usage' },
+  { section: 'access', title: 'Роли и доступы', icon: lock, pathname: '/access' },
   { section: 'settings', title: 'Настройки', icon: settings, pathname: '/settings' },
 ] as const;
 
 const collapsedKey = 'metron.sidebar-collapsed';
 
 type Props = {
-  section: 'workspace' | 'reports' | 'usage' | 'settings';
+  section: (typeof items)[number]['section'];
   white: boolean;
   role: string;
-  dialogs?: {
-    open: boolean;
-    linkRef: Ref<HTMLAnchorElement>;
-  };
 };
 
 function readExpanded() {
@@ -40,12 +38,15 @@ function readExpanded() {
   }
 }
 
-export function SectionSidebar({ section, white, role, dialogs }: Props) {
+export function SectionSidebar({ section, white, role }: Props) {
   const { user } = useAuth();
-  const location = useLocation();
   const [expanded, setExpanded] = useState(readExpanded);
   const navigationId = useId();
   const search = white ? '?theme=white' : '';
+  const visibleItems = items.filter((item) => (
+    (item.section !== 'access' || user?.role === 'ADMIN')
+    && (item.section !== 'usage' || user?.canViewUsage)
+  ));
 
   function toggleExpanded() {
     setExpanded(!expanded);
@@ -73,28 +74,17 @@ export function SectionSidebar({ section, white, role, dialogs }: Props) {
         <img className={styles.arrow} alt="" src={chevron} />
       </button>
       <nav className={styles.navigation} id={navigationId} aria-label="Навигация Metron">
-        {items.map((item) => {
-          if (item.section === 'usage' && !user?.canViewUsage) return null;
-          const historyControl = item.section === 'dialogs' ? dialogs : undefined;
-          return (
-            <Link
-              key={item.section}
-              ref={historyControl?.linkRef}
-              className={styles.link}
-              to={{
-                pathname: item.pathname,
-                search: historyControl ? location.search : search,
-                hash: !historyControl?.open && 'hash' in item ? item.hash : undefined,
-              }}
-              aria-label={item.title}
-              aria-expanded={historyControl?.open}
-              aria-controls={historyControl?.open ? 'workspace-dialogs' : undefined}
-              aria-current={item.section === section ? 'page' : undefined}
-            >
-              <img src={item.icon} alt="" /><span>{item.title}</span>
-            </Link>
-          );
-        })}
+        {visibleItems.map((item) => (
+          <Link
+            key={item.section}
+            className={styles.link}
+            to={{ pathname: item.pathname, search }}
+            aria-label={item.title}
+            aria-current={item.section === section ? 'page' : undefined}
+          >
+            <img src={item.icon} alt="" /><span>{item.title}</span>
+          </Link>
+        ))}
       </nav>
       <p className={styles.role}>{role}</p>
     </aside>

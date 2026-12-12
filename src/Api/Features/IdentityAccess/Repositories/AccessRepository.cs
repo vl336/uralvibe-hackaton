@@ -30,10 +30,7 @@ internal sealed class AccessRepository(HrAssistantDbContext dbContext) : IAccess
                 user.Name,
                 user.Role,
                 userScope?.AllOrganizations ?? false,
-                userScope is null
-                    ? []
-                    : JsonSerializer.Deserialize<OrganizationScopeDefinition[]>(
-                        userScope.OrganizationScopes, JsonOptions) ?? []);
+                ReadScopes(userScope));
         }).ToArray();
     }
 
@@ -43,13 +40,35 @@ internal sealed class AccessRepository(HrAssistantDbContext dbContext) : IAccess
             .OrderBy(role => role.Code)
             .ToListAsync(cancellationToken);
 
-        return roles.Select(role => new AccessRoleDefinition(
-                role.Code,
-                role.Name,
-                role.Permissions.OrderBy(permission => permission, StringComparer.Ordinal).ToArray(),
-                JsonSerializer.Deserialize<DataGrantDefinition[]>(role.DataGrants, JsonOptions) ?? []))
-            .ToArray();
+        return roles.Select(ReadRole).ToArray();
     }
+
+    public async Task<CurrentUserAccess?> FindCurrentUserAccessAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        var access = await (
+            from account in dbContext.UserAccounts.AsNoTracking()
+            where account.Id == userId && account.Status == "active"
+            join role in dbContext.AccessRoles.AsNoTracking() on account.Role equals role.Code
+            join scope in dbContext.UserRoleScopes.AsNoTracking() on account.Id equals scope.UserId into scopes
+            from userScope in scopes.DefaultIfEmpty()
+            select new { Role = role, Scope = userScope })
+            .SingleOrDefaultAsync(cancellationToken);
+
+        return access is null
+            ? null
+            : new CurrentUserAccess(ReadRole(access.Role), access.Scope?.AllOrganizations ?? false, ReadScopes(access.Scope));
+    }
+
+    private static IReadOnlyList<OrganizationScopeDefinition> ReadScopes(UserRoleScope? scope) =>
+        scope is null
+            ? []
+            : JsonSerializer.Deserialize<OrganizationScopeDefinition[]>(scope.OrganizationScopes, JsonOptions) ?? [];
+
+    private static AccessRoleDefinition ReadRole(AccessRole role) => new(
+        role.Code,
+        role.Name,
+        role.Permissions.Order(StringComparer.Ordinal).ToArray(),
+        JsonSerializer.Deserialize<DataGrantDefinition[]>(role.DataGrants, JsonOptions) ?? []);
 
     public async Task<bool> ReplaceUserRoleAsync(
         Guid userId,

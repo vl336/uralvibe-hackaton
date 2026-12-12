@@ -1,6 +1,8 @@
 export {
+  deleteConversation,
   getConversation,
   listConversations,
+  renameConversation,
   streamAnalyticsChat,
 } from './api/analytics-api';
 export type {

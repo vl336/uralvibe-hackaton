@@ -14,12 +14,10 @@
 .person { flex: 1; min-inline-size: 0; display: grid; gap: 6px; overflow-wrap: anywhere; }
 .person > :first-child { font: 400 22px/1.2 var(--font-heading); }
 .person > :last-child { color: var(--text-secondary); font-size: 14px; }
-.actions { display: grid; inline-size: min(152px, 100%); gap: 4px; }
+.form { display: grid; gap: 8px; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
 .fields {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px 24px;
   padding-block-start: 16px;
   margin: 0;
   border-block-start: 1px solid var(--border-default);
@@ -31,5 +29,4 @@
 
 @media (max-width: 520px) {
   .identity { flex-wrap: wrap; }
-  .actions { grid-template-columns: repeat(2, minmax(0, 1fr)); inline-size: 100%; }
 }

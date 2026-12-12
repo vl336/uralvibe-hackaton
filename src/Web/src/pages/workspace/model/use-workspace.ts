@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import type { AnalyticsChart, CompletedAnalyticsResult, ConversationHistory } from '@/entities/analytics';
 import type { Report } from '@/entities/report';
+import type { ExportFormat } from '@/features/export-result';
 import { ApiError } from '@/shared/api';
 import type { ChartRow, ChartSpec } from '@/shared/ui/charts';
 import {
@@ -22,6 +23,11 @@ export function useWorkspace() {
   const [params, setParams] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
+  const latestLocation = useRef(location);
+
+  useLayoutEffect(() => {
+    latestLocation.current = location;
+  }, [location]);
 
   const white = params.get('theme') === 'white';
   const urlConversationId = params.get('conversationId');
@@ -31,6 +37,7 @@ export function useWorkspace() {
     () => urlConversationId || crypto.randomUUID(),
   );
 
+  const [conversationTitle, setConversationTitle] = useState<string | null>(null);
   const [lastResultId, setLastResultId] = useState<string | null>(null);
   const [lastCompletedCharts, setLastCompletedCharts] = useState<AnalyticsChart[]>([]);
   const [lastExecutedSql, setLastExecutedSql] = useState('');
@@ -60,7 +67,7 @@ export function useWorkspace() {
       : isReportView(loaded.defaultTab)
         ? loaded.defaultTab
         : null;
-    if (nextView && loaded.currentSnapshot?.rows.length) {
+    if (nextView && loaded.currentSnapshot) {
       setView(nextView === 'text' ? 'table' : nextView);
     }
   }, []);
@@ -89,17 +96,23 @@ export function useWorkspace() {
 
   const handleHistory = useCallback(async (history: ConversationHistory, signal: AbortSignal) => {
     loadedConversationIdRef.current = history.conversationId;
+    setConversationTitle(history.title ?? null);
     const lastItem = history.items.at(-1);
     if (!lastItem) return;
     setLastResultId(lastItem.resultId);
     setLastExecutedSql(lastItem.executedSql.join('\n\n'));
     setLastAnswerText(lastItem.answer);
     setSuggestedTitle(lastItem.suggestedReportTitle ?? null);
+    setLastCompletedCharts([]);
+    if (!urlReportId) {
+      clearReport();
+      setView('text');
+    }
     const latestReportId = [...history.items].reverse().find((item) => item.reportId)?.reportId;
     if (latestReportId && !urlReportId && !lastItem.needsClarification) {
       await loadReportById(latestReportId, signal);
     }
-  }, [loadReportById, urlReportId]);
+  }, [clearReport, loadReportById, urlReportId]);
 
   const handleCompleted = useCallback(async (result: CompletedAnalyticsResult, signal: AbortSignal) => {
     loadedConversationIdRef.current = result.conversationId;
@@ -129,17 +142,13 @@ export function useWorkspace() {
       setFilterValue('');
     }
     if (signal.aborted) return;
-    setParams(
-      (current) => {
-        const next = new URLSearchParams(current);
-        next.set('conversationId', result.conversationId);
-        if (result.reportId) next.set('reportId', result.reportId);
-        else next.delete('reportId');
-        return next;
-      },
-      { replace: true },
-    );
-  }, [clearReport, loadReportById, setParams]);
+    const { pathname, search, hash } = latestLocation.current;
+    const next = new URLSearchParams(search);
+    next.set('conversationId', result.conversationId);
+    if (result.reportId) next.set('reportId', result.reportId);
+    else next.delete('reportId');
+    void navigate({ pathname, search: next.toString(), hash }, { replace: true });
+  }, [clearReport, loadReportById, navigate]);
 
   const { loadHistory, resetChat, ...chat } = useWorkspaceChat({
     conversationId,
@@ -152,6 +161,7 @@ export function useWorkspace() {
     resetChat();
     loadedConversationIdRef.current = null;
     setConversationId(nextId);
+    setConversationTitle(null);
     clearReport();
     setLastResultId(null);
     setLastCompletedCharts([]);
@@ -161,6 +171,7 @@ export function useWorkspace() {
     setVisibleColumnsOverride(null);
     setFilterColumn('');
     setFilterValue('');
+    setView('table');
     setNotice('');
   }, [clearReport, resetChat]);
 
@@ -251,20 +262,10 @@ export function useWorkspace() {
     suggestedTitle ??
     'Новый отчёт';
 
-  const toggleTheme = useCallback(() => {
-    setParams(
-      (current) => {
-        const next = new URLSearchParams(current);
-        next.set('theme', white ? 'paper' : 'white');
-        return next;
-      },
-      { replace: true },
-    );
-  }, [setParams, white]);
-
   return {
     white,
     conversationId,
+    conversationTitle,
     ...chat,
     report: reportState.report,
     title,
@@ -294,15 +295,15 @@ export function useWorkspace() {
     startNewChat,
     saveReport: (newTitle: string) => reportState.saveReport(newTitle, view, lastResultId),
     refreshCurrentReport: reportState.refreshCurrentReport,
-    exportFile: (format: 'csv' | 'sql') =>
+    exportFile: (format: ExportFormat) =>
       exportReportFile({
         format,
         executedSql,
+        answerText,
         allColumns,
         visibleColumns,
         rows: filteredRows,
         onNotice: setNotice,
       }),
-    toggleTheme,
   };
 }

@@ -1,0 +1,12 @@
+.title { display: grid; gap: 6px; margin-block: 20px 24px; }
+.title h1 { margin: 0; font: 400 34px/1.2 var(--font-heading); }
+.title p { margin: 0; color: var(--text-secondary); font-size: 14px; }
+.layout { display: grid; grid-template-columns: minmax(0, 680fr) minmax(0, 440fr); align-items: stretch; gap: 24px; padding-block-end: 24px; }
+.directory { display: grid; align-content: start; gap: 16px; }
+.roles { display: grid; gap: 14px; margin: 12px 0 0; font-size: 13px; }
+.roles div { display: grid; grid-template-columns: minmax(105px, 1fr) minmax(0, 4fr); gap: 10px; }
+.roles dd { margin: 0; color: var(--text-secondary); }
+.status { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; color: var(--text-secondary); }
+
+@media (max-width: 1000px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 700px) { .title h1 { font-size: 30px; } }
