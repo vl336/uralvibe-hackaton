@@ -11,21 +11,27 @@ dotnet build HrAssistant.slnx
 dotnet dev-certs https --trust
 ```
 
-Профиль запуска слушает `https://localhost:7050` и `http://localhost:5050`. Вход с refresh-cookie выполняется через HTTPS. Маршрут аналитики закрыт до подключения проверки прав на данные в агенте.
+Профиль запуска слушает `https://localhost:7050` и `http://localhost:5050`. Вход с refresh-cookie выполняется через HTTPS. Перед запуском задайте параметры в User Secrets проекта API или через переменные окружения:
 
-Для входа и сессий задайте локально отдельную App DB, ключ JWT и origin Web-приложения. Команды сохраняют значения в User Secrets:
+| Переменная окружения | Назначение |
+| --- | --- |
+| `ConnectionStrings__Application` | База приложения PostgreSQL. В `Development` Evolve применяет миграции при запуске. |
+| `Identity__SigningKey` | Случайный секрет для подписи JWT длиной от 32 байт. |
+| `Identity__AllowedOrigins__0` | HTTPS origin клиента. |
+| `AnalyticsAgent__DatabaseConnectionString` | Подключение с правом чтения к синтетической аналитической БД. |
+| `AnalyticsAgent__OpenAIApiKey` | Ключ для чата. |
+| `AnalyticsAgent__SourceId` | Стабильное имя источника, по умолчанию `hr`. |
+
+Для User Secrets замените двойное подчёркивание на двоеточие. Например:
 
 ```sh
-dotnet user-secrets set "ConnectionStrings:ApplicationDatabase" "<PostgreSQL connection string>" --project src/Api
+dotnet user-secrets set "ConnectionStrings:Application" "<PostgreSQL connection string>" --project src/Api
 dotnet user-secrets set "Identity:SigningKey" "<at least 32 cryptographically random bytes>" --project src/Api
 dotnet user-secrets set "Identity:AllowedOrigins:0" "https://localhost:7050" --project src/Api
-```
-
-Укажите в `Identity:AllowedOrigins` HTTPS origin клиента. В примере указан origin API для локальной работы с ним. Маршруты входа и обновления используют cookie `__Host-hr_refresh` с `Secure`. Перед вызовом маршрутов авторизации примените [миграцию App DB](src/Infrastructure/Data/Migrations/V1__identity_access.sql) через Evolve. Она создаёт учётные записи и refresh-сессии. Новые аккаунты получают роль `user`.
-
-```sh
 dotnet run --project src/Api
 ```
+
+В `Development` Evolve применяет [миграции App DB](src/Infrastructure/Data/Migrations). Новые аккаунты получают роль `user`. Маршруты аналитики и отчётов закрыты до подключения проверки прав на данные; их контракт описан в [документации Web](docs/web/integration.md).
 
 Фронтенд, Node.js 24 и pnpm:
 

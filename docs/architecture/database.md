@@ -1,7 +1,7 @@
 # База данных
 
 ## 1. Владение и типы
-App DB работает на PostgreSQL. API читает и записывает данные через EF Core, схему меняет Evolve. Между App DB и HR DB нет внешних ключей. Идентификаторы приложения имеют тип UUID, HR `ou_id` имеет целочисленный тип. [Миграция V1](../../src/Infrastructure/Data/Migrations/V1__identity_access.sql) создаёт таблицы `user_accounts` и `refresh_sessions`. Остальные строки таблицы описывают будущие этапы.
+App DB работает на PostgreSQL. API читает и записывает данные через EF Core, схему меняет Evolve. Между App DB и HR DB нет внешних ключей. Идентификаторы аккаунтов имеют тип UUID, HR `ou_id` имеет целочисленный тип. [Миграция V1](../../src/Infrastructure/Data/Migrations/V1__identity_access.sql) создаёт `user_accounts` и `refresh_sessions`; [V2](../../src/Infrastructure/Data/Migrations/V2__analytics_results_and_reports.sql) создаёт таблицы результатов и отчётов. Остальные строки таблицы описывают будущие этапы.
 
 ## 2. Application DB
 | Таблица (владелец) | Поля (NN по умолчанию) | Ограничения/индексы |

@@ -15,14 +15,18 @@ internal sealed class SqlQueryResultReader(IOptions<DatabaseConfig> configOption
 
     public async Task<SqlQueryResult> ReadAsync(
         NpgsqlDataReader reader,
+        string validatedSql,
         CancellationToken cancellationToken)
     {
         var columnCount = Math.Min(reader.FieldCount, config.MaxColumns);
         var columns = GetUniqueColumnNames(reader, columnCount);
+        var numericColumns = columns.Where((_, index) => IsNumeric(reader.GetFieldType(index)))
+            .ToHashSet(StringComparer.Ordinal);
         var rows = new List<IReadOnlyDictionary<string, JsonElement>>(config.MaxRows);
         var truncated = columnCount < reader.FieldCount;
-        var emptyResult = new QueryDataSet(ResultName, columns, [], false);
-        var characters = JsonSerializer.Serialize(new { data = emptyResult }).Length;
+        var emptyResult = new QueryDataSet(
+            ResultName, columns, [], false, $"ds_{Guid.NewGuid():N}", config.SourceId, validatedSql, numericColumns);
+        var characters = JsonSerializer.Serialize(new { dataSetId = emptyResult.DataSetId, data = emptyResult }).Length;
         if (characters > config.MaxQueryResultCharacters)
         {
             return SqlQueryResult.Failure(
@@ -56,8 +60,11 @@ internal sealed class SqlQueryResultReader(IOptions<DatabaseConfig> configOption
             truncated |= cellsTruncated;
         }
 
-        return SqlQueryResult.Success(new QueryDataSet(ResultName, columns, rows, truncated));
+        return SqlQueryResult.Success(emptyResult with { Rows = rows, Truncated = truncated });
     }
+
+    private static bool IsNumeric(Type type) => Type.GetTypeCode(type) is
+        TypeCode.Int16 or TypeCode.Int32 or TypeCode.Int64 or TypeCode.Single or TypeCode.Double or TypeCode.Decimal;
 
     private (IReadOnlyDictionary<string, JsonElement> Row, bool Truncated) ReadRow(
         NpgsqlDataReader reader,

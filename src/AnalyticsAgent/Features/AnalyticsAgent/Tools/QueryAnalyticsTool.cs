@@ -11,9 +11,9 @@ internal sealed class QueryAnalyticsTool(SqlQueryExecutor queryExecutor)
         ToolExecutionContext context,
         CancellationToken cancellationToken)
     {
-        if (context.Schema is not { } schema)
+        if (context.Schema.Relations.Count == 0)
         {
-            return ToolExecutionResult.Failure("Сначала вызовите get_schema, чтобы получить схему.");
+            return ToolExecutionResult.Failure("Сначала вызовите get_table_schema для каждого доступного источника запроса.");
         }
 
         if (string.IsNullOrWhiteSpace(sql))
@@ -21,7 +21,7 @@ internal sealed class QueryAnalyticsTool(SqlQueryExecutor queryExecutor)
             return ToolExecutionResult.Failure("Передайте непустой строковый аргумент sql.");
         }
 
-        var queryResult = await queryExecutor.ExecuteAsync(sql, schema, cancellationToken);
+        var queryResult = await queryExecutor.ExecuteAsync(sql, context.Schema, cancellationToken);
         if (queryResult.ExecutedSql is { } executedSql)
         {
             context.ExecutedSql.Add(executedSql);
@@ -32,6 +32,6 @@ internal sealed class QueryAnalyticsTool(SqlQueryExecutor queryExecutor)
             return ToolExecutionResult.Failure(queryResult.Error ?? "Запрос не вернул набор данных.");
         }
 
-        return new ToolExecutionResult(new { data = dataSet }, dataSet);
+        return new ToolExecutionResult(new { dataSetId = dataSet.DataSetId, data = dataSet }, dataSet);
     }
 }

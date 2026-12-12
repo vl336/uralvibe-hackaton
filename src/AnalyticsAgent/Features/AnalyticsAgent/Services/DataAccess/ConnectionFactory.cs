@@ -80,6 +80,11 @@ internal sealed class ConnectionFactory(
 
     private void ValidateConfig()
     {
+        if (string.IsNullOrWhiteSpace(config.SourceId))
+        {
+            throw new AgentException("Не указан идентификатор источника аналитики.");
+        }
+
         if (string.IsNullOrWhiteSpace(config.DatabaseConnectionString))
         {
             throw new AgentException("Не настроено подключение к аналитической базе PostgreSQL.");
@@ -98,7 +103,6 @@ internal sealed class ConnectionFactory(
             || config.MaxColumns is < 1 or > 200
             || config.MaxCellCharacters is < 1 or > 10_000
             || config.MaxQueryResultCharacters is < 1_000 or > 200_000
-            || config.MaxSchemaCharacters is < 1_000 or > 100_000
             || config.CommandTimeoutSeconds is < 1 or > 120
             || config.StatementTimeoutMilliseconds is < 100 or > 120_000)
         {

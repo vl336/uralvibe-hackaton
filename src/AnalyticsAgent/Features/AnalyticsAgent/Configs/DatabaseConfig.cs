@@ -2,6 +2,8 @@ namespace HrAssistant.Features.AnalyticsAgent.Configs;
 
 public sealed class DatabaseConfig
 {
+    public string SourceId { get; set; } = "hr";
+
     public string DatabaseConnectionString { get; set; } = string.Empty;
 
     public string[] AllowedSchemas { get; set; } = [];
@@ -15,8 +17,6 @@ public sealed class DatabaseConfig
     public int MaxCellCharacters { get; set; } = 1_000;
 
     public int MaxQueryResultCharacters { get; set; } = 50_000;
-
-    public int MaxSchemaCharacters { get; set; } = 25_000;
 
     public int CommandTimeoutSeconds { get; set; } = 15;
 

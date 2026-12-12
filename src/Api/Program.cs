@@ -1,12 +1,12 @@
 using HrAssistant.Api;
-using HrAssistant.Data.Contexts;
+using HrAssistant.Data;
 using HrAssistant.Features.Common.Errors;
 using HrAssistant.Features.Common.Validation;
 using HrAssistant.Features.IdentityAccess;
 using MediatR;
-using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
+var applicationDb = builder.Configuration.GetConnectionString("Application");
 
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
@@ -15,11 +15,8 @@ builder.Services.AddProblemDetails(options => options.CustomizeProblemDetails = 
 var webOrigins = builder.Configuration.GetSection("Identity:AllowedOrigins").Get<string[]>() ?? [];
 builder.Services.AddCors(options => options.AddPolicy("IdentityWeb", policy =>
     policy.WithOrigins(webOrigins).AllowAnyHeader().AllowAnyMethod().AllowCredentials()));
-builder.Services.AddDbContext<HrAssistantDbContext>(options =>
-    options.UseNpgsql(builder.Configuration.GetConnectionString("ApplicationDatabase"))
-        .UseSnakeCaseNamingConvention());
 builder.Services.AddIdentityAccess();
-builder.Services.AddApiFeatures();
+builder.Services.AddApiFeatures(applicationDb);
 builder.Services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ValidationBehavior<,>));
 
 var app = builder.Build();
@@ -34,6 +31,11 @@ app.UseAuthorization();
 
 if (app.Environment.IsDevelopment())
 {
+    if (!string.IsNullOrWhiteSpace(applicationDb))
+    {
+        DatabaseMigrator.Migrate(applicationDb);
+    }
+
     app.MapOpenApi();
 }
 

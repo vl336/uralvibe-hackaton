@@ -37,7 +37,7 @@ JSON camelCase, UUID strings, UTC ISO 8601, enum lowercase strings, null тол�
 
 No execute-sql endpoint. Report scope=owned/shared lists exclude or redact unauthorized metadata. Pagination default 20 max 100 (proposal). Admin endpoints restricted by explicit operations. Capabilities are UX hints only; backend rechecks each call.
 
-`POST /api/auth/*` requires an HTTPS `Origin` from `Identity:AllowedOrigins`. The refresh cookie is named `__Host-hr_refresh` and uses `HttpOnly`, `Secure`, `SameSite=Strict` and `Path=/` in all environments. Refresh tokens rotate and are stored as hashes. The analytics route stays closed until query execution can enforce data grants and organization scopes.
+`POST /api/auth/*` requires an HTTPS `Origin` from `Identity:AllowedOrigins`. The refresh cookie is named `__Host-hr_refresh` and uses `HttpOnly`, `Secure`, `SameSite=Strict` and `Path=/` in all environments. Refresh tokens rotate and are stored as hashes. Analytics and report routes stay closed until query execution can enforce data grants and organization scopes.
 
 ## 2. Chat / SSE
 `POST /api/conversations/{id}/messages`, header Authorization: Bearer, body:
