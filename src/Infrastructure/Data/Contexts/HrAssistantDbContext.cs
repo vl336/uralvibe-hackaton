@@ -12,9 +12,16 @@ public sealed class HrAssistantDbContext(DbContextOptions<HrAssistantDbContext> 
     public DbSet<Report> Reports => Set<Report>();
     public DbSet<ReportPanel> ReportPanels => Set<ReportPanel>();
     public DbSet<ResultChart> ResultCharts => Set<ResultChart>();
+    public DbSet<Conversation> Conversations => Set<Conversation>();
+    public DbSet<ConversationMessage> ConversationMessages => Set<ConversationMessage>();
+    public DbSet<AnalyticsRun> AnalyticsRuns => Set<AnalyticsRun>();
+    public DbSet<ReportTemplate> ReportTemplates => Set<ReportTemplate>();
+    public DbSet<ReportSnapshot> ReportSnapshots => Set<ReportSnapshot>();
+    public DbSet<ReportAccess> ReportAccess => Set<ReportAccess>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        var isNpgsql = Database.ProviderName?.Contains("Npgsql", StringComparison.OrdinalIgnoreCase) == true;
         modelBuilder.Entity<UserAccount>(entity =>
         {
             entity.ToTable("user_accounts");
@@ -61,6 +68,7 @@ public sealed class HrAssistantDbContext(DbContextOptions<HrAssistantDbContext> 
             entity.ToTable("reports", "public");
 
             entity.HasIndex(e => e.OwnerId, "ix_reports_owner_id");
+            entity.HasIndex(e => e.SourceRunId, "ux_reports_source_run_id").IsUnique();
 
             entity.Property(e => e.Id).HasColumnName("id");
             entity.Property(e => e.CreatedAt)
@@ -68,6 +76,24 @@ public sealed class HrAssistantDbContext(DbContextOptions<HrAssistantDbContext> 
                 .HasColumnName("created_at");
             entity.Property(e => e.OwnerId).HasColumnName("owner_id");
             entity.Property(e => e.Title).HasColumnName("title");
+            entity.Property(e => e.Status).HasColumnName("status").IsRequired();
+            entity.Property(e => e.ConversationId).HasColumnName("conversation_id");
+            entity.Property(e => e.SourceRunId).HasColumnName("source_run_id");
+            entity.Property(e => e.ResultId).HasColumnName("result_id");
+            entity.Property(e => e.SuggestedTitle).HasColumnName("suggested_title");
+            entity.Property(e => e.SourceText).HasColumnName("source_text").IsRequired();
+            entity.Property(e => e.ViewMode).HasColumnName("view_mode").IsRequired();
+            var chartProp = entity.Property(e => e.ChartSpec).HasColumnName("chart_spec");
+            var viewConfigProp = entity.Property(e => e.ViewConfig).HasColumnName("view_config").IsRequired();
+            var dataScopeProp = entity.Property(e => e.DataScope).HasColumnName("data_scope");
+            if (isNpgsql)
+            {
+                chartProp.HasColumnType("jsonb");
+                viewConfigProp.HasColumnType("jsonb");
+                dataScopeProp.HasColumnType("jsonb");
+            }
+            entity.Property(e => e.Version).HasColumnName("version").IsConcurrencyToken();
+            entity.Property(e => e.UpdatedAt).HasColumnName("updated_at");
         });
 
         modelBuilder.Entity<ReportPanel>(entity =>
@@ -115,6 +141,121 @@ public sealed class HrAssistantDbContext(DbContextOptions<HrAssistantDbContext> 
             entity.HasOne(d => d.Result).WithMany(p => p.ResultCharts)
                 .HasForeignKey(d => d.ResultId)
                 .HasConstraintName("result_charts_result_id_fkey");
+        });
+
+        modelBuilder.Entity<Conversation>(entity =>
+        {
+            entity.ToTable("conversations", "public");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).HasColumnName("id");
+            entity.Property(e => e.OwnerId).HasColumnName("owner_id").IsRequired();
+            entity.Property(e => e.Title).HasColumnName("title").IsRequired();
+            entity.Property(e => e.CreatedAt).HasColumnName("created_at");
+            entity.Property(e => e.UpdatedAt).HasColumnName("updated_at");
+            entity.HasIndex(e => new { e.OwnerId, e.UpdatedAt }, "ix_conversations_owner_updated");
+        });
+
+        modelBuilder.Entity<ConversationMessage>(entity =>
+        {
+            entity.ToTable("conversation_messages", "public");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).HasColumnName("id");
+            entity.Property(e => e.ConversationId).HasColumnName("conversation_id").IsRequired();
+            entity.Property(e => e.SequenceNo).HasColumnName("sequence_no");
+            entity.Property(e => e.Role).HasColumnName("role").IsRequired();
+            entity.Property(e => e.Content).HasColumnName("content").IsRequired();
+            entity.Property(e => e.NeedsClarification).HasColumnName("needs_clarification");
+            entity.Property(e => e.CreatedAt).HasColumnName("created_at");
+            entity.HasIndex(e => new { e.ConversationId, e.SequenceNo }).IsUnique();
+            entity.HasOne(e => e.Conversation)
+                .WithMany(c => c.Messages)
+                .HasForeignKey(e => e.ConversationId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<AnalyticsRun>(entity =>
+        {
+            entity.ToTable("analytics_runs", "public");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).HasColumnName("id");
+            entity.Property(e => e.ConversationId).HasColumnName("conversation_id").IsRequired();
+            entity.Property(e => e.UserMessageId).HasColumnName("user_message_id").IsRequired();
+            entity.Property(e => e.AssistantMessageId).HasColumnName("assistant_message_id");
+            entity.Property(e => e.ResultId).HasColumnName("result_id");
+            entity.Property(e => e.Status).HasColumnName("status").IsRequired();
+            entity.Property(e => e.ErrorMessage).HasColumnName("error_message");
+            entity.Property(e => e.StartedAt).HasColumnName("started_at");
+            entity.Property(e => e.FinishedAt).HasColumnName("finished_at");
+            entity.HasIndex(e => new { e.ConversationId, e.StartedAt }, "ix_analytics_runs_conversation");
+            entity.HasOne(e => e.Conversation)
+                .WithMany(c => c.Runs)
+                .HasForeignKey(e => e.ConversationId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(e => e.UserMessage).WithMany().HasForeignKey(e => e.UserMessageId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(e => e.AssistantMessage).WithMany().HasForeignKey(e => e.AssistantMessageId).OnDelete(DeleteBehavior.SetNull);
+            entity.HasOne(e => e.Result).WithMany().HasForeignKey(e => e.ResultId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<ReportTemplate>(entity =>
+        {
+            entity.ToTable("report_templates", "public");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).HasColumnName("id");
+            entity.Property(e => e.ReportId).HasColumnName("report_id").IsRequired();
+            entity.Property(e => e.DataSetId).HasColumnName("data_set_id").IsRequired();
+            entity.Property(e => e.SourceId).HasColumnName("source_id").IsRequired();
+            entity.Property(e => e.Sql).HasColumnName("sql").IsRequired();
+            var chartProp = entity.Property(e => e.ChartSpec).HasColumnName("chart_spec");
+            if (isNpgsql)
+            {
+                chartProp.HasColumnType("jsonb");
+            }
+            entity.Property(e => e.CreatedAt).HasColumnName("created_at");
+            entity.HasIndex(e => e.ReportId).IsUnique();
+            entity.HasOne(e => e.Report)
+                .WithOne(r => r.Template)
+                .HasForeignKey<ReportTemplate>(e => e.ReportId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ReportSnapshot>(entity =>
+        {
+            entity.ToTable("report_snapshots", "public");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).HasColumnName("id");
+            entity.Property(e => e.ReportId).HasColumnName("report_id").IsRequired();
+            entity.Property(e => e.SnapshotNo).HasColumnName("snapshot_no");
+            var colsProp = entity.Property(e => e.ColumnsJson).HasColumnName("columns").IsRequired();
+            var rowsProp = entity.Property(e => e.RowsJson).HasColumnName("rows").IsRequired();
+            if (isNpgsql)
+            {
+                colsProp.HasColumnType("jsonb");
+                rowsProp.HasColumnType("jsonb");
+            }
+            entity.Property(e => e.Truncated).HasColumnName("truncated");
+            entity.Property(e => e.Sql).HasColumnName("sql").IsRequired();
+            entity.Property(e => e.CreatedAt).HasColumnName("created_at");
+            entity.HasIndex(e => new { e.ReportId, e.SnapshotNo }).IsUnique();
+            entity.HasOne(e => e.Report)
+                .WithMany(r => r.Snapshots)
+                .HasForeignKey(e => e.ReportId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ReportAccess>(entity =>
+        {
+            entity.ToTable("report_access", "public");
+            entity.HasKey(e => new { e.ReportId, e.UserId });
+            entity.Property(e => e.ReportId).HasColumnName("report_id");
+            entity.Property(e => e.UserId).HasColumnName("user_id");
+            entity.Property(e => e.Permission).HasColumnName("permission").IsRequired();
+            entity.Property(e => e.GrantedBy).HasColumnName("granted_by").IsRequired();
+            entity.Property(e => e.GrantedAt).HasColumnName("granted_at");
+            entity.HasIndex(e => e.UserId, "ix_report_access_user");
+            entity.HasOne(e => e.Report)
+                .WithMany(r => r.AccessGrants)
+                .HasForeignKey(e => e.ReportId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
     }
 }

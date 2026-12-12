@@ -1,9 +1,9 @@
-using HrAssistant.Api.Features.Common.Services;
+using HrAssistant.Features.IdentityAccess.Constants;
 using HrAssistant.Features.Reports.Commands;
 using HrAssistant.Features.Reports.DTOs.Requests;
 using HrAssistant.Features.Reports.DTOs.Responses;
+using HrAssistant.Features.Reports.Exceptions;
 using HrAssistant.Features.Reports.Queries;
-using HrAssistant.Features.IdentityAccess.Constants;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -12,7 +12,6 @@ namespace HrAssistant.Features.Reports.Controllers;
 
 [ApiController]
 [Authorize(Policy = IdentityPolicies.Analytics)]
-[ServiceFilter<LocalWorkspace>]
 [Route("api/reports")]
 [ProducesResponseType(StatusCodes.Status403Forbidden)]
 [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable)]
@@ -30,12 +29,81 @@ public sealed class ReportsController(ISender sender) : ControllerBase
 
     [HttpGet("{reportId}")]
     [ProducesResponseType<ReportResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<ActionResult<ReportResponse>> Get(string reportId, CancellationToken cancellationToken)
-    {
-        var report = await sender.Send(new GetReportQuery(reportId), cancellationToken);
-        return report is null ? NotFound() : Ok(report);
-    }
+    public async Task<ActionResult<ReportResponse>> Get(string reportId, CancellationToken cancellationToken) =>
+        await ExecuteAsync(async () =>
+        {
+            var report = await sender.Send(new GetReportQuery(reportId), cancellationToken);
+            return report is null ? NotFound() : Ok(report);
+        });
+
+    [HttpPatch("{reportId}")]
+    [ProducesResponseType<ReportResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<ReportResponse>> Update(
+        string reportId,
+        [FromBody] UpdateReportRequest request,
+        CancellationToken cancellationToken) =>
+        await ExecuteAsync(async () => Ok(await sender.Send(new UpdateReportCommand(reportId, request), cancellationToken)));
+
+    [HttpPost("{reportId}/refresh")]
+    [ProducesResponseType<ReportSnapshotDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status502BadGateway)]
+    public async Task<ActionResult<ReportSnapshotDto>> RefreshSnapshot(
+        string reportId,
+        CancellationToken cancellationToken) =>
+        await ExecuteAsync(async () => Ok(await sender.Send(new RefreshReportSnapshotCommand(reportId), cancellationToken)));
+
+    [HttpGet("{reportId}/snapshots")]
+    [ProducesResponseType<IReadOnlyList<ReportSnapshotDto>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<IReadOnlyList<ReportSnapshotDto>>> GetSnapshots(
+        string reportId,
+        CancellationToken cancellationToken) =>
+        await ExecuteAsync(async () => Ok(await sender.Send(new GetReportSnapshotsQuery(reportId), cancellationToken)));
+
+    [HttpGet("{reportId}/access")]
+    [ProducesResponseType<IReadOnlyList<ReportAccessGrantDto>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<IReadOnlyList<ReportAccessGrantDto>>> GetAccess(
+        string reportId,
+        CancellationToken cancellationToken) =>
+        await ExecuteAsync(async () => Ok(await sender.Send(new GetReportAccessQuery(reportId), cancellationToken)));
+
+    [HttpPost("{reportId}/access")]
+    [ProducesResponseType<ReportAccessGrantDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<ReportAccessGrantDto>> GrantAccess(
+        string reportId,
+        [FromBody] GrantReportAccessRequest request,
+        CancellationToken cancellationToken) =>
+        await ExecuteAsync(async () => Ok(await sender.Send(
+            new GrantReportAccessCommand(reportId, request.UserId, request.Permission),
+            cancellationToken)));
+
+    [HttpDelete("{reportId}/access/{userId}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> RevokeAccess(
+        string reportId,
+        string userId,
+        CancellationToken cancellationToken) =>
+        await ExecuteAsync(async () =>
+        {
+            await sender.Send(new RevokeReportAccessCommand(reportId, userId), cancellationToken);
+            return NoContent();
+        });
 
     [HttpPost("{reportId}/panels")]
     [ProducesResponseType<PanelResponse>(StatusCodes.Status201Created)]
@@ -59,5 +127,33 @@ public sealed class ReportsController(ISender sender) : ControllerBase
     {
         var result = await sender.Send(new RefreshPanelQuery(reportId, panelId), cancellationToken);
         return result is null ? NotFound() : Ok(result);
+    }
+
+    private async Task<ActionResult> ExecuteAsync(Func<Task<ActionResult>> action)
+    {
+        try
+        {
+            return await action();
+        }
+        catch (ReportNotFoundException ex)
+        {
+            return NotFound(new ProblemDetails { Title = "Отчёт не найден", Detail = ex.Message, Status = StatusCodes.Status404NotFound });
+        }
+        catch (ReportAccessDeniedException ex)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new ProblemDetails { Title = "Доступ запрещён", Detail = ex.Message, Status = StatusCodes.Status403Forbidden });
+        }
+        catch (ReportConcurrencyException ex)
+        {
+            return Conflict(new ProblemDetails { Title = "Конфликт версий", Detail = ex.Message, Status = StatusCodes.Status409Conflict });
+        }
+        catch (ReportRefreshFailedException ex)
+        {
+            return StatusCode(StatusCodes.Status502BadGateway, new ProblemDetails { Title = "Ошибка обновления отчёта", Detail = ex.Message, Status = StatusCodes.Status502BadGateway });
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new ProblemDetails { Title = "Некорректный запрос", Detail = ex.Message, Status = StatusCodes.Status400BadRequest });
+        }
     }
 }

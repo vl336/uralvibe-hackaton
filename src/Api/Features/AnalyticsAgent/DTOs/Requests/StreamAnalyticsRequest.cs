@@ -4,7 +4,8 @@ namespace HrAssistant.Features.AnalyticsAgent.DTOs.Requests;
 
 public sealed record StreamAnalyticsRequest(
     [Required(ErrorMessage = "Задайте вопрос для анализа.")] string Question,
-    IReadOnlyList<ConversationTurnRequest>? History = null) : IValidatableObject
+    IReadOnlyList<ConversationTurnRequest>? History = null,
+    string? ConversationId = null) : IValidatableObject
 {
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {

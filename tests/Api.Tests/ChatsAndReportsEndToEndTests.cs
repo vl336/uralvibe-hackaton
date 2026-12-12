@@ -1,0 +1,394 @@
+using System.IdentityModel.Tokens.Jwt;
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Runtime.CompilerServices;
+using System.Security.Claims;
+using System.Text;
+using System.Text.Json;
+using HrAssistant.Data.Contexts;
+using HrAssistant.Data.Entities;
+using HrAssistant.Features.Common.Contracts;
+using HrAssistant.Features.IdentityAccess.Configs;
+using HrAssistant.Features.Reports.Contracts;
+using HrAssistant.Features.Reports.DTOs.Requests;
+using HrAssistant.Features.Reports.DTOs.Responses;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.Tokens;
+using Xunit;
+
+namespace Api.Tests;
+
+public sealed class ChatsAndReportsEndToEndTests : IAsyncLifetime
+{
+    private const string TestSigningKey = "test-signing-key-with-sufficient-length-32-chars-minimum";
+    private readonly SqliteConnection sqliteConnection = new("DataSource=:memory:");
+    private TestWebApplicationFactory factory = null!;
+    private Guid userAId;
+    private Guid userBId;
+
+    public async Task InitializeAsync()
+    {
+        await sqliteConnection.OpenAsync();
+        factory = new TestWebApplicationFactory(sqliteConnection);
+
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<HrAssistantDbContext>();
+        await db.Database.EnsureCreatedAsync();
+
+        userAId = Guid.NewGuid();
+        userBId = Guid.NewGuid();
+
+        db.UserAccounts.AddRange(
+            new UserAccount
+            {
+                Id = userAId,
+                Email = "user-a@metron.local",
+                DisplayName = "User A",
+                PasswordHash = "hash",
+                Role = UserAccount.UserRole,
+                Status = "active",
+                CreatedAt = DateTimeOffset.UtcNow
+            },
+            new UserAccount
+            {
+                Id = userBId,
+                Email = "user-b@metron.local",
+                DisplayName = "User B",
+                PasswordHash = "hash",
+                Role = UserAccount.UserRole,
+                Status = "active",
+                CreatedAt = DateTimeOffset.UtcNow
+            });
+
+        await db.SaveChangesAsync();
+    }
+
+    public async Task DisposeAsync()
+    {
+        await factory.DisposeAsync();
+        await sqliteConnection.DisposeAsync();
+    }
+
+    [Fact]
+    public async Task EndToEnd_Clarification_MultiSql_CompletedContract_ConcurrentRefresh_And_Acl()
+    {
+        using var ownerClient = factory.CreateClient();
+        ownerClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", IssueJwt(userAId));
+
+        // 1. Первый вопрос: агент запрашивает уточнение -> отчёт НЕ создаётся
+        var firstSse = await PostChatAndReadCompletedAsync(ownerClient, new
+        {
+            question = "Покажи численность ТМК"
+        });
+
+        Assert.True(firstSse.GetProperty("needsClarification").GetBoolean());
+        Assert.False(firstSse.TryGetProperty("reportId", out _));
+        var conversationId = firstSse.GetProperty("conversationId").GetString()!;
+
+        // 2. Второй вопрос в том же conversationId -> серверная история передаётся агенту,
+        //    контракт completed сохраняет resultId и charts[], и добавляет reportId
+        var secondSse = await PostChatAndReadCompletedAsync(ownerClient, new
+        {
+            conversationId,
+            question = "За 2025 год по месяцам"
+        });
+
+        Assert.False(secondSse.GetProperty("needsClarification").GetBoolean());
+        Assert.Equal(conversationId, secondSse.GetProperty("conversationId").GetString());
+        Assert.False(string.IsNullOrWhiteSpace(secondSse.GetProperty("resultId").GetString()));
+        var charts = secondSse.GetProperty("charts");
+        Assert.Equal(1, charts.GetArrayLength());
+        var runId = secondSse.GetProperty("runId").GetString()!;
+        var reportId = secondSse.GetProperty("reportId").GetString()!;
+        Assert.Equal("Численность ТМК за 2025 год", secondSse.GetProperty("suggestedReportTitle").GetString());
+
+        // Проверка, что сервер передал историю с первым вопросом и уточнением
+        Assert.Single(factory.FakeAgent.LastHistory);
+        Assert.Equal("Покажи численность ТМК", factory.FakeAgent.LastHistory[0].Question);
+        Assert.Contains("Уточните период", factory.FakeAgent.LastHistory[0].Answer);
+
+        // 3. Открытие отчёта без повторного запуска SQL (выбран SQL второго набора ds_2!)
+        var callsBeforeOpen = factory.FakeQueryRunner.CallCount;
+        var reportResponse = await ownerClient.GetAsync($"/api/reports/{reportId}");
+        Assert.Equal(HttpStatusCode.OK, reportResponse.StatusCode);
+        var report = await reportResponse.Content.ReadFromJsonAsync<ReportResponse>();
+        Assert.NotNull(report);
+        Assert.Equal("draft", report.Status);
+        Assert.Equal("text", report.DefaultTab);
+        Assert.Equal("text", report.ViewMode);
+        Assert.Equal("Численность ТМК за 2025 год", report.Title);
+        Assert.Equal("Численность ТМК по месяцам", report.ChartSpec?.Title);
+        Assert.Equal("SELECT rep_dt AS month, SUM(hc) AS headcount FROM v_hc GROUP BY rep_dt", report.ExecutedSql);
+        Assert.NotNull(report.CurrentSnapshot);
+        Assert.Equal(1, report.CurrentSnapshot.SnapshotNo);
+        Assert.Equal($"/reports/{reportId}", report.ShareUrl);
+        Assert.Equal(callsBeforeOpen, factory.FakeQueryRunner.CallCount);
+
+        // 4. Сохранение черновика с новым названием без запуска SQL
+        var patchResponse = await ownerClient.PatchAsJsonAsync($"/api/reports/{reportId}", new UpdateReportRequest(
+            Title: "Численность ТМК — сохранённый отчёт",
+            ViewMode: "chart",
+            Version: report.Version));
+        Assert.Equal(HttpStatusCode.OK, patchResponse.StatusCode);
+        var savedReport = await patchResponse.Content.ReadFromJsonAsync<ReportResponse>();
+        Assert.NotNull(savedReport);
+        Assert.Equal("saved", savedReport.Status);
+        Assert.Equal("Численность ТМК — сохранённый отчёт", savedReport.Title);
+        Assert.Equal("chart", savedReport.ViewMode);
+        Assert.Equal(2, savedReport.Version);
+        Assert.Equal(callsBeforeOpen, factory.FakeQueryRunner.CallCount);
+
+        // 5. Два одновременных refresh -> оба успешны с последовательными snapshotNo (2 и 3), без гонки
+        var refreshTask1 = ownerClient.PostAsync($"/api/reports/{reportId}/refresh", content: null);
+        var refreshTask2 = ownerClient.PostAsync($"/api/reports/{reportId}/refresh", content: null);
+        var refreshResponses = await Task.WhenAll(refreshTask1, refreshTask2);
+        Assert.All(refreshResponses, r => Assert.Equal(HttpStatusCode.OK, r.StatusCode));
+
+        var snapshots = await ownerClient.GetFromJsonAsync<List<ReportSnapshotDto>>($"/api/reports/{reportId}/snapshots");
+        Assert.NotNull(snapshots);
+        Assert.Equal(3, snapshots.Count);
+        Assert.Equal([3, 2, 1], snapshots.Select(s => s.SnapshotNo).ToArray());
+
+        // 6. Доступ чужого пользователя (userB) к чату, отчёту и снимкам запрещён (403)
+        using var otherClient = factory.CreateClient();
+        otherClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", IssueJwt(userBId));
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await otherClient.GetAsync($"/api/conversations/{conversationId}")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await otherClient.GetAsync($"/api/reports/{reportId}")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await otherClient.GetAsync($"/api/reports/{reportId}/snapshots")).StatusCode);
+
+        // 7. Выдача права просмотра отчёта пользователю userB
+        var grantResponse = await ownerClient.PostAsJsonAsync($"/api/reports/{reportId}/access", new GrantReportAccessRequest(userBId.ToString()));
+        Assert.Equal(HttpStatusCode.OK, grantResponse.StatusCode);
+
+        // userB может открыть отчёт и снимки, но НЕ может открыть исходный чат
+        Assert.Equal(HttpStatusCode.OK, (await otherClient.GetAsync($"/api/reports/{reportId}")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await otherClient.GetAsync($"/api/reports/{reportId}/snapshots")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await otherClient.GetAsync($"/api/conversations/{conversationId}")).StatusCode);
+
+        // Проверка области данных: если у отчёта ограниченная DataScope (например, только admin), userB с ролью user получает 403
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<HrAssistantDbContext>();
+            var r = await db.Reports.SingleAsync(x => x.Id == reportId);
+            r.DataScope = """{"sourceId":"hr","classification":"synthetic","allowedRoles":["admin"]}""";
+            await db.SaveChangesAsync();
+        }
+        Assert.Equal(HttpStatusCode.Forbidden, (await otherClient.GetAsync($"/api/reports/{reportId}")).StatusCode);
+
+        // Вернём допустимый DataScope и отзовём доступ -> userB снова получает 403
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<HrAssistantDbContext>();
+            var r = await db.Reports.SingleAsync(x => x.Id == reportId);
+            r.DataScope = """{"sourceId":"hr","classification":"synthetic"}""";
+            await db.SaveChangesAsync();
+        }
+        Assert.Equal(HttpStatusCode.OK, (await otherClient.GetAsync($"/api/reports/{reportId}")).StatusCode);
+
+        var revokeResponse = await ownerClient.DeleteAsync($"/api/reports/{reportId}/access/{userBId}");
+        Assert.Equal(HttpStatusCode.NoContent, revokeResponse.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await otherClient.GetAsync($"/api/reports/{reportId}")).StatusCode);
+    }
+
+    private static string IssueJwt(Guid userId)
+    {
+        var credentials = new SigningCredentials(
+            new SymmetricSecurityKey(Encoding.UTF8.GetBytes(TestSigningKey)),
+            SecurityAlgorithms.HmacSha256);
+
+        var token = new JwtSecurityToken(
+            issuer: "metron-test",
+            audience: "metron-test",
+            claims:
+            [
+                new Claim(JwtRegisteredClaimNames.Sub, userId.ToString()),
+                new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
+            ],
+            notBefore: DateTime.UtcNow.AddMinutes(-1),
+            expires: DateTime.UtcNow.AddMinutes(30),
+            signingCredentials: credentials);
+
+        return new JwtSecurityTokenHandler().WriteToken(token);
+    }
+
+    private static async Task<JsonElement> PostChatAndReadCompletedAsync(HttpClient client, object payload)
+    {
+        using var response = await client.PostAsJsonAsync("/api/analytics-agent/chat", payload);
+        response.EnsureSuccessStatusCode();
+        var body = await response.Content.ReadAsStringAsync();
+
+        string? currentEvent = null;
+        foreach (var line in body.Split('\n'))
+        {
+            var trimmed = line.TrimEnd('\r');
+            if (trimmed.StartsWith("event:", StringComparison.Ordinal))
+            {
+                currentEvent = trimmed["event:".Length..].Trim();
+            }
+            else if (trimmed.StartsWith("data:", StringComparison.Ordinal) && currentEvent == "completed")
+            {
+                var json = trimmed["data:".Length..].Trim();
+                using var doc = JsonDocument.Parse(json);
+                return doc.RootElement.Clone();
+            }
+        }
+
+        throw new InvalidOperationException($"В ответе SSE не найдено событие completed. Тело: {body}");
+    }
+
+    private sealed class TestWebApplicationFactory(SqliteConnection connection) : WebApplicationFactory<Program>
+    {
+        public FakeAiAgent FakeAgent { get; } = new();
+        public FakeAnalyticsQueryRunner FakeQueryRunner { get; } = new();
+
+        protected override void ConfigureWebHost(IWebHostBuilder builder)
+        {
+            builder.UseEnvironment("Production");
+            builder.ConfigureAppConfiguration((_, config) =>
+            {
+                config.AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    ["ConnectionStrings:Application"] = "Host=localhost;Database=test",
+                    ["Identity:Issuer"] = "metron-test",
+                    ["Identity:Audience"] = "metron-test",
+                    ["Identity:SigningKey"] = TestSigningKey,
+                    ["Identity:AllowedOrigins:0"] = "https://localhost:5173"
+                });
+            });
+
+            builder.ConfigureServices(services =>
+            {
+                services.RemoveAll<IDbContextOptionsConfiguration<HrAssistantDbContext>>();
+                services.RemoveAll<DbContextOptions<HrAssistantDbContext>>();
+                services.RemoveAll<HrAssistantDbContext>();
+                services.AddDbContext<HrAssistantDbContext>(options => options.UseSqlite(connection));
+
+                services.AddAuthorization(options =>
+                {
+                    options.AddPolicy("analytics", policy => policy.RequireAuthenticatedUser());
+                });
+
+                services.RemoveAll<IAiAgent>();
+                services.AddSingleton<IAiAgent>(FakeAgent);
+
+                services.RemoveAll<IAnalyticsQueryRunner>();
+                services.AddSingleton<IAnalyticsQueryRunner>(FakeQueryRunner);
+            });
+        }
+    }
+
+    private sealed class FakeAiAgent : IAiAgent
+    {
+        public IReadOnlyList<ConversationTurn> LastHistory { get; private set; } = [];
+
+        public Task<AiAgentResult> AskAsync(string question, IReadOnlyList<ConversationTurn> history, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
+        public async IAsyncEnumerable<AgentStreamEvent> StreamAsync(
+            string question,
+            IReadOnlyList<ConversationTurn> history,
+            [EnumeratorCancellation] CancellationToken cancellationToken)
+        {
+            LastHistory = history;
+            await Task.Yield();
+
+            if (history.Count == 0)
+            {
+                yield return new AgentStreamCompleted(new AiAgentResult(
+                    "Уточните период: за какой год показать численность?",
+                    NeedsClarification: true,
+                    Model: "fake-model",
+                    DataSets: []));
+                yield break;
+            }
+
+            var ds1 = new QueryDataSet(
+                "Результат 1",
+                ["cnt"],
+                [new Dictionary<string, JsonElement> { ["cnt"] = JsonDocument.Parse("1").RootElement }],
+                false,
+                "ds_1",
+                "hr",
+                "SELECT COUNT(*) AS cnt FROM d_org",
+                new HashSet<string>(["cnt"]));
+
+            var ds2 = new QueryDataSet(
+                "Результат 2",
+                ["month", "headcount"],
+                [new Dictionary<string, JsonElement>
+                {
+                    ["month"] = JsonDocument.Parse("\"2025-01-31\"").RootElement,
+                    ["headcount"] = JsonDocument.Parse("1240").RootElement
+                }],
+                false,
+                "ds_2",
+                "hr",
+                "SELECT rep_dt AS month, SUM(hc) AS headcount FROM v_hc GROUP BY rep_dt",
+                new HashSet<string>(["headcount"]));
+
+            var answer = """
+                Численность ТМК в январе 2025 года составила 1240 чел.
+
+                ```recharts
+                {
+                  "dataSetId": "ds_2",
+                  "suggestedReportTitle": "Численность ТМК за 2025 год",
+                  "chartSpec": {
+                    "version": 1,
+                    "type": "line",
+                    "title": "Численность ТМК по месяцам",
+                    "categoryKey": "month",
+                    "series": [
+                      { "dataKey": "headcount", "label": "Численность", "unit": "чел." }
+                    ]
+                  }
+                }
+                ```
+                """;
+
+            yield return new AgentStreamCompleted(new AiAgentResult(
+                answer,
+                NeedsClarification: false,
+                Model: "fake-model",
+                DataSets: [ds1, ds2])
+            {
+                ExecutedSql = [ds1.Sql, ds2.Sql]
+            });
+        }
+    }
+
+    private sealed class FakeAnalyticsQueryRunner : IAnalyticsQueryRunner
+    {
+        public int CallCount { get; private set; }
+
+        public Task<QueryDataSet> ExecuteAsync(string sourceId, string sql, CancellationToken cancellationToken)
+        {
+            CallCount++;
+            return Task.FromResult(new QueryDataSet(
+                "Обновлённый набор",
+                ["month", "headcount"],
+                [new Dictionary<string, JsonElement>
+                {
+                    ["month"] = JsonDocument.Parse("\"2025-02-28\"").RootElement,
+                    ["headcount"] = JsonDocument.Parse("1255").RootElement
+                }],
+                false,
+                "ds_refreshed",
+                sourceId,
+                sql,
+                new HashSet<string>(["headcount"])));
+        }
+    }
+}
