@@ -1,0 +1,171 @@
+using System.Net;
+using System.Net.Http.Json;
+using HrAssistant.Data.Contexts;
+using HrAssistant.Features.Reports.DTOs.Requests;
+using HrAssistant.Features.Reports.DTOs.Responses;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Xunit;
+
+namespace Api.Tests;
+
+public sealed partial class ChatsAndReportsEndToEndTests
+{
+    [Fact]
+    public async Task ReportCatalog_ListsOnlySavedReportsWithoutDataOrSql()
+    {
+        using var owner = ReportClient(userAId);
+        using var viewer = ReportClient(userBId);
+        var draft = await GenerateDraftAsync(owner);
+        var reportId = draft.GetProperty("reportId").GetString();
+        Assert.Empty((await ListReportsAsync(owner)).Items);
+        using var failedFavorite = await owner.PutAsync($"/api/reports/{reportId}/favorite", null);
+        Assert.Equal(HttpStatusCode.NotFound, failedFavorite.StatusCode);
+
+        using var saved = await owner.PatchAsJsonAsync($"/api/reports/{reportId}", new UpdateReportRequest(Title: "Отчёт по ТМК"));
+        saved.EnsureSuccessStatusCode();
+        var result = await ListReportsAsync(owner, "type=chart&query=отчет&period=7");
+        var item = Assert.Single(result.Items);
+        Assert.Equal(reportId, item.Id);
+        Assert.Equal("User A", item.Author);
+        Assert.Equal("owned", item.Scope);
+        Assert.Equal("chart", item.Type);
+        Assert.Equal(1, item.Rows);
+        Assert.True(item.Capabilities.CanRefresh);
+        Assert.Equal($"/workspace?reportId={reportId}", item.ShareUrl);
+        Assert.Empty((await ListReportsAsync(viewer)).Items);
+        Assert.Empty((await ListReportsAsync(viewer, "scope=shared")).Items);
+        Assert.Empty((await ListReportsAsync(owner, "type=table")).Items);
+
+        var raw = await owner.GetStringAsync("/api/reports");
+        Assert.DoesNotContain("SELECT", raw);
+        Assert.DoesNotContain("\"headcount\"", raw);
+        Assert.DoesNotContain("sourceText", raw);
+        Assert.DoesNotContain("currentSnapshot", raw);
+    }
+
+    [Fact]
+    public async Task ReportCatalog_ChecksAccessBeforeCountsAuthorsAndPagination()
+    {
+        using var owner = ReportClient(userAId);
+        using var viewer = ReportClient(userBId);
+        var blocked = await CreateEmptyReportAsync(owner, "А. Ограниченный");
+        var allowed = await CreateEmptyReportAsync(owner, "Б. Доступный");
+        await GrantViewerAsync(owner, blocked, userBId);
+        await GrantViewerAsync(owner, allowed, userBId);
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<HrAssistantDbContext>();
+            var report = await db.Reports.SingleAsync(r => r.Id == blocked);
+            report.DataScope = """{"sourceId":"hr","classification":"synthetic","allowedRoles":["ADMIN"]}""";
+            await db.SaveChangesAsync();
+        }
+
+        var result = await ListReportsAsync(viewer, "scope=shared&sort=title&limit=1&author=User%20A");
+        Assert.Equal(1, result.Total);
+        Assert.Equal(["User A"], result.Authors);
+        var item = Assert.Single(result.Items);
+        Assert.Equal(allowed, item.Id);
+        Assert.False(item.Capabilities.CanEdit);
+        Assert.False(item.Capabilities.CanRefresh);
+        Assert.Equal("shared", item.Scope);
+        Assert.Empty((await ListReportsAsync(viewer, "scope=shared&offset=1")).Items);
+        Assert.Empty((await ListReportsAsync(viewer, "scope=shared&author=User%20B")).Items);
+        Assert.Equal(HttpStatusCode.Forbidden, (await viewer.PutAsync($"/api/reports/{blocked}/favorite", null)).StatusCode);
+
+        using var revoke = await owner.DeleteAsync($"/api/reports/{allowed}/access/{userBId}");
+        revoke.EnsureSuccessStatusCode();
+        var denied = await ListReportsAsync(viewer, "scope=shared");
+        Assert.Empty(denied.Items);
+        Assert.Empty(denied.Authors);
+        Assert.Equal(0, denied.Total);
+    }
+
+    [Fact]
+    public async Task ReportCatalog_FavoritesArePerUserAndIdempotent()
+    {
+        using var owner = ReportClient(userAId);
+        using var viewer = ReportClient(userBId);
+        var id = await CreateEmptyReportAsync(owner, "Избранное");
+        var url = $"/api/reports/{id}/favorite";
+        Assert.Equal(HttpStatusCode.Forbidden, (await viewer.PutAsync(url, null)).StatusCode);
+        await GrantViewerAsync(owner, id, userBId);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await viewer.PutAsync(url, null)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await viewer.PutAsync(url, null)).StatusCode);
+        var item = Assert.Single((await ListReportsAsync(viewer, "scope=shared&favorites=only")).Items);
+        Assert.True(item.IsFavorite);
+        Assert.Empty((await ListReportsAsync(owner, "favorites=only")).Items);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await owner.PutAsync(url, null)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await viewer.DeleteAsync(url)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await viewer.DeleteAsync(url)).StatusCode);
+        Assert.Empty((await ListReportsAsync(viewer, "scope=shared&favorites=only")).Items);
+        Assert.True(Assert.Single((await ListReportsAsync(owner, "favorites=only")).Items).IsFavorite);
+    }
+
+    [Fact]
+    public async Task ReportCatalog_FiltersSortsAndPages()
+    {
+        using var owner = ReportClient(userAId);
+        var oldId = await CreateEmptyReportAsync(owner, "Январь");
+        var newId = await CreateEmptyReportAsync(owner, "Апрель");
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<HrAssistantDbContext>();
+            var older = await db.Reports.SingleAsync(r => r.Id == oldId);
+            older.UpdatedAt = DateTimeOffset.UtcNow.AddDays(-7);
+            await db.SaveChangesAsync();
+        }
+        var result = await ListReportsAsync(owner, "period=30&offset=1&limit=1&sort=title");
+        Assert.Equal(1, result.Limit);
+        Assert.Equal(1, result.Offset);
+        Assert.Equal(2, result.Total);
+        Assert.Equal(oldId, Assert.Single(result.Items).Id);
+        Assert.Equal(newId, Assert.Single((await ListReportsAsync(owner, "period=7")).Items).Id);
+        Assert.Equal(oldId, (await ListReportsAsync(owner, "sort=oldest")).Items.First().Id);
+        Assert.Equal(newId, (await ListReportsAsync(owner)).Items.First().Id);
+        using var favorite = await owner.PutAsync($"/api/reports/{oldId}/favorite", null);
+        favorite.EnsureSuccessStatusCode();
+        Assert.Equal(oldId, (await ListReportsAsync(owner, "sort=favorites")).Items.First().Id);
+    }
+
+    [Theory]
+    [InlineData("limit=0")]
+    [InlineData("limit=101")]
+    [InlineData("offset=-1")]
+    [InlineData("scope=everyone")]
+    [InlineData("sort=unknown")]
+    [InlineData("period=2")]
+    [InlineData("favorites=yes")]
+    [InlineData("type=unknown")]
+    public async Task ReportCatalog_RejectsInvalidFilters(string query)
+    {
+        using var client = ReportClient(userAId);
+        using var response = await client.GetAsync($"/api/reports?{query}");
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    private static async Task<string> CreateEmptyReportAsync(HttpClient owner, string title)
+    {
+        using var result = await owner.PostAsJsonAsync("/api/reports", new { title });
+        result.EnsureSuccessStatusCode();
+        var report = await result.Content.ReadFromJsonAsync<ReportResponse>();
+        Assert.NotNull(report);
+        return report.Id;
+    }
+
+    private static async Task GrantViewerAsync(HttpClient owner, string reportId, Guid viewer)
+    {
+        using var result = await owner.PostAsJsonAsync($"/api/reports/{reportId}/access",
+            new GrantReportAccessRequest(viewer.ToString()));
+        result.EnsureSuccessStatusCode();
+    }
+
+    private static async Task<ReportListResponse> ListReportsAsync(HttpClient client, string query = "")
+    {
+        var result = await client.GetFromJsonAsync<ReportListResponse>($"/api/reports?{query}");
+        Assert.NotNull(result);
+        return result;
+    }
+}

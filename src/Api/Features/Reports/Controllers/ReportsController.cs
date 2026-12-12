@@ -19,6 +19,25 @@ namespace HrAssistant.Features.Reports.Controllers;
 [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable)]
 public sealed class ReportsController(ISender sender) : ControllerBase
 {
+    [HttpGet]
+    [ProducesResponseType<ReportListResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<ReportListResponse>> List(
+        [FromQuery] ListReportsRequest request, CancellationToken cancellationToken) =>
+        Ok(await sender.Send(new ListReportsQuery(request), cancellationToken));
+
+    [HttpPut("{reportId}/favorite")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public Task<IActionResult> AddFavorite(string reportId, CancellationToken cancellationToken) =>
+        SetFavoriteAsync(reportId, true, cancellationToken);
+
+    [HttpDelete("{reportId}/favorite")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public Task<IActionResult> RemoveFavorite(string reportId, CancellationToken cancellationToken) =>
+        SetFavoriteAsync(reportId, false, cancellationToken);
+
     [HttpPost]
     [ProducesResponseType<ReportResponse>(StatusCodes.Status201Created)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
@@ -133,6 +152,13 @@ public sealed class ReportsController(ISender sender) : ControllerBase
         var result = await sender.Send(new RefreshPanelQuery(reportId, panelId), cancellationToken);
         return result is null ? NotFound() : Ok(result);
     }
+
+    private async Task<IActionResult> SetFavoriteAsync(string reportId, bool favorite, CancellationToken cancellationToken) =>
+        await ExecuteAsync(async () =>
+        {
+            await sender.Send(new SetReportFavoriteCommand(reportId, favorite), cancellationToken);
+            return NoContent();
+        });
 
     private async Task<ActionResult> ExecuteAsync(Func<Task<ActionResult>> action)
     {
