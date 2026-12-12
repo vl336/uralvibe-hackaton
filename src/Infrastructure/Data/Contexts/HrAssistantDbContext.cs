@@ -20,6 +20,7 @@ public sealed class HrAssistantDbContext(DbContextOptions<HrAssistantDbContext> 
     public DbSet<ReportTemplate> ReportTemplates => Set<ReportTemplate>();
     public DbSet<ReportSnapshot> ReportSnapshots => Set<ReportSnapshot>();
     public DbSet<ReportAccess> ReportAccess => Set<ReportAccess>();
+    public DbSet<ReportFavorite> ReportFavorites => Set<ReportFavorite>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -253,6 +254,8 @@ public sealed class HrAssistantDbContext(DbContextOptions<HrAssistantDbContext> 
             entity.Property(e => e.Id).HasColumnName("id");
             entity.Property(e => e.ReportId).HasColumnName("report_id").IsRequired();
             entity.Property(e => e.SnapshotNo).HasColumnName("snapshot_no");
+            entity.Property(e => e.RowCount).HasColumnName("row_count")
+                .HasComputedColumnSql(isNpgsql ? "jsonb_array_length(rows)" : "json_array_length(rows)", stored: true);
             var colsProp = entity.Property(e => e.ColumnsJson).HasColumnName("columns").IsRequired();
             var rowsProp = entity.Property(e => e.RowsJson).HasColumnName("rows").IsRequired();
             if (isNpgsql)
@@ -268,6 +271,17 @@ public sealed class HrAssistantDbContext(DbContextOptions<HrAssistantDbContext> 
                 .WithMany(r => r.Snapshots)
                 .HasForeignKey(e => e.ReportId)
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ReportFavorite>(entity =>
+        {
+            entity.ToTable("report_favorites", "public");
+            entity.HasKey(e => new { e.UserId, e.ReportId });
+            entity.Property(e => e.UserId).HasColumnName("user_id");
+            entity.Property(e => e.ReportId).HasColumnName("report_id");
+            entity.HasIndex(e => e.ReportId, "ix_report_favorites_report_id");
+            entity.HasOne<UserAccount>().WithMany().HasForeignKey(e => e.UserId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<Report>().WithMany().HasForeignKey(e => e.ReportId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<ReportAccess>(entity =>

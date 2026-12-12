@@ -1,6 +1,7 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using HrAssistant.Features.IdentityAccess.Constants;
+using HrAssistant.Features.IdentityAccess.Exceptions;
 using HrAssistant.Features.IdentityAccess.Queries;
 using MediatR;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -9,13 +10,20 @@ using Microsoft.AspNetCore.Authorization;
 namespace HrAssistant.Features.IdentityAccess.Services;
 
 internal sealed class AccountAuthenticationEvents(
-    ISender sender, AnalyticsAccessProvider access) : JwtBearerEvents
+    ISender sender, AnalyticsAccessProvider access, IConfiguration configuration) : JwtBearerEvents
 {
     public override async Task TokenValidated(TokenValidatedContext context)
     {
-        if (!Guid.TryParse(context.Principal?.FindFirstValue(JwtRegisteredClaimNames.Sub), out var userId))
+        if (!Guid.TryParse(context.Principal?.FindFirstValue(JwtRegisteredClaimNames.Sub), out var userId)
+            || userId == Guid.Empty)
         {
             context.Fail("Не удалось определить учётную запись.");
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(configuration.GetConnectionString("Application")))
+        {
+            context.Fail(new ApplicationDatabaseNotConfiguredException());
             return;
         }
 
@@ -36,6 +44,18 @@ internal sealed class AccountAuthenticationEvents(
             JwtBearerDefaults.AuthenticationScheme,
             JwtRegisteredClaimNames.Sub,
             ClaimTypes.Role));
+    }
+
+    public override Task Challenge(JwtBearerChallengeContext context)
+    {
+        if (context.AuthenticateFailure is not ApplicationDatabaseNotConfiguredException error)
+        {
+            return base.Challenge(context);
+        }
+
+        context.HandleResponse();
+        return Results.Problem(statusCode: StatusCodes.Status503ServiceUnavailable, title: error.Message)
+            .ExecuteAsync(context.HttpContext);
     }
 
     public override Task Forbidden(ForbiddenContext context)

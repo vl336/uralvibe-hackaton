@@ -1,5 +1,5 @@
 using HrAssistant.Api.Features.Common.Helpers;
-using HrAssistant.Api.Features.Common.Services;
+using HrAssistant.Api.Features.Common.Interfaces;
 using HrAssistant.Data.Contexts;
 using HrAssistant.Data.Entities;
 using HrAssistant.Features.AnalyticsAgent.DTOs.Responses;
@@ -12,14 +12,15 @@ namespace HrAssistant.Features.AnalyticsAgent.Repositories;
 
 internal sealed class ConversationRepository(
     HrAssistantDbContext db,
-    LocalWorkspace workspace,
+    ICurrentUserContext currentUser,
     IAnalyticsAccessProvider access)
 {
     private const int HistoryLimit = 10;
+    private Guid CurrentUserId => Guid.Parse(currentUser.UserId);
 
     private IQueryable<Conversation> Owned(string scopeKey) =>
-        db.Conversations.Where(c => c.OwnerId == workspace.UserId && c.AccessScope == scopeKey
-            && !c.Entries.Any(e => e.Result.AccessScope != scopeKey || e.Result.OwnerId != workspace.OwnerId));
+        db.Conversations.Where(c => c.OwnerId == CurrentUserId && c.AccessScope == scopeKey
+            && !c.Entries.Any(e => e.Result.AccessScope != scopeKey || e.Result.OwnerId != currentUser.UserId));
 
     public async Task<List<ConversationSummaryResponse>> ListAsync(int offset, int limit, CancellationToken cancellationToken)
     {
@@ -66,7 +67,7 @@ internal sealed class ConversationRepository(
 
         var scopeKey = await access.RequireScopeKeyAsync(cancellationToken);
         return await db.Reports.AsNoTracking()
-            .Where(report => report.OwnerId == workspace.OwnerId && report.AccessScope == scopeKey
+            .Where(report => report.OwnerId == currentUser.UserId && report.AccessScope == scopeKey
                 && report.ResultId != null && ids.Contains(report.ResultId))
             .Select(report => new { ResultId = report.ResultId ?? string.Empty, report.Id })
             .ToDictionaryAsync(item => item.ResultId, item => item.Id, cancellationToken);
@@ -94,7 +95,7 @@ internal sealed class ConversationRepository(
         var created = new Conversation
         {
             Id = conversationId ?? Guid.NewGuid(),
-            OwnerId = workspace.UserId,
+            OwnerId = CurrentUserId,
             AccessScope = scopeKey
         };
         db.Conversations.Add(created);

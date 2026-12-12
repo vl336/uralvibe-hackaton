@@ -29,7 +29,7 @@ internal sealed class AnalyticsResultService(
             OwnerId = conversation.OwnerId.ToString(),
             AccessScope = conversation.AccessScope,
             SuggestedReportTitle = formatted.SuggestedReportTitle
-                ?? (!result.NeedsClarification && result.DataSets.Count > 0 ? BuildFallbackTitle(question) : null)
+                ?? (!result.NeedsClarification && result.DataSets.Count > 0 ? ReportTitleFormatter.FromQuestion(question) : null)
         };
         var charts = BindCharts(saved, formatted.Charts);
         var entry = new ConversationEntry
@@ -66,13 +66,6 @@ internal sealed class AnalyticsResultService(
         return new CompletedResponse(conversation.Id, saved.Id, formatted.Answer, result.NeedsClarification,
             user.CanViewSql ? result.ExecutedSql : [], charts, saved.SuggestedReportTitle, run.Id, reportId,
             primaryDataSet?.DataSetId, primaryChart?.ChartSpec);
-    }
-
-    private static string BuildFallbackTitle(string question)
-    {
-        const int maxLength = 120;
-        var title = string.Join(' ', question.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
-        return title.Length <= maxLength ? title : title[..(maxLength - 1)].TrimEnd() + "…";
     }
 
     private static List<ChartResponse> BindCharts(AnalyticsResult saved, IReadOnlyList<BoundChart> bindings)

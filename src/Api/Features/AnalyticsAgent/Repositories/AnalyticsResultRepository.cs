@@ -1,6 +1,6 @@
 using HrAssistant.Api.Features.Common.Contracts;
 using HrAssistant.Api.Features.Common.Helpers;
-using HrAssistant.Api.Features.Common.Services;
+using HrAssistant.Api.Features.Common.Interfaces;
 using HrAssistant.Data.Contexts;
 using HrAssistant.Data.Entities;
 using HrAssistant.Features.Common.Contracts;
@@ -10,12 +10,12 @@ namespace HrAssistant.Features.AnalyticsAgent.Repositories;
 
 internal sealed class AnalyticsResultRepository(
     HrAssistantDbContext db,
-    LocalWorkspace workspace,
+    ICurrentUserContext currentUser,
     IAnalyticsAccessProvider access) : IResultChartReader
 {
     private IQueryable<AnalyticsResult> Owned(string resultId, string scopeKey) =>
         db.AnalyticsResults.Where(result => result.Id == resultId
-            && result.OwnerId == workspace.OwnerId && result.AccessScope == scopeKey);
+            && result.OwnerId == currentUser.UserId && result.AccessScope == scopeKey);
 
     public async Task<SavedResult?> FindResultAsync(string resultId, CancellationToken cancellationToken)
     {

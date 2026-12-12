@@ -1,0 +1,111 @@
+using System.Net;
+using System.Net.Http.Json;
+using HrAssistant.Data.Contexts;
+using HrAssistant.Features.Reports.DTOs.Responses;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Xunit;
+
+namespace Api.Tests;
+
+public sealed partial class ChatsAndReportsEndToEndTests
+{
+    [Fact]
+    public async Task SaveResult_PreservesSnapshotAndTemplateOnRetry()
+    {
+        using var owner = CreateAccessClient(userAId);
+        var draft = await CompleteChartAsync(owner);
+        var resultId = draft.GetProperty("resultId").GetString();
+        var reportId = draft.GetProperty("reportId").GetString();
+
+        using var other = CreateAccessClient(userBId);
+        using var foreign = await other.PostAsJsonAsync("/api/reports", new { resultId });
+        Assert.Equal(HttpStatusCode.NotFound, foreign.StatusCode);
+
+        using var saved = await owner.PostAsJsonAsync("/api/reports", new { resultId, title = " Мой отчёт " });
+        Assert.Equal(HttpStatusCode.Created, saved.StatusCode);
+        var report = await saved.Content.ReadFromJsonAsync<ReportResponse>();
+        Assert.NotNull(report);
+        Assert.Equal(reportId, report.Id);
+        Assert.Equal("Мой отчёт", report.Title);
+        Assert.Equal("saved", report.Status);
+        Assert.Equal($"/workspace?reportId={report.Id}", report.ShareUrl);
+        Assert.NotNull(report.CurrentSnapshot);
+        Assert.Equal(1240, Assert.Single(report.CurrentSnapshot.Rows)["headcount"].GetInt32());
+
+        using var retry = await owner.PostAsJsonAsync("/api/reports", new { resultId });
+        var existing = await retry.Content.ReadFromJsonAsync<ReportResponse>();
+        Assert.NotNull(existing);
+        Assert.Equal(report.Id, existing.Id);
+        Assert.Equal(report.Title, existing.Title);
+        Assert.Equal(report.Version, existing.Version);
+        Assert.Equal(0, factory.FakeQueryRunner.CallCount);
+
+        using var refresh = await owner.PostAsync($"/api/reports/{report.Id}/refresh", null);
+        Assert.Equal(HttpStatusCode.OK, refresh.StatusCode);
+        Assert.Equal(1, factory.FakeQueryRunner.CallCount);
+    }
+
+    [Fact]
+    public async Task SaveResult_RespectsCurrentSqlVisibilityAndKeepsTheRefreshPlanPrivate()
+    {
+        const string plan = """{"metric":"private_refresh_plan"}""";
+        factory.FakeAgent.RefreshPlan = plan;
+        using var owner = CreateAccessClient(userAId);
+        var draft = await CompleteChartAsync(owner);
+        var id = draft.GetProperty("resultId").GetString();
+        using var hr = await owner.PostAsJsonAsync("/api/reports", new { resultId = id });
+        hr.EnsureSuccessStatusCode();
+        var report = await hr.Content.ReadFromJsonAsync<ReportResponse>();
+        Assert.NotNull(report);
+        Assert.Equal(draft.GetProperty("executedSql")[1].GetString(), report.ExecutedSql);
+        Assert.DoesNotContain("private_refresh_plan", await hr.Content.ReadAsStringAsync());
+
+        await AssignManagerScopeAsync(userAId, 101);
+        using var old = await owner.PostAsJsonAsync("/api/reports", new { resultId = id });
+        Assert.Equal(HttpStatusCode.NotFound, old.StatusCode);
+        var current = await CompleteChartAsync(owner);
+        using var manager = await owner.PostAsJsonAsync("/api/reports",
+            new { resultId = current.GetProperty("resultId").GetString() });
+        manager.EnsureSuccessStatusCode();
+        var saved = await manager.Content.ReadFromJsonAsync<ReportResponse>();
+        Assert.NotNull(saved);
+        Assert.Null(saved.ExecutedSql);
+        Assert.NotNull(saved.CurrentSnapshot);
+        Assert.Null(saved.CurrentSnapshot.ExecutedSql);
+        Assert.DoesNotContain("private_refresh_plan", await manager.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task SaveResult_UsesSuggestedTitleOrFallback()
+    {
+        using var owner = CreateAccessClient(userAId);
+        var draft = await CompleteChartAsync(owner);
+        var resultId = draft.GetProperty("resultId").GetString();
+        using var saved = await owner.PostAsJsonAsync("/api/reports", new { resultId });
+        Assert.Equal("Численность ТМК", (await saved.Content.ReadFromJsonAsync<ReportResponse>())?.Title);
+
+        var older = await CompleteChartAsync(owner);
+        var olderResultId = older.GetProperty("resultId").GetString();
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<HrAssistantDbContext>();
+        var result = await db.AnalyticsResults.SingleAsync(r => r.Id == olderResultId);
+        result.SuggestedReportTitle = null;
+        await db.SaveChangesAsync();
+
+        using var fallback = await owner.PostAsJsonAsync("/api/reports", new { resultId = olderResultId });
+        Assert.Equal("Новый отчёт", (await fallback.Content.ReadFromJsonAsync<ReportResponse>())?.Title);
+    }
+
+    [Fact]
+    public async Task SaveResult_RejectsClarificationWithoutCreatingEmptyReport()
+    {
+        using var owner = CreateAccessClient(userAId);
+        var question = await PostChatAndReadCompletedAsync(owner, new { question = "Сколько сотрудников?" });
+        using var result = await owner.PostAsJsonAsync("/api/reports", new { resultId = question.GetProperty("resultId").GetString() });
+        Assert.Equal(HttpStatusCode.Conflict, result.StatusCode);
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<HrAssistantDbContext>();
+        Assert.False(await db.Reports.AnyAsync());
+    }
+}

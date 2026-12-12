@@ -20,7 +20,6 @@ internal static class DependencyInjection
         services.AddMediatR(config => config.RegisterServicesFromAssembly(typeof(DependencyInjection).Assembly));
         services.AddDbContext<HrAssistantDbContext>(options =>
             options.UseNpgsql(applicationDb).UseSnakeCaseNamingConvention());
-        services.AddScoped<LocalWorkspace>();
         services.AddAgentChat();
         services.AddReports();
         services.AddSpeech();

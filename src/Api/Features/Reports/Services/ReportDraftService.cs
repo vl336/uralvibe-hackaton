@@ -46,9 +46,10 @@ internal sealed class ReportDraftService(
             ? "Аналитический отчёт"
             : suggestedReportTitle.Trim();
 
+        var viewMode = primaryChartSpec is null ? "table" : "chart";
         var viewConfig = new ReportViewConfig(
             dataSet.DataSetId,
-            "text",
+            viewMode,
             dataSet.Columns,
             [],
             []);
@@ -73,7 +74,7 @@ internal sealed class ReportDraftService(
             ResultId = resultId,
             SuggestedTitle = title,
             SourceText = formattedAnswer,
-            ViewMode = "text",
+            ViewMode = viewMode,
             ChartSpec = chartSpecJson,
             ViewConfig = JsonSerializer.Serialize(viewConfig, JsonOptions),
             DataScope = dataScopeJson,
