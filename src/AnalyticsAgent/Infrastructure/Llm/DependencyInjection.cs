@@ -17,6 +17,7 @@ public static class DependencyInjection
     {
         services.AddOptions<LlmClientConfig>().BindConfiguration(sectionName);
         services.AddOptions<PricingConfig>().BindConfiguration($"{sectionName}:Pricing")
+            .PostConfigure<IOptions<LlmClientConfig>>((prices, client) => prices.ApplyDefaults(client.Value))
             .Validate(config => config.IsValid(), "Проверьте единицу, тарифы и лимит AnalyticsAgent:Pricing.")
             .ValidateOnStart();
         services.AddScoped<AnswerUsage>();

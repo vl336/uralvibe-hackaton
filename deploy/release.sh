@@ -70,8 +70,20 @@ Path(sys.argv[2]).write_bytes(result)
 print(tags[0].decode())
 ' "$release" "$stage/next.env")
 
+prepare_services() {
+    local available
+    available=$("$@" config --services)
+    services=(api caddy)
+    # У предыдущего выпуска может не быть Redis. Сверяемся с его собственным Compose.
+    if grep -Fxq answer-cache <<< "$available"; then
+        "$@" pull --policy missing answer-cache
+        services+=(answer-cache)
+    fi
+}
+
 candidate=(docker compose --project-directory "$PWD" --env-file "$stage/next.env" -f "$stage/compose.yaml")
 "${candidate[@]}" config --quiet
+prepare_services "${candidate[@]}"
 host=$("${candidate[@]}" config --format json | python3 -c '
 import json, re, sys
 host = json.load(sys.stdin)["services"]["caddy"]["environment"]["PUBLIC_HOST"]
@@ -104,7 +116,7 @@ if ! "${candidate[@]}" run --pull never --rm --no-deps migrate; then
     exit 1
 fi
 
-if "${candidate[@]}" up -d --pull never --wait --wait-timeout 90 api caddy && verify_https; then
+if "${candidate[@]}" up -d --pull never --wait --wait-timeout 90 "${services[@]}" && verify_https; then
     if [[ "$previous" != "$release" ]]; then
         printf '%s\n' "$previous" > previous-release
         cp -- compose.yaml previous-compose.yaml
@@ -119,7 +131,8 @@ fi
 "${candidate[@]}" ps -a >&2 || true
 if "$rollback_safe"; then
     echo 'Проверка релиза не прошла. Восстанавливаем предыдущие образы.' >&2
-    docker compose up -d --pull never --wait --wait-timeout 90 api caddy
+    prepare_services docker compose
+    docker compose up -d --pull never --wait --wait-timeout 90 "${services[@]}"
     verify_https
 else
     echo 'Безопасность отката не подтверждена. Сверьте схему БД и предыдущий выпуск перед откатом образов.' >&2

@@ -33,6 +33,9 @@ services:
 
   api:
     image: cr.yandex/crp5ukhktlta2pea27an/metron-api:${IMAGE_TAG:?Set IMAGE_TAG in .env}
+    depends_on:
+      answer-cache:
+        condition: service_started
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       ASPNETCORE_HTTP_PORTS: "8080"
@@ -45,6 +48,7 @@ services:
       AnalyticsAgent__Pricing__Unit: ${AnalyticsAgent__Pricing__Unit:-}
       AnalyticsAgent__Pricing__PerCall: ${AnalyticsAgent__Pricing__PerCall:-}
       AnalyticsAgent__Pricing__InputPerMillion: ${AnalyticsAgent__Pricing__InputPerMillion:-}
+      AnalyticsAgent__Pricing__CachedInputPerMillion: ${AnalyticsAgent__Pricing__CachedInputPerMillion:-}
       AnalyticsAgent__Pricing__OutputPerMillion: ${AnalyticsAgent__Pricing__OutputPerMillion:-}
       AnalyticsAgent__Pricing__LimitPerQuestion: ${AnalyticsAgent__Pricing__LimitPerQuestion:-}
       Usage__Judge__Enabled: ${Usage__Judge__Enabled:-true}
