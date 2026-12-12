@@ -43,7 +43,7 @@ export function DonutChart({
               outerRadius="95%"
               paddingAngle={paddingAngle}
               isAnimationActive={false}
-              stroke="var(--chart-surface)"
+              stroke={slices.length <= 1 ? 'none' : 'var(--chart-surface)'}
             >
               {slices.map((slice) => (
                 <Cell key={slice.id} fill={slice.color} />
@@ -78,7 +78,7 @@ export function DonutChart({
               paddingAngle={paddingAngle}
               isAnimationActive={isAnimationActive}
               animationDuration={animationDuration}
-              stroke="var(--chart-surface)"
+              stroke={slices.length <= 1 ? 'none' : 'var(--chart-surface)'}
             >
               {slices.map((slice) => (
                 <Cell key={slice.id} fill={slice.color} />

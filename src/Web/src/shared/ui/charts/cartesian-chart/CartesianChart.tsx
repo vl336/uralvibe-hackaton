@@ -203,13 +203,13 @@ export function CartesianChart({
       <div className={styles.canvas}>
         <ResponsiveContainer width="100%" height="100%">
           {kind === 'bar' ? (
-            <BarChart data={chartData} margin={{ top: 8, right: 16, left: 4, bottom: 8 }}>
+            <BarChart data={chartData} margin={{ top: 14, right: 20, left: 4, bottom: 8 }}>
               <CartesianGrid stroke="var(--chart-grid)" strokeDasharray="3 5" vertical={false} />
               <XAxis
                 dataKey={INTERNAL_CATEGORY_KEY}
                 tickFormatter={formatCategory}
-                interval="preserveStartEnd"
-                minTickGap={20}
+                interval={data.length <= 12 ? 0 : 'preserveStartEnd'}
+                minTickGap={data.length <= 12 ? 4 : 20}
                 axisLine={false}
                 tickLine={false}
                 tickMargin={8}
@@ -246,13 +246,14 @@ export function CartesianChart({
               ))}
             </BarChart>
           ) : kind === 'line' ? (
-            <LineChart data={chartData} margin={{ top: 8, right: 16, left: 4, bottom: 8 }}>
+            <LineChart data={chartData} margin={{ top: 14, right: 28, left: 4, bottom: 8 }}>
               <CartesianGrid stroke="var(--chart-grid)" strokeDasharray="3 5" vertical={false} />
               <XAxis
                 dataKey={INTERNAL_CATEGORY_KEY}
                 tickFormatter={formatCategory}
                 interval="preserveStartEnd"
                 minTickGap={28}
+                padding={{ left: 10, right: 14 }}
                 axisLine={false}
                 tickLine={false}
                 tickMargin={8}
@@ -293,13 +294,14 @@ export function CartesianChart({
               })}
             </LineChart>
           ) : (
-            <AreaChart data={chartData} margin={{ top: 8, right: 16, left: 4, bottom: 8 }}>
+            <AreaChart data={chartData} margin={{ top: 14, right: 28, left: 4, bottom: 8 }}>
               <CartesianGrid stroke="var(--chart-grid)" strokeDasharray="3 5" vertical={false} />
               <XAxis
                 dataKey={INTERNAL_CATEGORY_KEY}
                 tickFormatter={formatCategory}
                 interval="preserveStartEnd"
                 minTickGap={28}
+                padding={{ left: 10, right: 14 }}
                 axisLine={false}
                 tickLine={false}
                 tickMargin={8}
