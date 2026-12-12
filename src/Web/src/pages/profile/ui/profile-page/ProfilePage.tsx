@@ -1,19 +1,29 @@
-import { useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { useAuth } from '@/features/auth';
 import { AppSectionLayout } from '@/widgets/app-section-layout';
-import { demoProfile } from '../../model/demo-profile';
 import { AccessSummary } from '../access-summary/AccessSummary';
 import { ProfileAppearance } from '../profile-appearance/ProfileAppearance';
 import { ProfileDetails } from '../profile-details/ProfileDetails';
 import { ProfileSession } from '../profile-session/ProfileSession';
 import styles from './ProfilePage.module.css';
 
+const roleLabels = new Map([
+  ['ADMIN', 'Администратор'],
+  ['HR', 'HR'],
+  ['MANAGER', 'Руководитель'],
+  ['MEMBER', 'Участник'],
+]);
+
 export function ProfilePage() {
   const [params, setParams] = useSearchParams();
-  const { logout } = useAuth();
-  const [notice, setNotice] = useState('');
+  const { user, changeName, logout } = useAuth();
   const theme = params.get('theme') === 'white' ? 'white' : 'paper';
+
+  if (!user) return null;
+
+  const role = roleLabels.get(user.role) ?? user.role;
+  const initials = user.name.match(/\S+/gu)?.slice(0, 2)
+    .map((word) => Array.from(word)[0]).join('').toLocaleUpperCase('ru') ?? '';
 
   function changeTheme(nextTheme: 'paper' | 'white') {
     setParams((current) => {
@@ -32,10 +42,8 @@ export function ProfilePage() {
       section="settings"
       breadcrumb={'Настройки  /  Личный кабинет'}
       white={theme === 'white'}
-      role={demoProfile.role}
-      notice={notice}
-      onDismissNotice={() => setNotice('')}
-      onNotifications={() => setNotice('В демоверсии нет уведомлений.')}
+      role={role}
+      accountInitials={initials}
       onSignOut={signOut}
     >
       <div className={styles.title}>
@@ -43,9 +51,10 @@ export function ProfilePage() {
         <p>Ваш профиль, доступ к данным и настройки рабочего пространства.</p>
       </div>
       <div className={styles.cards}>
-        <ProfileDetails onUnavailable={() => setNotice('Изменение профиля недоступно в демоверсии.')} />
+        <ProfileDetails key={user.id} name={user.name} email={user.email} role={role}
+          initials={initials} onChangeName={changeName} />
         <ProfileAppearance theme={theme} onTheme={changeTheme} />
-        <AccessSummary />
+        <AccessSummary key={user.id} />
         <ProfileSession onSignOut={signOut} />
       </div>
     </AppSectionLayout>

@@ -6,7 +6,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { getCurrentUser, type User } from '@/entities/user';
+import { getCurrentUser, updateCurrentUserName, type User } from '@/entities/user';
 import {
   loginRequest,
   logoutRequest,
@@ -178,6 +178,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [applyTokens, clearSession, updateStatus],
   );
 
+  const changeName = useCallback(async (name: string) => {
+    const epoch = sessionEpochRef.current;
+    const token = await getAccessToken();
+    if (!token || epoch !== sessionEpochRef.current) {
+      throw new Error('Сессия истекла.');
+    }
+
+    const updatedUser = await updateCurrentUserName(name, token);
+    if (epoch === sessionEpochRef.current) {
+      setUser(updatedUser);
+    }
+  }, [getAccessToken]);
+
   const register = useCallback(
     async (payload: RegisterPayload): Promise<{ autoLoggedIn: boolean }> => {
       const normalizedEmail = payload.email.trim();
@@ -213,11 +226,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       status,
       user,
       getAccessToken,
+      changeName,
       login,
       register,
       logout,
     }),
-    [status, user, getAccessToken, login, register, logout],
+    [status, user, getAccessToken, changeName, login, register, logout],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -13,17 +13,18 @@ export async function getCurrentUser(
   accessToken: string,
   signal?: AbortSignal,
 ): Promise<User> {
-  const dto = await requestJson('/api/users/me', {
-    method: 'GET',
+  return requestJson('/api/users/me', {
     accessToken,
     signal,
     schema: currentUserSchema,
   });
+}
 
-  return {
-    id: dto.id,
-    email: dto.email,
-    name: dto.name,
-    role: dto.role,
-  };
+export async function updateCurrentUserName(name: string, accessToken: string): Promise<User> {
+  return requestJson('/api/users/me', {
+    method: 'PATCH',
+    body: { name },
+    accessToken,
+    schema: currentUserSchema,
+  });
 }

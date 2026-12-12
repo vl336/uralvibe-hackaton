@@ -9,15 +9,16 @@ type Props = {
   breadcrumb: string;
   white: boolean;
   role: string;
-  notice: string;
-  onDismissNotice: () => void;
-  onNotifications: () => void;
+  accountInitials?: string;
+  notice?: string;
+  onDismissNotice?: () => void;
+  onNotifications?: () => void;
   onSignOut: () => void;
   children: ReactNode;
 };
 
 export function AppSectionLayout({
-  section, breadcrumb, white, role, notice, onDismissNotice, onNotifications, onSignOut, children,
+  section, breadcrumb, white, role, accountInitials, notice, onDismissNotice, onNotifications, onSignOut, children,
 }: Props) {
   return (
     <div className={`${styles.shell} ${grain.grain}`}>
@@ -26,14 +27,17 @@ export function AppSectionLayout({
         <SectionToolbar
           breadcrumb={breadcrumb}
           white={white}
+          accountInitials={accountInitials}
           onNotifications={onNotifications}
           onSignOut={onSignOut}
         />
         {children}
-        <div role="status" className={styles.notice} data-visible={Boolean(notice)}>
-          {notice}
-          {notice && <button type="button" onClick={onDismissNotice} aria-label="Закрыть уведомление">×</button>}
-        </div>
+        {onDismissNotice && (
+          <div role="status" className={styles.notice} data-visible={Boolean(notice)}>
+            {notice}
+            {notice && <button type="button" onClick={onDismissNotice} aria-label="Закрыть уведомление">×</button>}
+          </div>
+        )}
       </main>
     </div>
   );

@@ -1,2 +1,3 @@
-export { getCurrentUser } from './api/get-current-user';
+export { getCurrentUser, updateCurrentUserName } from './api/current-user-api';
+export { getCurrentUserAccess, type CurrentUserAccess } from './api/get-current-user-access';
 export type { User } from './model/user';

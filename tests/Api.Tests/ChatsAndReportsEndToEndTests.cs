@@ -10,6 +10,7 @@ using HrAssistant.Data.Contexts;
 using HrAssistant.Data.Entities;
 using HrAssistant.Features.Common.Contracts;
 using HrAssistant.Features.IdentityAccess.Configs;
+using HrAssistant.Features.IdentityAccess.DTOs.Responses;
 using HrAssistant.Features.Reports.Contracts;
 using HrAssistant.Features.Reports.DTOs.Requests;
 using HrAssistant.Features.Reports.DTOs.Responses;
@@ -267,7 +268,13 @@ public sealed class ChatsAndReportsEndToEndTests : IAsyncLifetime
             admin.Role = UserAccount.AdminRole;
             db.AccessRoles.AddRange(
                 new AccessRole { Code = "ADMIN", Name = "Администратор", Permissions = ["access.roles.manage"] },
-                new AccessRole { Code = "HR", Name = "HR", Permissions = ["analytics.execute"] },
+                new AccessRole
+                {
+                    Code = "HR",
+                    Name = "HR",
+                    Permissions = ["analytics.execute"],
+                    DataGrants = """[{"sourceKey":"hr","allowedColumns":["department"],"allowedMetrics":["headcount"],"operation":"read"}]"""
+                },
                 new AccessRole { Code = "MANAGER", Name = "Руководитель", Permissions = ["analytics.execute"] },
                 new AccessRole { Code = "MEMBER", Name = "Участник" });
             await db.SaveChangesAsync();
@@ -318,6 +325,19 @@ public sealed class ChatsAndReportsEndToEndTests : IAsyncLifetime
 
         using var participantClient = factory.CreateClient();
         participantClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", IssueJwt(userBId));
+        var assignedAccess = Assert.IsType<CurrentUserAccessResponse>(
+            await participantClient.GetFromJsonAsync<CurrentUserAccessResponse>("/api/users/me/access"));
+        Assert.False(assignedAccess.AllOrganizations);
+        Assert.Equal(new OrganizationScopeResponse(101, true), Assert.Single(assignedAccess.OrganizationScopes));
+        Assert.Equal("HR", assignedAccess.Role.Code);
+        Assert.Equal("analytics.execute", Assert.Single(assignedAccess.Role.Permissions));
+        Assert.Equal("headcount", Assert.Single(Assert.Single(assignedAccess.Role.DataGrants).AllowedMetrics));
+
+        var adminAccess = Assert.IsType<CurrentUserAccessResponse>(
+            await adminClient.GetFromJsonAsync<CurrentUserAccessResponse>("/api/users/me/access"));
+        Assert.Equal("ADMIN", adminAccess.Role.Code);
+        Assert.Empty(adminAccess.OrganizationScopes);
+
         using var currentUserResponse = await participantClient.GetAsync("/api/users/me");
         Assert.Equal(HttpStatusCode.OK, currentUserResponse.StatusCode);
         using (var currentUserJson = JsonDocument.Parse(await currentUserResponse.Content.ReadAsStringAsync()))
@@ -346,6 +366,39 @@ public sealed class ChatsAndReportsEndToEndTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.OK, participantResponse.StatusCode);
         using var participantJson = JsonDocument.Parse(await participantResponse.Content.ReadAsStringAsync());
         Assert.Equal("MEMBER", participantJson.RootElement.GetProperty("role").GetString());
+
+        var memberAccess = Assert.IsType<CurrentUserAccessResponse>(
+            await participantClient.GetFromJsonAsync<CurrentUserAccessResponse>("/api/users/me/access"));
+        Assert.Equal("MEMBER", memberAccess.Role.Code);
+        Assert.Empty(memberAccess.OrganizationScopes);
+        Assert.Empty(memberAccess.Role.Permissions);
+    }
+
+    [Fact]
+    public async Task CurrentUser_CanRenameOnlyOwnProfile()
+    {
+        using var owner = factory.CreateClient();
+        using var anonymousUpdate = await owner.PatchAsJsonAsync("/api/users/me", new { name = "Новое имя" });
+        Assert.Equal(HttpStatusCode.Unauthorized, anonymousUpdate.StatusCode);
+        using var anonymousAccess = await owner.GetAsync("/api/users/me/access");
+        Assert.Equal(HttpStatusCode.Unauthorized, anonymousAccess.StatusCode);
+
+        owner.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", IssueJwt(userAId));
+        using var invalid = await owner.PatchAsJsonAsync("/api/users/me", new { name = "  " });
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+
+        using var updated = await owner.PatchAsJsonAsync("/api/users/me", new { name = "  Новое имя  ", userId = userBId });
+        Assert.Equal(HttpStatusCode.OK, updated.StatusCode);
+        var profile = Assert.IsType<CurrentUserResponse>(await updated.Content.ReadFromJsonAsync<CurrentUserResponse>());
+        Assert.Equal(userAId, profile.Id);
+        Assert.Equal("Новое имя", profile.Name);
+        Assert.Equal("user-a@metron.local", profile.Email);
+        Assert.Equal(profile, await owner.GetFromJsonAsync<CurrentUserResponse>("/api/users/me"));
+
+        using var other = factory.CreateClient();
+        other.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", IssueJwt(userBId));
+        var otherProfile = await other.GetFromJsonAsync<CurrentUserResponse>("/api/users/me");
+        Assert.Equal("User B", otherProfile?.Name);
     }
 
     private static string IssueJwt(Guid userId)

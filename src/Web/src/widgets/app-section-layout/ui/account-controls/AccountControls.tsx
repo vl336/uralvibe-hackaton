@@ -10,17 +10,20 @@ import styles from './AccountControls.module.css';
 
 type Props = {
   white: boolean;
-  onNotifications: () => void;
+  onNotifications?: () => void;
+  accountInitials?: string;
   items: ComponentProps<typeof ActionMenu>['items'];
 };
 
-export function AccountControls({ white, onNotifications, items }: Props) {
+export function AccountControls({ white, onNotifications, accountInitials = 'АВ', items }: Props) {
   return (
     <div className={styles.controls}>
-      <button type="button" className={styles.notifications} aria-label="Уведомления" onClick={onNotifications}>
-        <img alt="" src={bell} />
-        <img alt="" className={styles.unread} src={white ? unreadWhite : unreadPaper} />
-      </button>
+      {onNotifications && (
+        <button type="button" className={styles.notifications} aria-label="Уведомления" onClick={onNotifications}>
+          <img alt="" src={bell} />
+          <img alt="" className={styles.unread} src={white ? unreadWhite : unreadPaper} />
+        </button>
+      )}
       <ActionMenu
         label="Аккаунт"
         align="end"
@@ -29,7 +32,7 @@ export function AccountControls({ white, onNotifications, items }: Props) {
           <>
             <span className={styles.avatar}>
               <img alt="" src={white ? avatarWhite : avatarPaper} />
-              <span aria-hidden="true">АВ</span>
+              <span aria-hidden="true">{accountInitials}</span>
             </span>
             <img alt="" src={chevron} />
           </>

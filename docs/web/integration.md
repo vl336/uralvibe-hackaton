@@ -1,5 +1,17 @@
 # API и безопасность
 
+## Личный кабинет
+
+Запросы требуют Bearer-токен. Сервер определяет владельца профиля по `sub` токена.
+
+| Запрос | Успешный ответ |
+| --- | --- |
+| `GET /api/users/me` | `{id, email, name, role}` для текущего аккаунта. |
+| `PATCH /api/users/me` с телом `{"name":"Новое имя"}` | Обновлённый профиль. Имя обрезается по краям и должно содержать от 1 до 160 символов. |
+| `GET /api/users/me/access` | `{role, allOrganizations, organizationScopes}`. В `role` входят `code`, `name`, `permissions` и `dataGrants`. Каждый элемент `organizationScopes` содержит `organizationUnitId` и `includeChildren`. |
+
+Экран показывает назначения из базы приложения. Проверки доступа выполняет сервер в соответствующих сценариях.
+
 ## Чат
 
 Браузер отправляет `POST /api/analytics-agent/chat` с `Content-Type: application/json` и `Authorization: Bearer <accessToken>`. В разработке Vite проксирует `/api` на `http://localhost:5050`. Сейчас доступ закрыт [политикой аналитики](#граница-доступа).
