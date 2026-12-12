@@ -18,7 +18,7 @@ internal enum VacancyMeasure { OpenVacancyCount, ClosedVacancyCount, AverageVaca
 internal enum WorkforceBreakdown { Total, Monthly, YearEnds, PersonnelCategory, Grade, Units }
 
 [JsonConverter(typeof(JsonStringEnumConverter<TypicalFilterField>))]
-internal enum TypicalFilterField { Enterprise, Division, Shop, Unit, OrganizationType, Sex, PersonnelCategory, Education, AgeAbove }
+internal enum TypicalFilterField { Enterprise, Division, Shop, Unit, OrganizationType, Sex, PersonnelCategory, Education, AgeAbove, Grade, Position, EmploymentType }
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 internal sealed record TypicalFilter(TypicalFilterField Field, string Value);

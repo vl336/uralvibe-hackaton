@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using HrAssistant.Features.AnalyticsAgent.Helpers;
@@ -9,6 +10,21 @@ namespace HrAssistant.Features.AnalyticsAgent.Tools;
 
 internal sealed class TypicalAnalyticsTools(SqlQueryExecutor executor, SemanticCatalog catalog)
 {
+    public Task<ToolExecutionResult> EmployeeList(
+        [Description("До 5 полей: division, enterprise, shop, unit, personnel_category, position, grade, employment_type. Если не выбраны, передай [].")]
+        string[] fields, TypicalFilter[] filters, DateOnly? as_of, ToolExecutionContext context, CancellationToken token)
+    {
+        if (fields is not { Length: > 0 })
+        {
+            return Task.FromResult(RequestClarificationTool.Execute(
+                "Какие поля показать в обезличенном списке сотрудников?",
+                ["Предприятие и категория персонала", "Цех и категория персонала", "Должность", "Категория персонала и грейд"]));
+        }
+
+        return Run("headcount", fields, filters, null, as_of, null, TypicalPresentation.Table, context, token,
+            employeeList: true);
+    }
+
     public Task<ToolExecutionResult> Workforce(WorkforceMeasure measure, WorkforceBreakdown breakdown,
         TypicalFilter[] filters, DateOnly? start, DateOnly? end, int? top, TypicalPresentation presentation,
         ToolExecutionContext context, CancellationToken token)
@@ -83,7 +99,7 @@ internal sealed class TypicalAnalyticsTools(SqlQueryExecutor executor, SemanticC
 
     private async Task<ToolExecutionResult> Run(string metric, string[] groups, TypicalFilter[]? filters,
         DateOnly? start, DateOnly? end, int? top, TypicalPresentation presentation, ToolExecutionContext context,
-        CancellationToken token, bool units = false)
+        CancellationToken token, bool units = false, bool employeeList = false)
     {
         if (!Enum.IsDefined(presentation)) return ToolExecutionResult.Failure("Неизвестный формат ответа.");
         if (filters is null || filters.Length > 12 || filters.Any(f => f is null || !Enum.IsDefined(f.Field)
@@ -112,7 +128,7 @@ internal sealed class TypicalAnalyticsTools(SqlQueryExecutor executor, SemanticC
         if (units) conditions.Add(new("organization_level", "4"));
         var plan = new AnalyticsPlan(metric, groups, conditions.ToArray(), Iso(start), Iso(end), top)
         {
-            ShareCategory = shareCategory, ResolveOrganization = true
+            ShareCategory = shareCategory, ResolveOrganization = true, EmployeeList = employeeList
         };
         var result = await executor.ExecuteAsync(plan, context, token);
         if (result.Clarification is { } clarification) return ToolExecutionResult.Clarify(clarification);

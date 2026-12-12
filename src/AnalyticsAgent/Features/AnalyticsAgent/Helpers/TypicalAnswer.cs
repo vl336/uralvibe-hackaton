@@ -22,11 +22,20 @@ internal static class TypicalAnswer
         ["closed_vacancy_source_share"] = "Источники закрытия вакансий", ["quantity"] = "Количество",
         ["share_pct"] = "Доля, %", ["report_date"] = "Дата снимка", ["year"] = "Год", ["grade"] = "Грейд",
         ["personnel_category"] = "Категория", ["vacancy_source"] = "Источник", ["termination_reason"] = "Причина",
-        ["enterprise"] = "Предприятие", ["shop"] = "Цех", ["organization_unit"] = "Участок"
+        ["enterprise"] = "Предприятие", ["shop"] = "Цех", ["organization_unit"] = "Участок",
+        ["division"] = "Дивизион", ["unit"] = "Подразделение", ["position"] = "Должность",
+        ["employment_type"] = "Вид занятости"
     };
 
     public static string? Format(AnalyticsPlan plan, QueryDataSet data, TypicalPresentation presentation)
     {
+        if (plan.EmployeeList)
+        {
+            var date = plan.EndDate is null ? "последний доступный срез" : $"на {plan.EndDate}";
+            var notice = data.Truncated ? $" Показана часть списка ({data.Rows.Count} строк). Уточните фильтры для более узкой выборки." : "";
+            return Table($"Обезличенный список сотрудников ({date}).{notice}", data.Columns, data);
+        }
+
         if (presentation == TypicalPresentation.Continue || data.Truncated) return null;
         if (data.Rows.Count == 0) return "За выбранный период данных нет.";
         var title = Labels[plan.Metric];
@@ -60,7 +69,12 @@ internal static class TypicalAnswer
                 return $"Доля категории «{category}»{period} — {Cell(row["share_pct"])} %.";
             return string.Join(". ", columns.Select(c => $"{Labels[c]}{(c == plan.Metric ? period : "")} — {Cell(row[c])}")) + ".";
         }
-        var lines = new List<string> { title + period, "", TableRow(columns.Select(c => Labels[c])),
+        return Table(title + period, columns, data);
+    }
+
+    private static string Table(string title, IReadOnlyList<string> columns, QueryDataSet data)
+    {
+        var lines = new List<string> { title, "", TableRow(columns.Select(c => Labels[c])),
             TableRow(columns.Select(_ => "---")) };
         lines.AddRange(data.Rows.Select(row => TableRow(columns.Select(c => Cell(row[c])))));
         return string.Join("\n", lines);
