@@ -1,4 +1,5 @@
 using HrAssistant.Api.Features.Common.Helpers;
+using HrAssistant.Api.Features.Common.Interfaces;
 using HrAssistant.Data.Entities;
 using HrAssistant.Features.AnalyticsAgent.DTOs.Responses;
 using HrAssistant.Features.AnalyticsAgent.Repositories;
@@ -9,7 +10,7 @@ namespace HrAssistant.Features.AnalyticsAgent.Queries;
 internal sealed record GetConversationQuery(Guid ConversationId, int? BeforePosition, int Limit)
     : IRequest<ConversationResponse?>;
 
-internal sealed class GetConversationHandler(ConversationRepository conversations)
+internal sealed class GetConversationHandler(ConversationRepository conversations, ICurrentUserContext user)
     : IRequestHandler<GetConversationQuery, ConversationResponse?>
 {
     public async Task<ConversationResponse?> Handle(GetConversationQuery request, CancellationToken cancellationToken)
@@ -30,9 +31,9 @@ internal sealed class GetConversationHandler(ConversationRepository conversation
                 .ToArray());
     }
 
-    private static ConversationEntryResponse ToResponse(ConversationEntry entry, string? reportId) =>
+    private ConversationEntryResponse ToResponse(ConversationEntry entry, string? reportId) =>
         new(entry.Position, entry.Question, entry.Answer, entry.NeedsClarification, entry.Result.CreatedAt,
-            entry.ResultId, entry.ExecutedSql, entry.Result.ResultCharts.OrderBy(chart => chart.Position)
+            entry.ResultId, user.CanViewSql ? entry.ExecutedSql : [], entry.Result.ResultCharts.OrderBy(chart => chart.Position)
                 .Select(chart => new ConversationChartResponse(chart.Id, ChartSpecReader.Read(chart.ChartSpec)))
                 .ToArray(), entry.Result.SuggestedReportTitle, reportId);
 }

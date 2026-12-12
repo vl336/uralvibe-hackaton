@@ -8,4 +8,7 @@ public sealed record CurrentUserResponse(
     Guid Id,
     string Email,
     string Name,
-    string Role);
+    string Role,
+    IReadOnlyList<string> Permissions,
+    bool AllOrganizations,
+    IReadOnlyList<OrganizationScopeResponse> OrganizationScopes);

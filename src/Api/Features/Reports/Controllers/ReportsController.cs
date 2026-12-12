@@ -1,4 +1,3 @@
-using HrAssistant.Api.Features.Common.Services;
 using HrAssistant.Features.IdentityAccess.Constants;
 using HrAssistant.Features.Reports.Commands;
 using HrAssistant.Features.Reports.DTOs.Requests;
@@ -13,22 +12,43 @@ namespace HrAssistant.Features.Reports.Controllers;
 
 [ApiController]
 [Authorize(Policy = IdentityPolicies.Analytics)]
-[ServiceFilter<LocalWorkspace>]
 [ResponseCache(Location = ResponseCacheLocation.None, NoStore = true)]
 [Route("api/reports")]
+[ProducesResponseType(StatusCodes.Status401Unauthorized)]
 [ProducesResponseType(StatusCodes.Status403Forbidden)]
 [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable)]
 public sealed class ReportsController(ISender sender) : ControllerBase
 {
+    [HttpGet]
+    [ProducesResponseType<ReportListResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<ReportListResponse>> List(
+        [FromQuery] ListReportsRequest request, CancellationToken cancellationToken) =>
+        Ok(await sender.Send(new ListReportsQuery(request), cancellationToken));
+
+    [HttpPut("{reportId}/favorite")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public Task<IActionResult> AddFavorite(string reportId, CancellationToken cancellationToken) =>
+        SetFavoriteAsync(reportId, true, cancellationToken);
+
+    [HttpDelete("{reportId}/favorite")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public Task<IActionResult> RemoveFavorite(string reportId, CancellationToken cancellationToken) =>
+        SetFavoriteAsync(reportId, false, cancellationToken);
+
     [HttpPost]
     [ProducesResponseType<ReportResponse>(StatusCodes.Status201Created)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<ActionResult<ReportResponse>> Create(CreateReportRequest request, CancellationToken cancellationToken)
-    {
-        var report = await sender.Send(new CreateReportCommand(request.Title, request.ResultId), cancellationToken);
-        return report is null ? NotFound() : CreatedAtAction(nameof(Get), new { reportId = report.Id }, report);
-    }
+    public async Task<ActionResult<ReportResponse>> Create(CreateReportRequest request, CancellationToken cancellationToken) =>
+        await ExecuteAsync(async () =>
+        {
+            var report = await sender.Send(new CreateReportCommand(request.Title, request.ResultId), cancellationToken);
+            return report is null ? NotFound() : CreatedAtAction(nameof(Get), new { reportId = report.Id }, report);
+        });
 
     [HttpGet("{reportId}")]
     [ProducesResponseType<ReportResponse>(StatusCodes.Status200OK)]
@@ -133,6 +153,13 @@ public sealed class ReportsController(ISender sender) : ControllerBase
         return result is null ? NotFound() : Ok(result);
     }
 
+    private async Task<IActionResult> SetFavoriteAsync(string reportId, bool favorite, CancellationToken cancellationToken) =>
+        await ExecuteAsync(async () =>
+        {
+            await sender.Send(new SetReportFavoriteCommand(reportId, favorite), cancellationToken);
+            return NoContent();
+        });
+
     private async Task<ActionResult> ExecuteAsync(Func<Task<ActionResult>> action)
     {
         try
@@ -150,6 +177,10 @@ public sealed class ReportsController(ISender sender) : ControllerBase
         catch (ReportConcurrencyException ex)
         {
             return Conflict(new ProblemDetails { Title = "Конфликт версий", Detail = ex.Message, Status = StatusCodes.Status409Conflict });
+        }
+        catch (ReportDataUnavailableException ex)
+        {
+            return Conflict(new ProblemDetails { Title = "Нет данных для отчёта", Detail = ex.Message, Status = StatusCodes.Status409Conflict });
         }
         catch (ReportRefreshFailedException ex)
         {

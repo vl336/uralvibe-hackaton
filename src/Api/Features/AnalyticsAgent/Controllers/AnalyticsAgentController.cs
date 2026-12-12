@@ -1,5 +1,4 @@
 using System.ComponentModel.DataAnnotations;
-using HrAssistant.Api.Features.Common.Services;
 using HrAssistant.Features.AnalyticsAgent.Commands;
 using HrAssistant.Features.AnalyticsAgent.DTOs.Requests;
 using HrAssistant.Features.AnalyticsAgent.DTOs.Responses;
@@ -13,11 +12,11 @@ namespace HrAssistant.Features.AnalyticsAgent.Controllers;
 
 [ApiController]
 [Authorize(Policy = IdentityPolicies.Analytics)]
-[ServiceFilter<LocalWorkspace>]
 [ResponseCache(Location = ResponseCacheLocation.None, NoStore = true)]
 [Route("api/analytics-agent")]
 [ProducesResponseType(StatusCodes.Status401Unauthorized)]
 [ProducesResponseType(StatusCodes.Status403Forbidden)]
+[ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable)]
 [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
 public sealed class AnalyticsAgentController(ISender sender) : ControllerBase
 {

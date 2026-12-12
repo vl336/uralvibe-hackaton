@@ -8,7 +8,7 @@ internal sealed class ToolRegistry
 {
     private readonly Dictionary<string, RegisteredTool> toolsByName = new(StringComparer.Ordinal);
 
-    public void Register(string toolName, string toolDescription, Delegate handler, bool requiresSchema = false)
+    public void Register(string toolName, string toolDescription, Delegate handler, bool catalogDetails = false)
     {
         var function = AIFunctionFactory.Create(handler, new AIFunctionFactoryOptions
         {
@@ -39,17 +39,19 @@ internal sealed class ToolRegistry
             function.Description,
             BinaryData.FromString(function.JsonSchema.GetRawText()),
             functionSchemaIsStrict: true);
-        if (!toolsByName.TryAdd(toolName, new RegisteredTool(function, definition, requiresSchema)))
+        if (!toolsByName.TryAdd(toolName, new RegisteredTool(function, definition, catalogDetails)))
         {
             throw new InvalidOperationException($"Имя инструмента {toolName} уже зарегистрировано.");
         }
     }
 
-    public IReadOnlyList<ChatTool> GetDefinitions(bool schemaLoaded) =>
+    public IReadOnlyList<ChatTool> GetDefinitions(ToolExecutionContext context) =>
         toolsByName.Values
-            .Where(tool => schemaLoaded || !tool.RequiresSchema)
+            .Where(tool => tool.IsAvailable(context))
             .Select(tool => tool.Definition)
             .ToArray();
 
-    public RegisteredTool? Find(string toolName) => toolsByName.GetValueOrDefault(toolName);
+    public RegisteredTool? Find(string toolName, ToolExecutionContext context) =>
+        toolsByName.TryGetValue(toolName, out var tool) && tool.IsAvailable(context)
+            ? tool : null;
 }

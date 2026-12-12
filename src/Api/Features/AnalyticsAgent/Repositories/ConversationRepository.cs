@@ -1,31 +1,43 @@
-using HrAssistant.Api.Features.Common.Services;
+using HrAssistant.Api.Features.Common.Helpers;
+using HrAssistant.Api.Features.Common.Interfaces;
 using HrAssistant.Data.Contexts;
 using HrAssistant.Data.Entities;
 using HrAssistant.Features.AnalyticsAgent.DTOs.Responses;
+using HrAssistant.Features.Common.Contracts;
 using HrAssistant.Features.Common.Exceptions;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
 namespace HrAssistant.Features.AnalyticsAgent.Repositories;
 
-internal sealed class ConversationRepository(HrAssistantDbContext db, LocalWorkspace workspace)
+internal sealed class ConversationRepository(
+    HrAssistantDbContext db,
+    ICurrentUserContext currentUser,
+    IAnalyticsAccessProvider access)
 {
     private const int HistoryLimit = 10;
+    private Guid CurrentUserId => Guid.Parse(currentUser.UserId);
 
-    private IQueryable<Conversation> Owned => db.Conversations.Where(c => c.OwnerId == workspace.UserId);
+    private IQueryable<Conversation> Owned(string scopeKey) =>
+        db.Conversations.Where(c => c.OwnerId == CurrentUserId && c.AccessScope == scopeKey
+            && !c.Entries.Any(e => e.Result.AccessScope != scopeKey || e.Result.OwnerId != currentUser.UserId));
 
-    public Task<List<ConversationSummaryResponse>> ListAsync(int offset, int limit, CancellationToken cancellationToken) =>
-        Owned.Where(c => c.Entries.Any()).OrderByDescending(c => c.UpdatedAt).ThenBy(c => c.Id)
+    public async Task<List<ConversationSummaryResponse>> ListAsync(int offset, int limit, CancellationToken cancellationToken)
+    {
+        var scopeKey = await access.RequireScopeKeyAsync(cancellationToken);
+        return await Owned(scopeKey).Where(c => c.Entries.Any()).OrderByDescending(c => c.UpdatedAt).ThenBy(c => c.Id)
             .Skip(offset).Take(limit)
             .Select(c => new ConversationSummaryResponse(c.Id,
                 c.Entries.OrderBy(entry => entry.Position).Select(entry => entry.Question).First(),
                 c.UpdatedAt))
             .ToListAsync(cancellationToken);
+    }
 
     public async Task<Conversation?> GetAsync(
         Guid id, int? beforePosition, int limit, CancellationToken cancellationToken)
     {
-        var conversation = await Owned.AsNoTracking().SingleOrDefaultAsync(c => c.Id == id, cancellationToken);
+        var scopeKey = await access.RequireScopeKeyAsync(cancellationToken);
+        var conversation = await Owned(scopeKey).AsNoTracking().SingleOrDefaultAsync(c => c.Id == id, cancellationToken);
         if (conversation is null)
         {
             return null;
@@ -53,17 +65,20 @@ internal sealed class ConversationRepository(HrAssistantDbContext db, LocalWorks
             return [];
         }
 
+        var scopeKey = await access.RequireScopeKeyAsync(cancellationToken);
         return await db.Reports.AsNoTracking()
-            .Where(report => report.ResultId != null && ids.Contains(report.ResultId))
-            .Select(report => new { ResultId = report.ResultId!, report.Id })
+            .Where(report => report.OwnerId == currentUser.UserId && report.AccessScope == scopeKey
+                && report.ResultId != null && ids.Contains(report.ResultId))
+            .Select(report => new { ResultId = report.ResultId ?? string.Empty, report.Id })
             .ToDictionaryAsync(item => item.ResultId, item => item.Id, cancellationToken);
     }
 
     public async Task<Conversation?> OpenAsync(Guid? conversationId, CancellationToken cancellationToken)
     {
+        var scopeKey = await access.RequireScopeKeyAsync(cancellationToken);
         if (conversationId is { } id)
         {
-            var conversation = await Owned
+            var conversation = await Owned(scopeKey)
                 .Include(c => c.Entries.OrderByDescending(entry => entry.Position).Take(HistoryLimit))
                 .SingleOrDefaultAsync(c => c.Id == id, cancellationToken);
             if (conversation is not null)
@@ -71,13 +86,18 @@ internal sealed class ConversationRepository(HrAssistantDbContext db, LocalWorks
                 return conversation;
             }
 
-            if (await db.Conversations.AnyAsync(c => c.Id == id && c.OwnerId != workspace.UserId, cancellationToken))
+            if (await db.Conversations.AnyAsync(c => c.Id == id, cancellationToken))
             {
                 return null;
             }
         }
 
-        var created = new Conversation { Id = conversationId ?? Guid.NewGuid(), OwnerId = workspace.UserId };
+        var created = new Conversation
+        {
+            Id = conversationId ?? Guid.NewGuid(),
+            OwnerId = CurrentUserId,
+            AccessScope = scopeKey
+        };
         db.Conversations.Add(created);
         return created;
     }

@@ -20,6 +20,7 @@ public sealed class HrAssistantDbContext(DbContextOptions<HrAssistantDbContext> 
     public DbSet<ReportTemplate> ReportTemplates => Set<ReportTemplate>();
     public DbSet<ReportSnapshot> ReportSnapshots => Set<ReportSnapshot>();
     public DbSet<ReportAccess> ReportAccess => Set<ReportAccess>();
+    public DbSet<ReportFavorite> ReportFavorites => Set<ReportFavorite>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -79,6 +80,7 @@ public sealed class HrAssistantDbContext(DbContextOptions<HrAssistantDbContext> 
                 .HasDefaultValueSql("CURRENT_TIMESTAMP")
                 .HasColumnName("created_at");
             entity.Property(e => e.OwnerId).HasColumnName("owner_id");
+            entity.Property(e => e.AccessScope).HasColumnName("access_scope");
             entity.Property(e => e.SuggestedReportTitle).HasColumnName("suggested_report_title");
         });
 
@@ -90,7 +92,13 @@ public sealed class HrAssistantDbContext(DbContextOptions<HrAssistantDbContext> 
                 .IsDescending(false, true, false);
             entity.Property(e => e.Id).ValueGeneratedNever().HasColumnName("id");
             entity.Property(e => e.OwnerId).HasColumnName("owner_id");
+            entity.Property(e => e.AccessScope).HasColumnName("access_scope");
             entity.Property(e => e.UpdatedAt).HasColumnName("updated_at");
+            if (!isNpgsql)
+            {
+                entity.Property(e => e.UpdatedAt).HasConversion(
+                    value => value.UtcTicks, ticks => new DateTimeOffset(ticks, TimeSpan.Zero));
+            }
             entity.HasOne<UserAccount>().WithMany()
                 .HasForeignKey(e => e.OwnerId)
                 .HasConstraintName("conversations_owner_id_fkey");
@@ -141,6 +149,7 @@ public sealed class HrAssistantDbContext(DbContextOptions<HrAssistantDbContext> 
                 .HasDefaultValueSql("CURRENT_TIMESTAMP")
                 .HasColumnName("created_at");
             entity.Property(e => e.OwnerId).HasColumnName("owner_id");
+            entity.Property(e => e.AccessScope).HasColumnName("access_scope");
             entity.Property(e => e.Title).HasColumnName("title");
             entity.Property(e => e.Status).HasColumnName("status").IsRequired();
             entity.Property(e => e.ConversationId).HasColumnName("conversation_id");
@@ -245,6 +254,8 @@ public sealed class HrAssistantDbContext(DbContextOptions<HrAssistantDbContext> 
             entity.Property(e => e.Id).HasColumnName("id");
             entity.Property(e => e.ReportId).HasColumnName("report_id").IsRequired();
             entity.Property(e => e.SnapshotNo).HasColumnName("snapshot_no");
+            entity.Property(e => e.RowCount).HasColumnName("row_count")
+                .HasComputedColumnSql(isNpgsql ? "jsonb_array_length(rows)" : "json_array_length(rows)", stored: true);
             var colsProp = entity.Property(e => e.ColumnsJson).HasColumnName("columns").IsRequired();
             var rowsProp = entity.Property(e => e.RowsJson).HasColumnName("rows").IsRequired();
             if (isNpgsql)
@@ -260,6 +271,17 @@ public sealed class HrAssistantDbContext(DbContextOptions<HrAssistantDbContext> 
                 .WithMany(r => r.Snapshots)
                 .HasForeignKey(e => e.ReportId)
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ReportFavorite>(entity =>
+        {
+            entity.ToTable("report_favorites", "public");
+            entity.HasKey(e => new { e.UserId, e.ReportId });
+            entity.Property(e => e.UserId).HasColumnName("user_id");
+            entity.Property(e => e.ReportId).HasColumnName("report_id");
+            entity.HasIndex(e => e.ReportId, "ix_report_favorites_report_id");
+            entity.HasOne<UserAccount>().WithMany().HasForeignKey(e => e.UserId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<Report>().WithMany().HasForeignKey(e => e.ReportId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<ReportAccess>(entity =>

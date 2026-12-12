@@ -6,6 +6,8 @@ public sealed class AnalyticsResult
 
     public required string OwnerId { get; set; }
 
+    public string? AccessScope { get; set; }
+
     public DateTime CreatedAt { get; set; }
 
     public string? SuggestedReportTitle { get; set; }

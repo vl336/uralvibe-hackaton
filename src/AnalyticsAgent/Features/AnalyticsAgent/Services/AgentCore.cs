@@ -10,6 +10,7 @@ namespace HrAssistant.Features.AnalyticsAgent.Services;
 
 internal sealed class AgentCore(
     ILlmClient llmClient,
+    IAnalyticsAccessProvider accessProvider,
     ToolRegistry toolRegistry,
     ToolRunner toolRunner,
     AgentTraceFactory traces,
@@ -40,17 +41,23 @@ internal sealed class AgentCore(
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(config.MaxAgentDurationSeconds));
+        var access = await accessProvider.GetAsync(timeout.Token);
+        if (!access.IsAllowed)
+        {
+            throw new AgentException("Нет доступа к данным аналитики.", 403);
+        }
+
         using var trace = traces.StartAgent(question.Trim(), cancellationToken);
         var traceContext = trace?.Context ?? default;
 
-        var context = new ToolExecutionContext();
+        var context = new ToolExecutionContext(access);
         var conversation = new AgentConversation(question, history);
         var dataSets = new List<QueryDataSet>();
         var toolCallCount = 0;
 
         for (var round = 0; round <= config.MaxToolRounds; round++)
         {
-            var tools = toolRegistry.GetDefinitions(!context.Schema.IsEmpty);
+            var tools = toolRegistry.GetDefinitions(context);
             LlmTurn? turn = null;
             await foreach (var update in llmClient.StreamAsync(conversation.GetMessages(), tools, traceContext, timeout.Token))
             {

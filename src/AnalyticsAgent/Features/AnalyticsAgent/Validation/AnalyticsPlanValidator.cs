@@ -1,0 +1,44 @@
+using System.Globalization;
+using HrAssistant.Features.AnalyticsAgent.Exceptions;
+using HrAssistant.Features.AnalyticsAgent.Models;
+using HrAssistant.Features.AnalyticsAgent.Services;
+using HrAssistant.Features.Common.Contracts;
+using HrAssistant.Features.Common.Exceptions;
+
+namespace HrAssistant.Features.AnalyticsAgent.Validation;
+
+internal static class AnalyticsPlanValidator
+{
+    public const int MinimumEmployees = 5;
+    public const string SmallGroup = "Запрос отклонён. После фильтров в каждой группе должно быть не менее 5 сотрудников. Расширьте выборку или уберите разбивку.";
+
+    public static void Validate(AnalyticsPlan plan, SemanticCatalog catalog, AnalyticsAccess access)
+    {
+        if (!access.IsAllowed || string.IsNullOrWhiteSpace(plan.Metric) ||
+            !catalog.Metrics.ContainsKey(plan.Metric) || !AllowsMetric(access, plan.Metric))
+        {
+            throw new AgentException("Запрошенный показатель недоступен для текущей роли.", 403);
+        }
+
+        if (plan.GroupBy is not { Length: <= 5 } || plan.GroupBy.Any(string.IsNullOrWhiteSpace)
+            || plan.GroupBy.Distinct().Count() != plan.GroupBy.Length
+            || plan.Filters is not { Length: <= 12 } || plan.Filters.Any(f => f is null ||
+                string.IsNullOrWhiteSpace(f.Field) || string.IsNullOrWhiteSpace(f.Value)
+                || f.Value.Length > 160 || f.Value.Contains('\0')) || plan.Top is < 1 or > 1000)
+        {
+            throw new SqlValidationException("Проверьте поля группировки, фильтры и число строк.");
+        }
+
+        if (!IsDate(plan.StartDate) || !IsDate(plan.EndDate)
+            || plan.EndDate is not null && string.CompareOrdinal(plan.StartDate, plan.EndDate) > 0)
+        {
+            throw new SqlValidationException("Укажите корректные границы периода в формате YYYY-MM-DD.");
+        }
+    }
+
+    public static bool AllowsMetric(AnalyticsAccess access, string metric) =>
+        access.Grants.Count == 0 || access.Grants.Any(grant => grant.AllowedMetrics.Contains(metric));
+
+    private static bool IsDate(string? value) => value is null
+        || DateOnly.TryParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _);
+}

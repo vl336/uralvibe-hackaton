@@ -33,14 +33,12 @@ internal sealed class ReplaceUserRoleCommandValidator : AbstractValidator<Replac
         bool allOrganizations,
         IReadOnlyList<OrganizationScopeDefinition> scopes)
     {
-        var noDataRole = roleCode.Equals(AccessRoleCatalog.AdminRoleCode, StringComparison.OrdinalIgnoreCase)
-            || roleCode.Equals(AccessRoleCatalog.MemberRoleCode, StringComparison.OrdinalIgnoreCase);
-
-        if (noDataRole)
+        return roleCode?.Trim().ToUpperInvariant() switch
         {
-            return !allOrganizations && scopes.Count == 0;
-        }
-
-        return allOrganizations ? scopes.Count == 0 : scopes.Count > 0;
+            AccessRoleCatalog.AdminRoleCode or AccessRoleCatalog.MemberRoleCode => !allOrganizations && scopes.Count == 0,
+            AccessRoleCatalog.ManagerRoleCode => !allOrganizations && scopes.Count > 0,
+            AccessRoleCatalog.HrRoleCode => allOrganizations ? scopes.Count == 0 : scopes.Count > 0,
+            _ => false
+        };
     }
 }

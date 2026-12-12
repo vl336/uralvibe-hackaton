@@ -4,21 +4,24 @@ using HrAssistant.Features.AnalyticsAgent.Constants;
 using HrAssistant.Features.AnalyticsAgent.Helpers;
 using HrAssistant.Features.AnalyticsAgent.Models;
 using HrAssistant.Features.AnalyticsAgent.Services;
+using HrAssistant.Features.AnalyticsAgent.Validation;
 
 namespace HrAssistant.Features.AnalyticsAgent.Tools;
 
 internal sealed class SemanticTools(SemanticCatalog catalog)
 {
-    public ToolExecutionResult GetSqlInstructions() => new(new
+    public ToolExecutionResult GetSqlInstructions(ToolExecutionContext context) => new(new
     {
         instructions = SqlInstructions.Sqlite,
         allowed_schemas = new[] { "main" },
-        tables = catalog.Tables.Values.Select(table => new
+        tables = catalog.Tables.Values.Where(table => context.Access.Grants.Count == 0
+            || context.Access.Grants.Any(g => g.SourceKey == table.Text("physical_name"))).Select(table => new
         {
             name = table.Text("physical_name"),
             description = table.Text("business_name")
         }),
-        metrics = catalog.Metrics.ToDictionary(item => item.Key, item => item.Value.Text("business_name")),
+        metrics = catalog.Metrics.Where(m => AnalyticsPlanValidator.AllowsMetric(context.Access, m.Key))
+            .ToDictionary(item => item.Key, item => item.Value.Text("business_name")),
         dimensions = catalog.Dimensions.ToDictionary(item => item.Key, item => item.Value.Text("business_name"))
     }, AnswerPayload: new { instructions = SqlInstructions.Sqlite });
 
@@ -32,12 +35,23 @@ internal sealed class SemanticTools(SemanticCatalog catalog)
             return Unknown("unknown_table", table_name, catalog.Tables.Keys);
         }
 
-        context.Schema.Include(table);
+        var visible = table.Project("id", "physical_name", "business_name", "grain", "temporal_columns", "hierarchy_levels");
+        var columns = table.Fields("columns").DeepClone().AsObject();
+        foreach (var field in new[] { "fio", "email", "tab_num", "emp_id", "birth_dt", "salary", "avg_sal", "asg_id", "mv_id" })
+        {
+            columns.Remove(field);
+        }
+        if (!context.Access.AllOrganizations && table.Text("physical_name") == "v_org_path")
+        {
+            columns.Fields("ent_name").Remove("aliases");
+            columns.Fields("div_name").Remove("allowed_values");
+        }
+
+        visible["columns"] = columns;
         var rules = NewRules(context, "get_table_schema", [table]);
         return new ToolExecutionResult(new
         {
-            table = table.Project("id", "physical_name", "business_name", "description", "grain",
-                "primary_key", "unique_keys", "columns", "temporal_columns", "hierarchy_levels", "required_rule_ids"),
+            table = visible,
             required_rules = rules
         }, AnswerPayload: new
         {
@@ -76,7 +90,8 @@ internal sealed class SemanticTools(SemanticCatalog catalog)
         var dictionary = dimension["dictionary_entity"]?.GetValue<string>();
         return new ToolExecutionResult(new
         {
-            dimension,
+            dimension = context.Access.AllOrganizations || dimension_id != "enterprise"
+                ? (object)dimension : dimension.Project("id", "business_name", "sources", "required_rule_ids"),
             dictionary = dictionary is null ? null : catalog.Tables[dictionary]["dictionary"],
             required_rules = NewRules(context, "get_dimension", [dimension])
         });

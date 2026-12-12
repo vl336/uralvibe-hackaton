@@ -121,7 +121,11 @@ public sealed class AuthController(
         var currentUser = await mediator.Send(new GetCurrentUserQuery(userId), cancellationToken);
         return currentUser is null
             ? Unauthorized()
-            : Ok(new CurrentUserResponse(currentUser.Id, currentUser.Email, currentUser.Name, currentUser.Role));
+            : Ok(new CurrentUserResponse(
+                currentUser.Id, currentUser.Email, currentUser.Name, currentUser.Role,
+                currentUser.Permissions, currentUser.Access.AllOrganizations,
+                currentUser.Access.Organizations.Select(scope =>
+                    new OrganizationScopeResponse(scope.OrganizationUnitId, scope.IncludeChildren)).ToArray()));
     }
 
     private bool HasTrustedOrigin()

@@ -1,13 +1,11 @@
 using System.Text.Json;
 using HrAssistant.Api.Features.Common.Interfaces;
-using HrAssistant.Api.Features.Common.Services;
-using HrAssistant.Data.Contexts;
 using HrAssistant.Data.Entities;
+using HrAssistant.Features.Common.Contracts;
 using HrAssistant.Features.IdentityAccess.Constants;
 using HrAssistant.Features.Reports.DTOs.Responses;
 using HrAssistant.Features.Reports.Exceptions;
 using HrAssistant.Features.Reports.Models;
-using Microsoft.EntityFrameworkCore;
 
 namespace HrAssistant.Features.Reports.Services;
 
@@ -22,53 +20,34 @@ internal interface IReportAccessPolicy
 
 internal sealed class ReportAccessPolicy(
     ICurrentUserContext currentUser,
-    HrAssistantDbContext dbContext) : IReportAccessPolicy
+    IAnalyticsAccessProvider accessProvider) : IReportAccessPolicy
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private static readonly HashSet<string> AllowedSyntheticSources = new(StringComparer.OrdinalIgnoreCase) { "hr", "hr-synthetic" };
 
     public async Task<ReportAccessEvaluation> EvaluateAsync(Report report, CancellationToken cancellationToken)
     {
-        var userId = currentUser.UserId;
-        var userRole = currentUser.Role;
-
-        // Перепроверяем актуальный статус пользователя в БД.
-        if (Guid.TryParse(userId, out var userGuid))
-        {
-            var account = await dbContext.UserAccounts
-                .AsNoTracking()
-                .Where(u => u.Id == userGuid)
-                .Select(u => new { u.Status, u.Role })
-                .FirstOrDefaultAsync(cancellationToken);
-
-            if (account is null || !string.Equals(account.Status, "active", StringComparison.Ordinal))
-            {
-                return Denied();
-            }
-
-            userRole = account.Role;
-        }
-
-        if (!IsDataScopePermitted(report.DataScope, userRole))
+        var access = await accessProvider.GetAsync(cancellationToken);
+        if (!access.IsAllowed || report.AccessScope != access.ScopeKey
+            || !IsDataScopePermitted(report.DataScope, currentUser.Role))
         {
             return Denied();
         }
 
+        var userId = currentUser.UserId;
         var isOwner = string.Equals(report.OwnerId, userId, StringComparison.Ordinal);
         var isViewer = !isOwner && report.AccessGrants.Any(g =>
             string.Equals(g.UserId, userId, StringComparison.Ordinal)
             && string.Equals(g.Permission, "viewer", StringComparison.Ordinal));
 
-        var isLegacy = report.OwnerId == LocalWorkspace.LegacyOwnerId;
-        var canRead = isOwner || isViewer || isLegacy;
-        var canEdit = isOwner || isLegacy;
-        var canRefresh = isOwner;
-        var canShare = isOwner;
-        var canViewSql = canRead && currentUser.CanViewSql;
-
+        var canRead = isOwner || isViewer;
         return new ReportAccessEvaluation(
             canRead,
-            new ReportCapabilitiesDto(canEdit, canRefresh, canShare, canViewSql));
+            new ReportCapabilitiesDto(
+                CanEdit: isOwner,
+                CanRefresh: isOwner,
+                CanShare: isOwner && access.CanShare,
+                CanViewSql: canRead && currentUser.CanViewSql));
     }
 
     public async Task<ReportAccessEvaluation> EnsureCanReadAsync(Report report, CancellationToken cancellationToken)

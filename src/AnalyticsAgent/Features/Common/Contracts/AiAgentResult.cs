@@ -20,4 +20,8 @@ public sealed record QueryDataSet(
     [property: JsonIgnore] string DataSetId,
     [property: JsonIgnore] string SourceId,
     [property: JsonIgnore] string Sql,
-    [property: JsonIgnore] IReadOnlySet<string> NumericColumns);
+    [property: JsonIgnore] IReadOnlySet<string> NumericColumns)
+{
+    [JsonIgnore]
+    public string? RefreshPlan { get; init; }
+}

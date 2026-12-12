@@ -1,17 +1,14 @@
 using System.IdentityModel.Tokens.Jwt;
-using System.Security.Claims;
 using System.Text;
 using System.Threading.RateLimiting;
 using FluentValidation;
 using HrAssistant.Data.Entities;
-using HrAssistant.Features.IdentityAccess.Commands;
+using HrAssistant.Features.Common.Contracts;
 using HrAssistant.Features.IdentityAccess.Configs;
 using HrAssistant.Features.IdentityAccess.Constants;
-using HrAssistant.Features.IdentityAccess.Queries;
 using HrAssistant.Features.IdentityAccess.Repositories;
 using HrAssistant.Features.IdentityAccess.Services;
 using HrAssistant.Features.IdentityAccess.Validation;
-using MediatR;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
@@ -48,7 +45,7 @@ internal static class DependencyInjection
                     ClockSkew = TimeSpan.FromSeconds(30),
                     NameClaimType = JwtRegisteredClaimNames.Sub
                 };
-                options.EventsType = typeof(JwtBearerEvents);
+                options.EventsType = typeof(AccountAuthenticationEvents);
             });
 
         services.AddAuthorization(options =>
@@ -57,7 +54,8 @@ internal static class DependencyInjection
                 .RequireAuthenticatedUser()
                 .Build();
             options.AddPolicy(IdentityPolicies.Analytics, policy => policy
-                .RequireAuthenticatedUser());
+                .RequireAuthenticatedUser()
+                .RequireClaim(IdentityPolicies.PermissionClaim, AccessRoleCatalog.ExecuteAnalytics));
         });
         services.AddRateLimiter(options =>
         {
@@ -73,41 +71,14 @@ internal static class DependencyInjection
                         AutoReplenishment = true
                     }));
         });
-        services.AddScoped<JwtBearerEvents>(provider =>
-        {
-            var mediator = provider.GetRequiredService<IMediator>();
-            return new JwtBearerEvents { OnTokenValidated = context => ValidateAccountAsync(context, mediator) };
-        });
+        services.AddScoped<AnalyticsAccessProvider>();
+        services.AddScoped<IAnalyticsAccessProvider>(provider => provider.GetRequiredService<AnalyticsAccessProvider>());
+        services.AddScoped<AccountAuthenticationEvents>();
         services.AddScoped<IIdentityRepository, IdentityRepository>();
         services.AddScoped<IAccessRepository, AccessRepository>();
         services.AddValidatorsFromAssemblyContaining<ReplaceUserRoleCommandValidator>(includeInternalTypes: true);
         services.AddScoped<IPasswordHasher<UserAccount>, PasswordHasher<UserAccount>>();
         services.AddScoped<TokenIssuer>();
         return services;
-    }
-
-    private static async Task ValidateAccountAsync(TokenValidatedContext context, IMediator mediator)
-    {
-        if (!Guid.TryParse(context.Principal?.FindFirstValue(JwtRegisteredClaimNames.Sub), out var userId))
-        {
-            context.Fail("Не удалось определить учётную запись.");
-            return;
-        }
-
-        var profile = await mediator.Send(new GetCurrentUserQuery(userId), context.HttpContext.RequestAborted);
-        if (profile is null || !AccessRoleCatalog.RoleCodes.Contains(profile.Role, StringComparer.Ordinal))
-        {
-            context.Fail("Учётная запись недоступна.");
-            return;
-        }
-
-        context.Principal = new ClaimsPrincipal(new ClaimsIdentity(
-            [
-                new Claim(JwtRegisteredClaimNames.Sub, userId.ToString()),
-                new Claim(ClaimTypes.Role, profile.Role)
-            ],
-            JwtBearerDefaults.AuthenticationScheme,
-            JwtRegisteredClaimNames.Sub,
-            ClaimTypes.Role));
     }
 }

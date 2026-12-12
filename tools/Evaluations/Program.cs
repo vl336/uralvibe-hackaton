@@ -37,7 +37,8 @@ var json = new JsonSerializerOptions(JsonSerializerDefaults.Web)
 };
 
 using var host = builder.Build();
-var runner = host.Services.GetRequiredService<IEvaluationRunner>();
+await using var scope = host.Services.CreateAsyncScope();
+var runner = scope.ServiceProvider.GetRequiredService<IEvaluationRunner>();
 if (args is ["--list"])
 {
     Console.WriteLine(JsonSerializer.Serialize(runner.ListQuestions(), json));

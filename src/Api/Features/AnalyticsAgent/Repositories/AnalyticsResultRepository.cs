@@ -1,24 +1,37 @@
 using HrAssistant.Api.Features.Common.Contracts;
-using HrAssistant.Api.Features.Common.Services;
+using HrAssistant.Api.Features.Common.Helpers;
+using HrAssistant.Api.Features.Common.Interfaces;
 using HrAssistant.Data.Contexts;
+using HrAssistant.Data.Entities;
+using HrAssistant.Features.Common.Contracts;
 using Microsoft.EntityFrameworkCore;
 
 namespace HrAssistant.Features.AnalyticsAgent.Repositories;
 
-internal sealed class AnalyticsResultRepository(HrAssistantDbContext db, LocalWorkspace workspace) : IResultChartReader
+internal sealed class AnalyticsResultRepository(
+    HrAssistantDbContext db,
+    ICurrentUserContext currentUser,
+    IAnalyticsAccessProvider access) : IResultChartReader
 {
-    public Task<SavedResult?> FindResultAsync(string resultId, CancellationToken cancellationToken) =>
-        db.AnalyticsResults
-            .Where(result => result.Id == resultId
-                && (result.OwnerId == workspace.OwnerId || result.OwnerId == LocalWorkspace.LegacyOwnerId))
+    private IQueryable<AnalyticsResult> Owned(string resultId, string scopeKey) =>
+        db.AnalyticsResults.Where(result => result.Id == resultId
+            && result.OwnerId == currentUser.UserId && result.AccessScope == scopeKey);
+
+    public async Task<SavedResult?> FindResultAsync(string resultId, CancellationToken cancellationToken)
+    {
+        var scopeKey = await access.RequireScopeKeyAsync(cancellationToken);
+        return await Owned(resultId, scopeKey)
             .Select(result => new SavedResult(result.SuggestedReportTitle))
             .SingleOrDefaultAsync(cancellationToken);
+    }
 
-    public Task<SavedChart?> FindAsync(string resultId, string chartId, CancellationToken cancellationToken) =>
-        db.ResultCharts
-            .Where(chart => chart.Id == chartId && chart.ResultId == resultId
-                && chart.Result != null
-                && (chart.Result.OwnerId == workspace.OwnerId || chart.Result.OwnerId == LocalWorkspace.LegacyOwnerId))
+    public async Task<SavedChart?> FindAsync(string resultId, string chartId, CancellationToken cancellationToken)
+    {
+        var scopeKey = await access.RequireScopeKeyAsync(cancellationToken);
+        return await Owned(resultId, scopeKey)
+            .SelectMany(result => result.ResultCharts)
+            .Where(chart => chart.Id == chartId)
             .Select(chart => new SavedChart(chart.ChartSpec, chart.SourceId, chart.Sql))
             .SingleOrDefaultAsync(cancellationToken);
+    }
 }

@@ -1,5 +1,3 @@
-using System.Text.RegularExpressions;
-using HrAssistant.Features.AnalyticsAgent.Exceptions;
 using HrAssistant.Features.AnalyticsAgent.Models;
 using HrAssistant.Features.AnalyticsAgent.Services;
 using HrAssistant.Features.Common.Exceptions;
@@ -8,7 +6,7 @@ using SQLitePCL;
 
 namespace HrAssistant.Features.AnalyticsAgent.Validation;
 
-internal sealed partial class SqlQueryValidator(QuerySchema schema, SemanticCatalog catalog)
+internal sealed class SqlQueryValidator(QuerySchema schema, SemanticCatalog catalog)
 {
     private static readonly HashSet<string> AllowedFunctions = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -22,32 +20,6 @@ internal sealed partial class SqlQueryValidator(QuerySchema schema, SemanticCata
     private readonly HashSet<string> expandedSources = [];
     private bool hasSource;
 
-    [GeneratedRegex(@"\bselect\s+(?:(?:distinct|all)\s+)?\*|[.,]\s*\*", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-    private static partial Regex WildcardProjection();
-
-    public static string Normalize(string sql)
-    {
-        var normalized = sql.Trim();
-        if (normalized.Length is 0 or > 10_000)
-        {
-            throw new SqlValidationException("SQL-запрос пуст или превышает допустимую длину.");
-        }
-
-        if (normalized.IndexOfAny([';', '\0']) >= 0
-            || normalized.Contains("--", StringComparison.Ordinal)
-            || normalized.Contains("/*", StringComparison.Ordinal))
-        {
-            throw new SqlValidationException("Разрешён один SELECT без комментариев и точки с запятой.");
-        }
-
-        if (WildcardProjection().IsMatch(normalized))
-        {
-            throw new SqlValidationException("Перечислите нужные столбцы вместо SELECT *.");
-        }
-
-        return normalized;
-    }
-
     public void Validate(SqliteCommand command)
     {
         var handle = command.Connection?.Handle ?? throw new AgentException("Нет подключения к аналитической базе.");
@@ -59,7 +31,7 @@ internal sealed partial class SqlQueryValidator(QuerySchema schema, SemanticCata
         command.Prepare();
         if (!hasSource)
         {
-            throw new SqlValidationException("Запрос должен читать хотя бы один разрешённый источник.");
+            throw new AgentException("Источник недоступен для текущей роли.", 403);
         }
     }
 

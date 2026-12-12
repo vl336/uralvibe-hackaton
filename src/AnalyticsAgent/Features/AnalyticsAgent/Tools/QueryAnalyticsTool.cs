@@ -4,34 +4,26 @@ using HrAssistant.Features.AnalyticsAgent.Services.DataAccess;
 
 namespace HrAssistant.Features.AnalyticsAgent.Tools;
 
-internal sealed class QueryAnalyticsTool(SqlQueryExecutor queryExecutor)
+internal sealed class QueryAnalyticsTool(SqlQueryExecutor executor)
 {
     public async Task<ToolExecutionResult> ExecuteAsync(
-        [Description("Один запрос SQLite SELECT.")] string sql,
+        [Description("ID одной метрики каталога.")] string metric_id,
+        [Description("ID разрезов для группировки, без группировки [].")] string[] group_by,
+        [Description("Фильтры field и value, объединяются через И. Без фильтров [].")] AnalyticsFilter[] filters,
+        [Description("Начало периода YYYY-MM-DD либо null.")] string? start_date,
+        [Description("Конец периода или дата среза YYYY-MM-DD, последний срез — null.")] string? end_date,
+        [Description("Сколько крупнейших групп оставить, иначе null.")] int? top,
         ToolExecutionContext context,
         CancellationToken cancellationToken)
     {
-        if (context.Schema.IsEmpty)
+        var plan = new AnalyticsPlan(metric_id, group_by, filters, start_date, end_date, top);
+        var result = await executor.ExecuteAsync(plan, context.Access, cancellationToken);
+        if (result.DataSet is not { } dataSet)
         {
-            return ToolExecutionResult.Failure("Сначала вызовите get_table_schema для каждого доступного источника запроса.");
+            return ToolExecutionResult.Failure(result.Error ?? "Запрос не вернул набор данных.");
         }
 
-        if (string.IsNullOrWhiteSpace(sql))
-        {
-            return ToolExecutionResult.Failure("Передайте непустой строковый аргумент sql.");
-        }
-
-        var queryResult = await queryExecutor.ExecuteAsync(sql, context.Schema, cancellationToken);
-        if (queryResult.ExecutedSql is { } executedSql)
-        {
-            context.ExecutedSql.Add(executedSql);
-        }
-
-        if (queryResult.DataSet is not { } dataSet)
-        {
-            return ToolExecutionResult.Failure(queryResult.Error ?? "Запрос не вернул набор данных.");
-        }
-
+        context.ExecutedSql.Add(dataSet.Sql);
         return new ToolExecutionResult(new { dataSetId = dataSet.DataSetId, data = dataSet }, dataSet);
     }
 }

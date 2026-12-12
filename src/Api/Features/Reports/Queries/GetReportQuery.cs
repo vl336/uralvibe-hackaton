@@ -42,7 +42,7 @@ internal sealed class GetReportHandler(
             ? JsonSerializer.Deserialize<ChartSpec>(report.ChartSpec, JsonOptions)
             : null;
 
-        var viewConfig = !string.IsNullOrWhiteSpace(report.ViewConfig)
+        var viewConfig = !string.IsNullOrWhiteSpace(report.ViewConfig) && report.ViewConfig != "{}"
             ? JsonSerializer.Deserialize<ReportViewConfig>(report.ViewConfig, JsonOptions)
             : null;
 
@@ -61,14 +61,14 @@ internal sealed class GetReportHandler(
             report.Status,
             report.SuggestedTitle,
             report.SourceText,
-            "text",
+            viewConfig?.DefaultTab ?? report.ViewMode,
             report.ViewMode,
             chartSpec,
             viewConfig,
             snapshotDto,
             capabilities.CanViewSql ? latestSnapshot?.Sql : null,
-            capabilities,
-            $"/reports/{report.Id}",
+            capabilities with { CanRefresh = capabilities.CanRefresh && latestSnapshot is not null },
+            ReportLinks.Workspace(report.Id),
             report.Version,
             report.CreatedAt,
             report.UpdatedAt);
