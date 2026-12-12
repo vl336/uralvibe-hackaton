@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router';
 import grain from '@/shared/styles/page-grain.module.css';
 import chevron from '../../assets/chevron-left.svg';
 import history from '../../assets/history.svg';
@@ -14,10 +15,10 @@ type Props = {
   chatOpen: boolean;
   onToggleChat: () => void;
   onReport: () => void;
-  onTheme: () => void;
+  settingsHref: string;
 };
 
-export function WorkspaceSidebar({ white, chatOpen, onToggleChat, onReport, onTheme }: Props) {
+export function WorkspaceSidebar({ white, chatOpen, onToggleChat, onReport, settingsHref }: Props) {
   const [expanded, setExpanded] = useState(false);
 
   return (
@@ -38,9 +39,9 @@ export function WorkspaceSidebar({ white, chatOpen, onToggleChat, onReport, onTh
         <button type="button" className={styles.item} aria-label="Отчёт" onClick={onReport}>
           <img alt="" src={report} /><span>Отчёт</span>
         </button>
-        <button type="button" className={styles.item} aria-label={white ? 'Включить тему Paper' : 'Включить тему White'} onClick={onTheme}>
-          <img alt="" src={settings} /><span>Тема</span>
-        </button>
+        <Link className={styles.item} to={settingsHref} aria-label="Настройки">
+          <img alt="" src={settings} /><span>Настройки</span>
+        </Link>
       </div>
     </nav>
   );

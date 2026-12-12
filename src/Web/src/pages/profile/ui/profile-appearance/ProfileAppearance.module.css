@@ -1,0 +1,8 @@
+.appearance { min-block-size: 286px; gap: 12px; }
+.caption { color: var(--text-secondary); font-size: 12px; }
+.choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); min-inline-size: 0; gap: 12px; padding: 0; margin: 0; border: 0; }
+.option { position: relative; display: grid; gap: 8px; min-inline-size: 0; cursor: pointer; }
+.option input { position: absolute; inline-size: 1px; block-size: 1px; opacity: 0; }
+.label { display: grid; min-block-size: 36px; place-items: center; border-radius: 6px; font-size: 14px; font-weight: 500; }
+.option input:checked ~ .label, .option:hover .label { background: var(--surface-selected); }
+.option input:focus-visible ~ .label { outline: 2px solid var(--accent-primary); outline-offset: 2px; }

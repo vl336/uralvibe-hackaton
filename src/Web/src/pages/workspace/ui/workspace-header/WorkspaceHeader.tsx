@@ -17,10 +17,11 @@ type Props = {
   onShare: () => void;
   onExport: (format: 'csv' | 'sql') => void;
   onTheme: () => void;
+  onProfile: () => void;
   onNotifications: () => void;
 };
 
-export function WorkspaceHeader({ title, saved, white, onSave, onShare, onExport, onTheme, onNotifications }: Props) {
+export function WorkspaceHeader({ title, saved, white, onSave, onShare, onExport, onTheme, onProfile, onNotifications }: Props) {
   return (
     <header className={styles.header}>
       <div className={styles.identity}>
@@ -52,7 +53,10 @@ export function WorkspaceHeader({ title, saved, white, onSave, onShare, onExport
               </span>
               <img alt="" src={chevron} />
             </>
-          } items={[{ id: 'theme', label: white ? 'Тема Paper' : 'Тема White', onSelect: onTheme }]} />
+          } items={[
+            { id: 'profile', label: 'Личный кабинет', onSelect: onProfile },
+            { id: 'theme', label: white ? 'Тема Paper' : 'Тема White', onSelect: onTheme },
+          ]} />
         </div>
       </div>
     </header>

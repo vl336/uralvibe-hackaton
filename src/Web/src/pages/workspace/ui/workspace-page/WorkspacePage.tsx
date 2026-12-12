@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react';
-import { useSearchParams } from 'react-router';
+import { useEffect, useRef, useState } from 'react';
+import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { downloadResultFile } from '@/features/export-result';
 import grain from '@/shared/styles/page-grain.module.css';
 import { Button } from '@/shared/ui/button/Button';
@@ -15,7 +15,10 @@ import styles from './WorkspacePage.module.css';
 
 export function WorkspacePage() {
   const [params, setParams] = useSearchParams();
+  const { hash } = useLocation();
+  const navigate = useNavigate();
   const white = params.get('theme') === 'white';
+  const settingsHref = white ? '/settings?theme=white' : '/settings';
   const [title, setTitle] = useState(reportTitle);
   const [saved, setSaved] = useState(false);
   const [department, setDepartment] = useState('');
@@ -28,6 +31,12 @@ export function WorkspacePage() {
   const saveDialog = useRef<HTMLDialogElement>(null);
   const shareAfterSave = useRef(false);
   const rows = departments.filter((row) => department === '' || row.name === department);
+
+  useEffect(() => {
+    if (hash === '#workspace-chat' || hash === '#workspace-report') {
+      document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'nearest' });
+    }
+  }, [hash]);
 
   function toggleTheme() {
     setParams((current) => {
@@ -76,7 +85,7 @@ export function WorkspacePage() {
   return (
     <div className={`${styles.shell} ${grain.grain}`}>
       <WorkspaceSidebar white={white} chatOpen={chatOpen} onToggleChat={toggleChat}
-        onReport={() => setView('table')} onTheme={toggleTheme} />
+        onReport={() => setView('table')} settingsHref={settingsHref} />
       <main className={styles.workspace} data-parameters={parametersOpen} data-chat={chatOpen}>
         <div className={styles.header}>
           <WorkspaceHeader title={title} saved={saved} white={white}
@@ -84,6 +93,7 @@ export function WorkspacePage() {
             onShare={() => saved ? shareDemo() : openSave(true)}
             onExport={exportFile}
             onTheme={toggleTheme}
+            onProfile={() => void navigate(settingsHref)}
             onNotifications={() => setNotice('Новых уведомлений в демоверсии нет.')}
           />
         </div>
@@ -96,7 +106,7 @@ export function WorkspacePage() {
           <ReportParameters department={department} visibleColumns={visibleColumns}
             onDepartment={setDepartment} onColumns={setVisibleColumns} />
         </div>
-        <div className={styles.result}>
+        <div className={styles.result} id="workspace-report">
           <ReportResult view={view} rows={rows} visibleColumns={visibleColumns}
             onCopySql={() => void copy(reportSql, 'SQL скопирован.')} />
         </div>

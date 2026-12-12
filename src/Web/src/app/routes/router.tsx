@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes, useSearchParams } from 'react-router';
 import { ResultExport } from '@/features/export-result';
 import { LoginPage } from '@/pages/login';
+import { ProfilePage } from '@/pages/profile';
 import { RegistrationPage } from '@/pages/registration';
 import { WorkspacePage } from '@/pages/workspace';
 
@@ -16,6 +17,7 @@ export function AppRouter() {
         <Route path="/login" element={<LoginPage registrationHref={`/registration${themeSearch}`} />} />
         <Route path="/registration" element={<RegistrationPage loginHref={`/login${themeSearch}`} />} />
         <Route path="/workspace" element={<WorkspacePage />} />
+        <Route path="/settings" element={<ProfilePage />} />
         <Route path="/export" element={<main><ResultExport /></main>} />
       </Routes>
     </div>
