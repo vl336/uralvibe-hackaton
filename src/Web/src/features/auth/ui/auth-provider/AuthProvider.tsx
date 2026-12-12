@@ -67,10 +67,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           if (epoch !== sessionEpochRef.current) {
             return;
           }
+          const currentUser = await getCurrentUser(next.accessToken);
+          if (epoch !== sessionEpochRef.current) {
+            return;
+          }
           tokenRef.current = {
             value: next.accessToken,
             expiresAt: Date.now() + next.expiresIn * 1000,
           };
+          setUser(currentUser);
           scheduleRefresh(next.expiresIn, epoch);
         } catch {
           if (epoch === sessionEpochRef.current) {
@@ -138,6 +143,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (epoch !== sessionEpochRef.current) {
         return null;
       }
+      const currentUser = await getCurrentUser(next.accessToken);
+      if (epoch !== sessionEpochRef.current) {
+        return null;
+      }
+      setUser(currentUser);
       return applyTokens(next, epoch);
     } catch {
       if (epoch === sessionEpochRef.current) {
