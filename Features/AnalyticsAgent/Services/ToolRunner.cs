@@ -1,0 +1,47 @@
+using System.Text.Json;
+using HrAssistant.Features.AnalyticsAgent.Models;
+using OpenAI.Chat;
+
+namespace HrAssistant.Features.AnalyticsAgent.Services;
+
+internal sealed class ToolRunner(ToolRegistry registry)
+{
+    public async Task<ToolRunResult> RunAsync(
+        ChatToolCall call,
+        CancellationToken cancellationToken)
+    {
+        var tool = registry.Find(call.FunctionName);
+        var result = await InvokeAsync(tool, call, cancellationToken);
+        var message = ChatMessage.CreateToolMessage(call.Id, JsonSerializer.Serialize(result.Payload));
+        return new ToolRunResult(message, result.DataSet, result.Clarification, result.Succeeded);
+    }
+
+    private async ValueTask<ToolExecutionResult> InvokeAsync(
+        RegisteredTool? tool,
+        ChatToolCall call,
+        CancellationToken cancellationToken)
+    {
+        if (tool is null)
+        {
+            return ToolExecutionResult.Failure("Неизвестный инструмент. Используйте один из доступных инструментов.");
+        }
+
+        try
+        {
+            var values = JsonSerializer.Deserialize<Dictionary<string, object?>>(call.FunctionArguments.ToMemory().Span);
+            if (values is null)
+            {
+                return ToolExecutionResult.Failure("Передайте аргументы инструмента в виде JSON-объекта.");
+            }
+
+            var arguments = new Microsoft.Extensions.AI.AIFunctionArguments(values);
+            var result = await tool.Function.InvokeAsync(arguments, cancellationToken);
+            return result is ToolExecutionResult toolResult ? toolResult : new ToolExecutionResult(result);
+        }
+        catch (Exception exception) when (exception is JsonException or InvalidCastException
+            or ArgumentException { ParamName: "arguments" })
+        {
+            return ToolExecutionResult.Failure("Аргументы вызова не соответствуют параметрам инструмента.");
+        }
+    }
+}

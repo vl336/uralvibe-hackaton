@@ -1,0 +1,6 @@
+using Microsoft.Extensions.AI;
+using OpenAI.Chat;
+
+namespace HrAssistant.Features.AnalyticsAgent.Models;
+
+internal sealed record RegisteredTool(AIFunction Function, ChatTool Definition);
