@@ -94,6 +94,9 @@ export function WorkspacePage() {
               onToggleFavorite={() => void workspace.toggleFavorite()}
               onOpenChat={chatOpen ? undefined : openChat}
               chatButtonRef={chatOpenButton}
+              onSave={() => openSave(false)}
+              onShare={() => (workspace.saved ? shareCurrentReport() : openSave(true))}
+              onExport={workspace.exportFile}
               onNotifications={() => workspace.setNotice('Новых уведомлений нет.')}
             />
           </div>
@@ -103,16 +106,9 @@ export function WorkspacePage() {
               view={workspace.view}
               canRefresh={workspace.report?.capabilities?.canRefresh ?? Boolean(workspace.report?.id)}
               isRefreshing={workspace.isRefreshing}
-              canSave={workspace.report?.capabilities?.canEdit !== false}
-              saved={workspace.saved}
-              isSaving={workspace.isSaving}
-              isUpdatingFavorite={workspace.isUpdatingFavorite}
               onToggleParameters={() => setParametersOpen((open) => !open)}
               onView={workspace.setView}
               onRefresh={() => void workspace.refreshCurrentReport()}
-              onSave={() => openSave(false)}
-              onShare={() => (workspace.saved ? shareCurrentReport() : openSave(true))}
-              onExport={workspace.exportFile}
             />
           </div>
           <div className={styles.parameters} hidden={!parametersOpen}>

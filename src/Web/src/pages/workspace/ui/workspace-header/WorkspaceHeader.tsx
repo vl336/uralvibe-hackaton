@@ -1,7 +1,11 @@
 import type { Ref } from 'react';
 import { ReportFavoriteButton, type Report } from '@/entities/report';
+import type { ExportFormat } from '@/features/export-result';
+import { ActionMenu } from '@/shared/ui/action-menu/ActionMenu';
 import { Button } from '@/shared/ui/button/Button';
 import { AccountControls } from '@/widgets/app-section-layout';
+import chevron from '../../assets/chevron-down.svg';
+import share from '../../assets/share.svg';
 import styles from './WorkspaceHeader.module.css';
 
 type Props = {
@@ -12,6 +16,9 @@ type Props = {
   onToggleFavorite: () => void;
   onOpenChat?: () => void;
   chatButtonRef: Ref<HTMLButtonElement>;
+  onSave: () => void;
+  onShare: () => void;
+  onExport: (format: ExportFormat) => Promise<void>;
   onNotifications: () => void;
 };
 
@@ -23,6 +30,9 @@ export function WorkspaceHeader({
   onToggleFavorite,
   onOpenChat,
   chatButtonRef,
+  onSave,
+  onShare,
+  onExport,
   onNotifications,
 }: Props) {
   const saved = report?.status === 'saved';
@@ -58,6 +68,23 @@ export function WorkspaceHeader({
             Открыть чат
           </Button>
         )}
+        {!readOnly && (
+          <Button variant="secondary" size="compact" className={styles.save} onClick={onSave} disabled={isSaving || isUpdatingFavorite}>
+            {isSaving ? 'Сохранение…' : saved ? 'Сохранить изменения' : 'Сохранить отчёт'}
+          </Button>
+        )}
+        <Button variant="secondary" size="compact" className={styles.share} aria-label="Поделиться отчётом" onClick={onShare}>
+          <img alt="" src={share} />
+        </Button>
+        <ActionMenu
+          label="Экспорт результата"
+          triggerContent={<>Экспорт <img alt="" src={chevron} /></>}
+          items={[
+            { id: 'xlsx', label: 'Excel', onSelect: () => void onExport('xlsx') },
+            { id: 'csv', label: 'CSV', onSelect: () => void onExport('csv') },
+            { id: 'sql', label: 'SQL', onSelect: () => void onExport('sql') },
+          ]}
+        />
         <AccountControls onNotifications={onNotifications} />
       </div>
     </header>

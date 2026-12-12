@@ -23,7 +23,10 @@
 .heading h1 { margin: 0; font: 400 18px/1.2 var(--font-heading); overflow-wrap: anywhere; }
 .heading > span { color: var(--text-secondary); font-size: 10px; }
 .actions { display: flex; align-items: center; gap: 12px; min-inline-size: 0; }
+.actions .save { inline-size: 188px; }
+.actions .share { padding: 0; inline-size: 36px; }
 @media (max-width: 860px) {
   .header { flex-wrap: wrap; }
   .actions { flex-wrap: wrap; gap: 8px; }
+  .actions .save { inline-size: auto; }
 }
