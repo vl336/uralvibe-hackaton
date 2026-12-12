@@ -42,6 +42,17 @@ public sealed partial class TypicalAnalyticsTests
     }
 
     [Fact]
+    public async Task EmployeeListShowsEmploymentLabelsAndFiltersByCode()
+    {
+        var args = EmployeeList(["employment_type"], Filters(("EmploymentType", "OSN"), ("Enterprise", "ТМК")));
+        var result = await AskToolAsync("get_employee_list", args);
+        Assert.Contains("Основное место работы", result.Answer);
+        Assert.Contains("Показана часть списка", result.Answer);
+        Assert.All(Assert.Single(result.DataSets).Rows, row =>
+            Assert.Equal("Основное место работы", row["employment_type"].GetString()));
+    }
+
+    [Fact]
     public async Task EmployeeListTruncationKeepsAtLeastFiveRowsPerVisibleCombination()
     {
         // При простом LIMIT 100 последняя комбинация в демобазе представлена одной строкой.
