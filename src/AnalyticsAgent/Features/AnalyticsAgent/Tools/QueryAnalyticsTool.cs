@@ -32,6 +32,6 @@ internal sealed class QueryAnalyticsTool(SqlQueryExecutor queryExecutor)
             return ToolExecutionResult.Failure(queryResult.Error ?? "Запрос не вернул набор данных.");
         }
 
-        return new ToolExecutionResult(new { data = dataSet }, dataSet);
+        return new ToolExecutionResult(new { dataSetId = dataSet.DataSetId, data = dataSet }, dataSet);
     }
 }

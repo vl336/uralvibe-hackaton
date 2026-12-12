@@ -26,6 +26,7 @@ public static class DependencyInjection
         services.AddSingleton<SemanticCatalog>();
         services.AddSingleton<SqlQueryResultReader>();
         services.AddSingleton<SqlQueryExecutor>();
+        services.AddSingleton<IAnalyticsQueryRunner, AnalyticsQueryRunner>();
         services.AddSingleton<SemanticTools>();
         services.AddSingleton<QueryAnalyticsTool>();
         services.AddSingleton<ToolRegistry>(ToolConfigurator.CreateRegistry);
