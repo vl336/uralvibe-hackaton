@@ -1,3 +1,6 @@
+import { useState } from 'react';
+import { useAuth } from '@/features/auth';
+import { useVoiceDictation, VoiceButton } from '@/features/voice-input';
 import { IconButton } from '@/shared/ui/icon-button/IconButton';
 import sparkle from './sparkle.svg';
 import styles from './QueryComposer.module.css';
@@ -7,27 +10,50 @@ type QueryComposerProps = {
 };
 
 export function QueryComposer({ onSubmit }: QueryComposerProps) {
+  const [text, setText] = useState('');
+  const { getAccessToken } = useAuth();
+  const dictation = useVoiceDictation(
+    (phrase) => setText((draft) => (draft.trim() ? `${draft.trimEnd()} ${phrase}` : phrase)),
+    getAccessToken,
+  );
+
   return (
-    <form
-      className={styles.composer}
-      onSubmit={(event) => {
-        event.preventDefault();
-        const query = String(new FormData(event.currentTarget).get('query') ?? '').trim();
-        if (query) {
-          onSubmit(query);
-        }
-      }}
-    >
-      <span className={styles.paper} aria-hidden="true" />
-      <img className={styles.icon} src={sparkle} alt="" width={30} height={30} />
-      <input
-        className={styles.input}
-        name="query"
-        aria-label="Вопрос для Metron"
-        placeholder="Спросите о численности, движении, структуре или грейдах…"
-        required
-      />
-      <IconButton icon="send" type="submit" aria-label="Отправить вопрос" />
-    </form>
+    <div className={styles.wrapper}>
+      <form
+        className={styles.composer}
+        onSubmit={(event) => {
+          event.preventDefault();
+          const query = text.trim();
+          if (query && !dictation.recording && !dictation.transcribing) {
+            onSubmit(query);
+          }
+        }}
+      >
+        <span className={styles.paper} aria-hidden="true" />
+        <img className={styles.icon} src={sparkle} alt="" width={30} height={30} />
+        <input
+          className={styles.input}
+          name="query"
+          aria-label="Вопрос для Metron"
+          placeholder={dictation.transcribing ? 'Распознавание речи…' : 'Спросите о численности, движении, структуре или грейдах…'}
+          value={text}
+          disabled={dictation.transcribing}
+          onChange={(event) => setText(event.target.value)}
+          required
+        />
+        <VoiceButton
+          recording={dictation.recording}
+          transcribing={dictation.transcribing}
+          onClick={() => void dictation.toggle()}
+        />
+        <IconButton
+          icon="send"
+          type="submit"
+          aria-label="Отправить вопрос"
+          aria-disabled={!text.trim() || dictation.recording || dictation.transcribing}
+        />
+      </form>
+      {dictation.error && <div className={styles.error} role="status">{dictation.error}</div>}
+    </div>
   );
 }

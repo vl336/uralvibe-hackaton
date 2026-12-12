@@ -1,3 +1,9 @@
+.wrapper {
+  display: grid;
+  gap: 8px;
+  inline-size: 100%;
+}
+
 .composer {
   position: relative;
   isolation: isolate;
@@ -62,4 +68,9 @@
 .input::placeholder {
   color: var(--text-secondary);
   opacity: 1;
+}
+
+.error {
+  font-size: 12px;
+  color: var(--text-secondary);
 }
