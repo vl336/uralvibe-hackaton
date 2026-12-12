@@ -2,6 +2,8 @@ using System.Text.Json;
 using HrAssistant.Features.AnalyticsAgent.Configs;
 using HrAssistant.Features.AnalyticsAgent.Models;
 using HrAssistant.Features.Common.Contracts;
+using HrAssistant.Features.AnalyticsAgent.Validation;
+using HrAssistant.Features.Common.Exceptions;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Options;
 
@@ -18,10 +20,10 @@ internal sealed class SqlQueryResultReader(IOptions<DatabaseConfig> configOption
         string validatedSql,
         CancellationToken cancellationToken)
     {
-        var columnCount = Math.Min(reader.FieldCount, config.MaxColumns);
+        var columnCount = Math.Min(reader.FieldCount - 1, config.MaxColumns);
         var columns = GetUniqueColumnNames(reader, columnCount);
         var rows = new List<IReadOnlyDictionary<string, JsonElement>>(config.MaxRows);
-        var truncated = columnCount < reader.FieldCount;
+        var truncated = columnCount < reader.FieldCount - 1;
         var emptyResult = new QueryDataSet(
             ResultName, columns, [], false, $"ds_{Guid.NewGuid():N}", config.SourceId, validatedSql, new HashSet<string>());
         var characters = JsonSerializer.Serialize(new { dataSetId = emptyResult.DataSetId, data = emptyResult }).Length;
@@ -33,6 +35,12 @@ internal sealed class SqlQueryResultReader(IOptions<DatabaseConfig> configOption
 
         while (await reader.ReadAsync(cancellationToken))
         {
+            var minimum = reader.FieldCount - 1;
+            if (reader.IsDBNull(minimum) || reader.GetInt64(minimum) < AnalyticsPlanValidator.MinimumEmployees)
+            {
+                throw new AgentException(AnalyticsPlanValidator.SmallGroup, 403);
+            }
+
             if (rows.Count == config.MaxRows)
             {
                 truncated = true;
@@ -56,6 +64,11 @@ internal sealed class SqlQueryResultReader(IOptions<DatabaseConfig> configOption
             rows.Add(row);
             characters += rowCharacters;
             truncated |= cellsTruncated;
+        }
+
+        if (rows.Count == 0)
+        {
+            throw new AgentException(AnalyticsPlanValidator.SmallGroup, 403);
         }
 
         return SqlQueryResult.Success(emptyResult with

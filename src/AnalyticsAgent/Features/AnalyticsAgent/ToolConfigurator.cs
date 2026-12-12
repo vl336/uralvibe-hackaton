@@ -28,26 +28,25 @@ internal static class ToolConfigurator
         registry.Register(
             "get_table_schema",
             $"Получить колонки и ключи одного источника. Выбери только необходимые таблицы.\n{string.Join("\n", sources)}",
-            semantics.GetTableSchema);
+            semantics.GetTableSchema, catalogDetails: true);
         registry.Register(
             "get_metric",
             "Формула, фильтры, источники и правила вместе с прямыми зависимостями. " +
             $"Доступные ID — {string.Join(", ", metrics)}.",
-            semantics.GetMetric);
+            semantics.GetMetric, catalogDetails: true);
         registry.Register(
             "get_dimension",
             "Расшифровать код, сокращение или вычисляемый разрез. Для дат и полных названий достаточно схемы. " +
             $"Справочники и вычисления — {string.Join(", ", dimensions)}. Все ID есть в get_sql_instructions.",
-            semantics.GetDimension);
+            semantics.GetDimension, catalogDetails: true);
         registry.Register(
             "get_relationships",
             "Получить ключи и условия JOIN только между перечисленными источниками за один вызов.",
-            semantics.GetRelationships);
+            semantics.GetRelationships, catalogDetails: true);
         registry.Register(
             "query_analytics",
-            "Выполнить один SELECT по источникам из get_table_schema. Полные названия сравнивай через =, сохраняя регистр.",
-            services.GetRequiredService<QueryAnalyticsTool>().ExecuteAsync,
-            requiresSchema: true);
+            "Рассчитать агрегат по метрике и разрезам. Правила в get_sql_instructions.",
+            services.GetRequiredService<QueryAnalyticsTool>().ExecuteAsync);
         registry.Register(
             "request_clarification",
             "Задать один уточняющий вопрос, если неясны показатель, период, группа сотрудников и так далее",

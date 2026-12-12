@@ -1,3 +1,5 @@
+using System.Text.Json;
+using HrAssistant.Features.Common.Contracts;
 using HrAssistant.Features.AnalyticsAgent.Configs;
 using HrAssistant.Features.AnalyticsAgent.Exceptions;
 using HrAssistant.Features.AnalyticsAgent.Models;
@@ -17,27 +19,30 @@ internal sealed class SqlQueryExecutor(
     ILogger<SqlQueryExecutor> logger)
 {
     public async Task<SqlQueryResult> ExecuteAsync(
-        string sql,
-        QuerySchema schema,
+        AnalyticsPlan plan,
+        AnalyticsAccess access,
         CancellationToken cancellationToken)
     {
         try
         {
-            var normalized = SqlQueryValidator.Normalize(sql);
+            AnalyticsPlanValidator.Validate(plan, catalog, access);
+            var schema = new QuerySchema();
+            foreach (var table in catalog.Tables.Values)
+            {
+                schema.Include(table, access, plan.Metric);
+            }
+
             using var connection = connectionFactory.Open(cancellationToken);
             using var command = connection.CreateCommand();
-            command.CommandText = $"""
-                SELECT *
-                FROM (
-                    {normalized}
-                ) AS analytics_agent_result
-                LIMIT {configOptions.Value.MaxRows + 1}
-                """;
-
+            var parameters = new QueryParameters(command);
+            command.CommandText = new AggregateQueryBuilder(plan, access, parameters).Build(configOptions.Value.MaxRows);
             new SqlQueryValidator(schema, catalog).Validate(command);
             using var reader = await command.ExecuteReaderAsync(cancellationToken);
-            var result = await resultReader.ReadAsync(reader, normalized, cancellationToken);
-            return result with { ExecutedSql = normalized };
+            var sql = parameters.DisplaySql();
+            var result = await resultReader.ReadAsync(reader, sql, cancellationToken);
+            return result.DataSet is { } dataSet
+                ? result with { ExecutedSql = sql, DataSet = dataSet with { RefreshPlan = JsonSerializer.Serialize(plan) } }
+                : result;
         }
         catch (SqlValidationException exception)
         {
@@ -50,8 +55,7 @@ internal sealed class SqlQueryExecutor(
         }
         catch (SqliteException exception) when (exception.SqliteErrorCode == raw.SQLITE_AUTH)
         {
-            return SqlQueryResult.Failure(
-                "Источник, столбец или функция недоступны. Вызовите get_table_schema для каждого источника.");
+            throw new AgentException("Роль не разрешает доступ к источнику или полям этого показателя.", 403);
         }
         catch (SqliteException exception) when (exception.SqliteErrorCode is raw.SQLITE_ERROR or raw.SQLITE_TOOBIG)
         {

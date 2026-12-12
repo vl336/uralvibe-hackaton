@@ -1,3 +1,4 @@
+using System.Text.Json;
 using HrAssistant.Features.AnalyticsAgent.Configs;
 using HrAssistant.Features.AnalyticsAgent.Models;
 using HrAssistant.Features.Common.Contracts;
@@ -7,7 +8,7 @@ using Microsoft.Extensions.Options;
 namespace HrAssistant.Features.AnalyticsAgent.Services.DataAccess;
 
 internal sealed class AnalyticsQueryRunner(
-    SemanticCatalog catalog,
+    IAnalyticsAccessProvider accessProvider,
     SqlQueryExecutor executor,
     IOptions<DatabaseConfig> config) : IAnalyticsQueryRunner
 {
@@ -18,14 +19,22 @@ internal sealed class AnalyticsQueryRunner(
             throw new AgentException("Источник сохранённого запроса недоступен.", 403);
         }
 
-        var schema = new QuerySchema();
-        foreach (var table in catalog.Tables.Values)
-        {
-            schema.Include(table);
-        }
+        var access = await accessProvider.GetAsync(cancellationToken);
+        var plan = ReadPlan(sql);
+        var result = await executor.ExecuteAsync(plan, access, cancellationToken);
+        return result.DataSet ?? throw new AgentException("Не удалось обновить отчёт. Повторите исходный вопрос.", 409);
+    }
 
-        var result = await executor.ExecuteAsync(sql, schema, cancellationToken);
-        return result.DataSet ?? throw new AgentException(
-            "Не удалось обновить данные панели. Проверьте совместимость сохранённого запроса с текущей схемой.", 409);
+    private static AnalyticsPlan ReadPlan(string value)
+    {
+        const string message = "У отчёта нет совместимого плана. Создайте отчёт заново.";
+        try
+        {
+            return JsonSerializer.Deserialize<AnalyticsPlan>(value) ?? throw new AgentException(message, 409);
+        }
+        catch (JsonException)
+        {
+            throw new AgentException(message, 409);
+        }
     }
 }

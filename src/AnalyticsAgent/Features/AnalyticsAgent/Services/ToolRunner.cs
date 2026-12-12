@@ -21,7 +21,7 @@ internal sealed class ToolRunner(ToolRegistry registry, AgentTraceFactory traces
         ActivityContext traceContext,
         CancellationToken cancellationToken)
     {
-        var tool = registry.Find(call.FunctionName);
+        var tool = registry.Find(call.FunctionName, context);
         var toolName = tool?.Function.Name ?? "unknown_tool";
         using var trace = traces.StartTool(toolName, traceContext, cancellationToken);
         if (trace is { CapturePayloads: true })

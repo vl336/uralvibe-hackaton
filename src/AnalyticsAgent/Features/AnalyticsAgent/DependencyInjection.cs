@@ -28,7 +28,7 @@ public static class DependencyInjection
         services.AddSingleton<SemanticCatalog>();
         services.AddSingleton<SqlQueryResultReader>();
         services.AddSingleton<SqlQueryExecutor>();
-        services.AddSingleton<IAnalyticsQueryRunner, AnalyticsQueryRunner>();
+        services.AddScoped<IAnalyticsQueryRunner, AnalyticsQueryRunner>();
         services.AddSingleton<SemanticTools>();
         services.AddSingleton<QueryAnalyticsTool>();
         services.AddSingleton<ToolRegistry>(ToolConfigurator.CreateRegistry);
@@ -43,6 +43,6 @@ public static class DependencyInjection
             return new AgentTraceFactory(captureTools, captureTools && tracing.CaptureModelPayloads);
         });
         services.AddSingleton<ToolRunner>();
-        return services.AddSingleton<IAiAgent, AgentCore>();
+        return services.AddScoped<IAiAgent, AgentCore>();
     }
 }

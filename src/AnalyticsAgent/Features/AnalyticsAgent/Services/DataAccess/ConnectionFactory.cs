@@ -44,7 +44,7 @@ internal sealed class ConnectionFactory(IOptions<DatabaseConfig> configOptions)
         var timeout = TimeSpan.FromMilliseconds(config.StatementTimeoutMilliseconds);
         raw.sqlite3_limit(connection.Handle, raw.SQLITE_LIMIT_LENGTH, 1_000_000);
         raw.sqlite3_limit(connection.Handle, raw.SQLITE_LIMIT_ATTACHED, 0);
-        raw.sqlite3_limit(connection.Handle, raw.SQLITE_LIMIT_VARIABLE_NUMBER, 0);
+        raw.sqlite3_limit(connection.Handle, raw.SQLITE_LIMIT_VARIABLE_NUMBER, 64);
         raw.sqlite3_progress_handler(connection.Handle, 1_000,
             _ => cancellationToken.IsCancellationRequested || Stopwatch.GetElapsedTime(started) >= timeout ? 1 : 0, null);
     }
