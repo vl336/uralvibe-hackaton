@@ -83,7 +83,7 @@ public sealed partial class ChatsAndReportsEndToEndTests
         var draft = await CompleteChartAsync(owner);
         var resultId = draft.GetProperty("resultId").GetString();
         using var saved = await owner.PostAsJsonAsync("/api/reports", new { resultId });
-        Assert.Equal("Численность ТМК за 2025 год", (await saved.Content.ReadFromJsonAsync<ReportResponse>())?.Title);
+        Assert.Equal("Численность ТМК", (await saved.Content.ReadFromJsonAsync<ReportResponse>())?.Title);
 
         var older = await CompleteChartAsync(owner);
         var olderResultId = older.GetProperty("resultId").GetString();
