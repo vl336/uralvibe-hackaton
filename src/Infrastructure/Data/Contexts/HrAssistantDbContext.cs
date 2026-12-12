@@ -137,6 +137,14 @@ public sealed class HrAssistantDbContext(DbContextOptions<HrAssistantDbContext> 
                 .HasFilter("cached_from_run_id IS NOT NULL");
             entity.HasOne<AnalyticsRun>().WithMany().HasForeignKey(run => run.CachedFromRunId)
                 .OnDelete(DeleteBehavior.SetNull);
+            if (!isNpgsql)
+            {
+                entity.Property(run => run.StartedAt).HasConversion(
+                    value => value.UtcTicks, ticks => new DateTimeOffset(ticks, TimeSpan.Zero));
+                entity.Property(run => run.JudgeStartedAt).HasConversion(
+                    value => value.HasValue ? value.Value.UtcTicks : (long?)null,
+                    ticks => ticks.HasValue ? new DateTimeOffset(ticks.Value, TimeSpan.Zero) : null);
+            }
             entity.HasOne<Conversation>().WithMany().HasForeignKey(run => run.ConversationId)
                 .OnDelete(DeleteBehavior.Cascade);
             entity.HasOne(run => run.Result).WithMany().HasForeignKey(run => run.ResultId)

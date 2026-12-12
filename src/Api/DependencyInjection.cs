@@ -5,6 +5,7 @@ using HrAssistant.Features.AnalyticsAgent;
 using HrAssistant.Features.Evaluations;
 using HrAssistant.Features.Reports;
 using HrAssistant.Features.Speech;
+using HrAssistant.Features.Usage;
 using Microsoft.EntityFrameworkCore;
 
 namespace HrAssistant.Api;
@@ -25,6 +26,7 @@ internal static class DependencyInjection
         services.AddTypicalQuestions();
         services.AddReports();
         services.AddSpeech();
+        services.AddUsage();
         return services.AddAnalyticsAgent("AnalyticsAgent", "Langfuse");
     }
 }
