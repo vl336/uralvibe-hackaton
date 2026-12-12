@@ -13,20 +13,24 @@ internal static class ToolConfigurator
         var semantics = services.GetRequiredService<SemanticTools>();
         registry.Register(
             "get_sql_instructions",
-            "Получить правила написания SQL, разрешённые схемы, названия таблиц и ID метрик. Начни с этого инструмента.",
+            "Один раз перед SQL получи правила SQLite, список таблиц, ID и названия метрик и измерений.",
             semantics.GetSqlInstructions);
         registry.Register(
-            "get_database_schema",
-            "Получить обзор бизнес-понятий, синонимов, связей, измерений, метрик и правил без списков колонок.",
-            semantics.GetDatabaseSchema);
-        registry.Register(
             "get_table_schema",
-            "Получить колонки, ключи, связи, измерения и правила одной таблицы или представления по имени.",
+            "Получить колонки, типы и ключи одного источника. Нужен для каждой таблицы или представления в SQL.",
             semantics.GetTableSchema);
         registry.Register(
             "get_metric",
-            "Получить формулу, фильтры, допустимые измерения, зависимости и правила одной метрики по ID.",
+            "Формула, фильтры, источники, ID разрезов и правила метрики. Прямые зависимости уже раскрыты.",
             semantics.GetMetric);
+        registry.Register(
+            "get_dimension",
+            "Уточнить смысл разреза или фильтра, синонимы, коды справочника и вычисления по ID измерения.",
+            semantics.GetDimension);
+        registry.Register(
+            "get_relationships",
+            "Получить ключи и условия JOIN только между перечисленными источниками за один вызов.",
+            semantics.GetRelationships);
         registry.Register(
             "query_analytics",
             "Выполнить один SELECT по источникам, полученным через get_table_schema в этом запросе.",

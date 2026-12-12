@@ -16,55 +16,34 @@ internal sealed class SemanticTools(SemanticCatalog catalog)
         tables = catalog.Tables.Values.Select(table => new
         {
             name = table.Text("physical_name"),
-            description = table.Text("business_name")
+            description = table.Text("description")
         }),
-        metrics = catalog.Metrics.Keys
-    };
-
-    public object GetDatabaseSchema() => new
-    {
-        tables = catalog.Tables.Values.Select(table => Project(table,
-            "id", "physical_name", "entity_type", "business_name", "synonyms", "business_semantics",
-            "description", "grain", "primary_key", "required_rule_ids", "dictionary")),
-        relationships = catalog.Relationships.Values,
-        dimensions = catalog.Dimensions.Values,
-        metrics = catalog.Metrics.Values.Select(metric => Project(metric,
-            "id", "business_name", "synonyms", "description", "unit", "source_entities", "required_rule_ids")),
-        required_rules = catalog.RulesFor("get_database_schema",
-            [.. catalog.Tables.Values, .. catalog.Relationships.Values, .. catalog.Dimensions.Values, .. catalog.Metrics.Values])
+        metrics = catalog.Metrics.ToDictionary(item => item.Key, item => item.Value.Text("business_name")),
+        dimensions = catalog.Dimensions.ToDictionary(item => item.Key, item => item.Value.Text("business_name"))
     };
 
     public ToolExecutionResult GetTableSchema(
         [Description("Точный ID или физическое имя таблицы без схемы.")] string table_name,
         ToolExecutionContext context)
     {
-        var name = table_name?.Trim();
-        var table = catalog.Tables.Values.FirstOrDefault(entry =>
-            entry.Text("id").Equals(name, StringComparison.OrdinalIgnoreCase)
-            || entry.Text("physical_name").Equals(name, StringComparison.OrdinalIgnoreCase));
+        var table = catalog.FindTable(table_name);
         if (table is null)
         {
             return Unknown("unknown_table", table_name, catalog.Tables.Keys);
         }
 
         context.Schema.Include(table);
-        var prefix = table.Text("physical_name") + ".";
-        var relationships = catalog.Relationships.Values.Where(link =>
-            link.Text("from").StartsWith(prefix, StringComparison.Ordinal)
-            || link.Text("to").StartsWith(prefix, StringComparison.Ordinal)).ToArray();
-        var dimensions = catalog.Dimensions.Values.Where(dimension =>
-            dimension.Values("sources").Any(column => column.StartsWith(prefix, StringComparison.Ordinal))).ToArray();
-
         return new ToolExecutionResult(new
         {
-            table,
-            relationships,
-            dimensions,
-            required_rules = catalog.RulesFor("get_table_schema", [table, .. relationships, .. dimensions])
+            table = table.Project("id", "physical_name", "business_name", "description", "grain",
+                "primary_key", "unique_keys", "columns", "temporal_columns", "hierarchy_levels", "required_rule_ids"),
+            required_rules = NewRules(context, "get_table_schema", [table])
         });
     }
 
-    public ToolExecutionResult GetMetric([Description("Точный ID метрики из каталога.")] string metric_id)
+    public ToolExecutionResult GetMetric(
+        [Description("ID показателя из metrics.")] string metric_id,
+        ToolExecutionContext context)
     {
         if (string.IsNullOrWhiteSpace(metric_id) || !catalog.Metrics.TryGetValue(metric_id, out var metric))
         {
@@ -72,24 +51,70 @@ internal sealed class SemanticTools(SemanticCatalog catalog)
         }
 
         var dependencies = metric.Values("metric_dependencies").Select(id => catalog.Metrics[id]).ToArray();
-        var relationships = dependencies.Prepend(metric)
-            .SelectMany(item => item.Values("relationship_refs"))
-            .Distinct()
-            .Select(id => catalog.Relationships[id]).ToArray();
-        var dimensions = metric.Values("dimensions").Select(id => catalog.Dimensions[id]).ToArray();
-
         return new ToolExecutionResult(new
         {
-            metric,
-            metric_dependencies = metric["metric_dependencies"],
-            relationships,
-            dimensions,
-            required_rules = catalog.RulesFor("get_metric", [metric, .. dependencies, .. relationships, .. dimensions])
+            metric = MetricDetails(metric),
+            metric_dependencies = dependencies.Select(MetricDetails),
+            required_rules = NewRules(context, "get_metric", [metric, .. dependencies])
         });
     }
 
-    private static Dictionary<string, JsonNode?> Project(JsonObject entry, params string[] fields) =>
-        entry.Where(field => fields.Contains(field.Key)).ToDictionary();
+    public ToolExecutionResult GetDimension(
+        [Description("ID измерения из dimensions.")] string dimension_id,
+        ToolExecutionContext context)
+    {
+        if (string.IsNullOrWhiteSpace(dimension_id) || !catalog.Dimensions.TryGetValue(dimension_id, out var dimension))
+        {
+            return Unknown("unknown_dimension", dimension_id, catalog.Dimensions.Keys);
+        }
+
+        var dictionary = dimension["dictionary_entity"]?.GetValue<string>();
+        return new ToolExecutionResult(new
+        {
+            dimension,
+            dictionary = dictionary is null ? null : catalog.Tables[dictionary]["dictionary"],
+            required_rules = NewRules(context, "get_dimension", [dimension])
+        });
+    }
+
+    public ToolExecutionResult GetRelationships(
+        [Description("Имена связываемых таблиц и представлений. Для самосоединения укажи одну таблицу.")] string[] table_names,
+        ToolExecutionContext context)
+    {
+        if (table_names is not { Length: > 0 })
+        {
+            return ToolExecutionResult.Failure("Укажите хотя бы одну таблицу в table_names.");
+        }
+
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var name in table_names)
+        {
+            if (catalog.FindTable(name) is not { } table)
+            {
+                return Unknown("unknown_table", name, catalog.Tables.Keys);
+            }
+
+            names.Add(table.Text("physical_name"));
+        }
+
+        var relationships = catalog.RelationshipsBetween(names);
+        return new ToolExecutionResult(new
+        {
+            relationships,
+            required_rules = NewRules(context, "get_relationships", relationships)
+        });
+    }
+
+    private Dictionary<string, JsonNode?>[] NewRules(ToolExecutionContext context, string tool, JsonObject[] entries) =>
+        catalog.RulesFor(tool, entries)
+            .Where(rule => context.SentRuleIds.Add(rule.Text("id")))
+            .Select(rule => rule.Project("id", "instruction", "sql_constraint"))
+            .ToArray();
+
+    private static Dictionary<string, JsonNode?> MetricDetails(JsonObject metric) =>
+        metric.Project("id", "business_name", "description", "business_semantics", "formula", "unit",
+            "source_entities", "dimensions", "aggregation", "additivity", "null_handling", "time_semantics",
+            "filters", "constraints", "limitations", "privacy", "required_rule_ids");
 
     private static ToolExecutionResult Unknown(string code, string? input, IEnumerable<string> available) =>
         new(new { error = new { code, input, available } }, Succeeded: false);

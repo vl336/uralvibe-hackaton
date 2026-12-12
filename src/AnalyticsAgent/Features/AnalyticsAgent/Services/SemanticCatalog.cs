@@ -50,6 +50,22 @@ internal sealed class SemanticCatalog
     public bool IsViewSource(string view, string table) =>
         viewSources.TryGetValue(view, out var source) && source == table;
 
+    public JsonObject? FindTable(string? name)
+    {
+        var key = name?.Trim();
+        return Tables.Values.FirstOrDefault(table =>
+            table.Text("id").Equals(key, StringComparison.OrdinalIgnoreCase)
+            || table.Text("physical_name").Equals(key, StringComparison.OrdinalIgnoreCase));
+    }
+
+    public JsonObject[] RelationshipsBetween(IReadOnlySet<string> tables) =>
+        Relationships.Values.Where(link =>
+        {
+            var from = link.Text("from").Split('.')[0];
+            var to = link.Text("to").Split('.')[0];
+            return tables.Contains(from) && tables.Contains(to) && (from != to || tables.Count == 1);
+        }).ToArray();
+
     public IEnumerable<JsonObject> RulesFor(string tool, IEnumerable<JsonObject> entries)
     {
         var required = new HashSet<string>(StringComparer.Ordinal) { "sql.read_only" };
@@ -58,7 +74,6 @@ internal sealed class SemanticCatalog
         {
             required.UnionWith(entry.Values("required_rule_ids"));
             scope.Add(entry.Text("id"));
-            scope.UnionWith(entry.Values("source_entities"));
             scope.UnionWith(entry.Values("sources"));
             scope.UnionWith(entry.Values("derived_from"));
         }

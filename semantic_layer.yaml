@@ -1111,6 +1111,46 @@ relationships:
   required_rule_ids:
   - org.path
   - time.org_scd2
+- id: snapshot_org_path
+  from: f_hc_month.ou_id
+  to: v_org_path.ou_id
+  cardinality: many_to_one
+  enforced: derived_view
+  nullable: false
+  purpose: Оргпуть на уровне строки месячного снимка.
+  required_rule_ids: [time.snapshot, org.path, time.org_scd2]
+- id: assignment_org_path
+  from: f_assign.ou_id
+  to: v_org_path.ou_id
+  cardinality: many_to_one
+  enforced: derived_view
+  nullable: false
+  purpose: Оргпуть назначения.
+  required_rule_ids: [time.assignment, org.path, time.org_scd2]
+- id: movement_org_path_from
+  from: f_move.ou_from
+  to: v_org_path.ou_id
+  cardinality: many_to_one
+  enforced: derived_view
+  nullable: true
+  purpose: Оргпуть исходного подразделения для TERM.
+  required_rule_ids: [event.org_side, org.path, time.org_scd2]
+- id: movement_org_path_to
+  from: f_move.ou_to
+  to: v_org_path.ou_id
+  cardinality: many_to_one
+  enforced: derived_view
+  nullable: true
+  purpose: Оргпуть целевого подразделения для HIRE, TRANSFER и PROMO.
+  required_rule_ids: [event.org_side, org.path, time.org_scd2]
+- id: vacancy_org_path
+  from: f_vacancy.ou_id
+  to: v_org_path.ou_id
+  cardinality: many_to_one
+  enforced: derived_view
+  nullable: false
+  purpose: Оргпуть вакансии.
+  required_rule_ids: [org.path, time.org_scd2]
 dimensions:
   report_date:
     business_name: Отчётная дата
@@ -2382,7 +2422,6 @@ rules:
     applies_to: []
     aliases: []
     auto_include_in:
-    - get_database_schema
     - get_table_schema
     - get_metric
   privacy.identifier_fields:
@@ -2777,7 +2816,7 @@ rules:
     - Доменный цех
     - одноимённое подразделение
     auto_include_in:
-    - get_database_schema
+    - get_table_schema
   ambiguity.turnover_period:
     topic: clarification
     instruction: При вопросе о текучести без периода или оргпериметра уточнить. Можно предложить всю компанию за
@@ -2787,7 +2826,6 @@ rules:
     aliases:
     - покажи текучесть
     auto_include_in:
-    - get_database_schema
     - get_metric
   ambiguity.specialist_scope:
     topic: clarification
@@ -2798,7 +2836,7 @@ rules:
     - ИТР
     - специалисты
     auto_include_in:
-    - get_database_schema
+    - get_table_schema
   ambiguity.age_bands:
     topic: clarification
     instruction: Не придумывать границы возрастных и стажевых групп; уточнить интервалы, если они не заданы.
@@ -2809,7 +2847,7 @@ rules:
     - возрастные группы
     - стажевые группы
     auto_include_in:
-    - get_database_schema
+    - get_dimension
   ambiguity.age_boundary:
     topic: clarification
     instruction: Соблюдать включительность формулировки порога («старше N» > N; «N и старше» >= N). В Q28 эталон
@@ -2832,7 +2870,6 @@ rules:
     - доход
     - зарплата
     auto_include_in:
-    - get_database_schema
     - get_metric
   time.year_period:
     topic: time
@@ -2863,7 +2900,6 @@ rules:
     - календарный год
     - год назад
     auto_include_in:
-    - get_database_schema
     - get_metric
     sql_constraint:
       year_bounds:
@@ -2890,7 +2926,6 @@ rules:
     - текущая численность
     - последний доступный снимок
     auto_include_in:
-    - get_database_schema
     - get_table_schema
     - get_metric
     sql_constraint:
