@@ -1,0 +1,48 @@
+.panel {
+  display: flex;
+  flex-direction: column;
+}
+
+.panel > div { margin-block: auto; }
+
+.legend {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px 22px;
+  margin: 0 0 18px;
+  font-size: var(--chart-label-size);
+}
+
+.legend div, .legend dt {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.legend dt::before {
+  content: '';
+  inline-size: 10px;
+  block-size: 10px;
+  border-radius: 2px;
+  background-color: var(--chart-positive);
+}
+
+.legend div + div dt::before { background-color: var(--chart-negative); }
+.legend dd { margin: 0; font-weight: 600; }
+
+.panel .empty {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  min-block-size: 180px;
+  padding: 18px;
+  text-align: center;
+}
+
+.panel footer {
+  padding-block-start: 14px;
+  border-block-start: 1px solid var(--chart-border);
+  text-align: center;
+  font-size: var(--chart-label-size);
+}
