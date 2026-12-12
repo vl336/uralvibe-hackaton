@@ -1,0 +1,35 @@
+/* Metron chart tokens. Import after tokens.css. */
+:root, [data-theme="paper"], [data-theme="white"] {
+  --chart-series-01: var(--accent-primary);
+  --chart-series-02: #526B55;
+  --chart-series-03: #596E83;
+  --chart-series-04: #8B6B42;
+  --chart-series-05: #755C78;
+  --chart-series-06: #397A79;
+  --chart-series-07: #A06C80;
+  --chart-series-08: #646963;
+  --chart-positive: var(--chart-series-02);
+  --chart-negative: #9B4949;
+  --chart-warning: var(--chart-series-04);
+  --chart-neutral: var(--chart-series-08);
+  --chart-text: var(--text-primary);
+  --chart-muted: var(--text-secondary);
+  --chart-grid: var(--border-default);
+  --chart-surface: var(--surface-card);
+  --chart-page: var(--surface-page);
+  --chart-border: var(--border-card);
+  --chart-selection: var(--surface-selected);
+  --chart-font: var(--font-ui);
+  --chart-heading-font: var(--font-heading);
+  --chart-tick-size: 12px;
+  --chart-label-size: 13px;
+  --chart-title-size: 20px;
+  --chart-radius: 8px;
+  --chart-bar-radius: 3px;
+  --chart-line-width: 2.5px;
+  --chart-area-opacity: 0.16;
+  --chart-motion-ms: 240ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root, [data-theme="paper"], [data-theme="white"] { --chart-motion-ms: 0ms; }
+}

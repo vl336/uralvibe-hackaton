@@ -1,0 +1,39 @@
+/* Стартовые токены: ранее считанные значения Metron / Theme.
+   При доступе к актуальной Figma сверить, не перезаписывать рабочую систему вслепую. */
+:root, [data-theme="paper"] {
+  --surface-page: #F3EEE3;
+  --surface-sidebar: #FAF6EE;
+  --surface-card: #FAF6EE;
+  --surface-selected: #DED6C5;
+  --surface-avatar: #DED6C5;
+  --text-primary: #243B38;
+  --text-secondary: #686E65;
+  --accent-primary: #A55739;
+  --accent-on-primary: #FAF6EE;
+  --border-default: #D2C9BC;
+  --border-card: #E1D7C8;
+  --border-control: #C9BFB0;
+  --border-prompt: transparent;
+  /* Legacy data/series-2…6 для существующих макетов главной. */
+  --data-series-2: #A9B9A2;
+  --data-series-3: #A6B1B6;
+  --data-series-4: #DED6C5;
+  --data-series-5: #8D9A83;
+  --data-series-6: #C3B9A9;
+  --font-ui: Inter, system-ui, sans-serif;
+  --font-heading: Lora, Georgia, serif;
+}
+[data-theme="white"] {
+  --surface-page: #FFFFFF;
+  --surface-sidebar: #FFFFFF;
+  --surface-card: #FFFFFF;
+  --surface-selected: #F3E7E1;
+  --surface-avatar: #F6F7F6;
+  --text-primary: #243B38;
+  --text-secondary: #606762;
+  --accent-on-primary: #FFFFFF;
+  --border-default: #E1E4E2;
+  --border-card: #DFE3E0;
+  --border-control: #D9DEDB;
+  --border-prompt: var(--border-card);
+}

@@ -1,7 +1,9 @@
 # Архитектура и код
 
+Фронтенд Metron расположен в [src/HrAssistant.Web](../../src/HrAssistant.Web). На текущем этапе в проекте есть React/Vite, точка входа, стартовая страница и общие CSS-токены. План ниже задаёт размещение будущих сценариев, которые добавляются по мере реализации.
+
 ## Стек
-- React, TypeScript strict; Vite для нового проекта, если среда поддерживает.
+- React, TypeScript strict и Vite. Команды запуска и сборки в [README](../../README.md#локальный-запуск).
 - CSS Modules + CSS Variables; если уже есть Tailwind, сохранить единую систему стилей.
 - Recharts + совместимый react-is, Lucide React, React Router (при нескольких маршрутах).
 - Zod для валидации API, TanStack Query для серверных данных при интеграции.
@@ -19,10 +21,10 @@
 
 ## Слои
 - `app` — entrypoint, App, роутер, подключение провайдеров, глобальные стили и layout. Без бизнес-логики.
-- `pages` — маршруты, локальная модель и композиция экранов: home, registration, workspace.
-- `widgets` — самостоятельные крупные блоки: app-sidebar, query-workspace, conversation-panel.
-- `features` — законченные пользовательские действия: ask-question, run-query, edit-query, configure-result, switch-theme, auth. Фича содержит всё необходимое для своего сценария и не знает, куда её встроят.
-- `entities` — предметные модели, инварианты, данные, небольшие представления: query-result, conversation, user. Не превращать каждый столбец БД или кнопку в entity.
+- `pages` — маршруты, локальная модель и композиция экранов: home, login, registration, workspace, reports, report-detail, admin.
+- `widgets` — самостоятельные крупные блоки: app-sidebar, query-workspace, conversation-panel. Блоки, используемые только в workspace, начинают жизнь в слайсе этой страницы.
+- `features` — законченные пользовательские действия: ask-question, configure-result, save-report, share-report, auth. Выносить действие из страницы, когда оно переиспользуется или имеет самостоятельную ответственность.
+- `entities` — предметные модели, инварианты, данные, небольшие представления: query-result, conversation, report, user. Не превращать каждый столбец БД или кнопку в entity.
 - `shared` — универсальные UI-компоненты, графики, HTTP transport, форматы, токены, тема, конфигурация, ресурсы. Без HR/SQL/LLM-логики.
 
 ## Сегменты
@@ -52,17 +54,24 @@
 - Обрабатывать отмену, устаревшие ответы, двойную отправку; не смешивать результаты разных requestId. Скрытие чата сохраняет диалог.
 
 ## Карта проекта
+
+Пути в дереве указаны относительно `src/HrAssistant.Web/`. Дерево показывает планируемое размещение после выделения переиспользуемых модулей.
+
 ```text
 src/
 ├── app/
-│   ├── root/App.tsx
+│   ├── ui/app/App.tsx
 │   ├── entrypoint/main.tsx
 │   ├── providers/app-providers/AppProviders.tsx
 │   ├── routes/router.tsx
 │   └── styles/index.css
 ├── pages/
 │   ├── home/ui/home-page/HomePage.tsx
+│   ├── login/ui/login-page/LoginPage.tsx
 │   ├── registration/ui/registration-page/RegistrationPage.tsx
+│   ├── reports/ui/reports-page/ReportsPage.tsx
+│   ├── report-detail/ui/report-detail-page/ReportDetailPage.tsx
+│   ├── admin/ui/admin-page/AdminPage.tsx
 │   └── workspace/
 │       ├── ui/workspace-page/WorkspacePage.tsx
 │       ├── model/use-workspace.ts
@@ -80,13 +89,15 @@ src/
 │   │   ├── model/use-question-form.ts
 │   │   ├── api/ask-question.ts
 │   │   └── index.ts
-│   ├── run-query/
-│   ├── edit-query/ui/sql-editor/SqlEditor.tsx
 │   ├── configure-result/ui/
 │   │   ├── parameters-panel/ParametersPanel.tsx
 │   │   ├── conditions-form/ConditionsForm.tsx
 │   │   ├── column-visibility/ColumnVisibility.tsx
 │   │   └── result-view-selector/ResultViewSelector.tsx
+│   ├── save-report/
+│   ├── share-report/
+│   ├── export-report/
+│   ├── manage-access/
 │   ├── switch-theme/
 │   └── auth/
 ├── entities/
@@ -107,6 +118,7 @@ src/
 │   ├── conversation/
 │   │   ├── model/conversation.ts
 │   │   └── ui/message-bubble/MessageBubble.tsx
+│   ├── report/
 │   └── user/
 └── shared/
     ├── ui/
@@ -132,6 +144,20 @@ src/
     └── config/env.ts
 ```
 
-Сокращённая карта размещения, не инвентаризация репозитория. Добавляй public API и сопутствующие файлы по правилам выше. Если модуль нужен только workspace — оставь его в `pages/workspace` с теми же сегментами и папками компонентов. При выносе удали старую реализацию. Сохрани entrypoint среды.
+Добавляй public API и сопутствующие файлы по правилам выше. Если модуль нужен только workspace, оставь его в `pages/workspace` с теми же сегментами и папками компонентов. При выносе удали старую реализацию.
+
+## Владельцы состояния и этапы
+
+| Сценарий | Владелец и размещение |
+| --- | --- |
+| Текущий чат и отмена потока | `pages/workspace/api` адаптирует текущий SSE, `pages/workspace/model` хранит один активный запрос и упорядочивает его события. Переиспользуемая отправка может стать `features/ask-question`. |
+| Общий транспорт | `shared/api` содержит HTTP/SSE-механику. Схемы событий агента и endpoint принадлежат владельцу сценария. |
+| Результат и переключение форматов | `pages/workspace` координирует представления, фильтры, колонки и открытые панели. После появления структурированного контракта `entities/query-result` хранит модель одного результата, используемую workspace и отчётами. `shared/ui/charts` рисует универсальные графики. |
+| Диалоги, пользователи и отчёты | Серверные модели в `entities` по мере появления HTTP-ресурсов. Страницы координируют сценарии, `features` владеют повторно используемыми действиями. Отчёт использует сохранённый результат и настройки представления. |
+
+1. Основа: точка входа, темы и общие компоненты из Figma.
+2. Workspace: чат, отмена и состояния по текущему [контракту SSE](integration.md).
+3. Структурированные результаты: таблица, график и просмотр SQL по согласованному DTO. Смена формата и локальные фильтры используют полученные данные.
+4. Аккаунты, история, отчёты и администрирование по мере появления соответствующих контрактов API.
 
 Источник: [FSD](https://feature-sliced.design/docs/reference/layers), [Public API](https://feature-sliced.design/docs/reference/public-api), [конспект видео](https://www.youtube.com/watch?v=zycM3lRnbIU). Component-per-folder и лимиты ревью — соглашения Metron.

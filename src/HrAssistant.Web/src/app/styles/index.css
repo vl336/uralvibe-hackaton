@@ -1,0 +1,9 @@
+@import '../../shared/styles/tokens.css';
+@import '../../shared/styles/chart-tokens.css';
+
+body {
+  margin: 0;
+  background-color: var(--surface-page);
+  color: var(--text-primary);
+  font-family: var(--font-ui);
+}

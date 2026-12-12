@@ -1,3 +1,5 @@
 <Solution>
-  <Project Path="HrAssistant.csproj" />
+  <Project Path="src/HrAssistant.Api/HrAssistant.Api.csproj" />
+  <Project Path="src/HrAssistant.AnalyticsAgent/HrAssistant.AnalyticsAgent.csproj" />
+  <Project Path="src/HrAssistant.Infrastructure/HrAssistant.Infrastructure.csproj" />
 </Solution>
