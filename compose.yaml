@@ -28,6 +28,8 @@ services:
       AnalyticsAgent__BaseUrl: ${AnalyticsAgent__BaseUrl:-https://ai.api.cloud.yandex.net/v1}
       AnalyticsAgent__Model: ${AnalyticsAgent__Model:?Set AnalyticsAgent__Model in .env}
       AnalyticsAgent__OpenAIApiKey: ${AnalyticsAgent__OpenAIApiKey:-}
+      Speech__ApiKey: ${Speech__ApiKey:-}
+      Speech__FolderId: ${Speech__FolderId:-}
       Identity__SigningKey: ${Identity__SigningKey:-}
       Identity__AllowedOrigins__0: https://${PUBLIC_HOST:?Set PUBLIC_HOST in .env}
       ForwardedHeaders__KnownProxies__0: ${CADDY_IP:-172.30.240.10}

@@ -1,11 +1,9 @@
 import { useState } from 'react';
-import { Button } from '@/shared/ui/button/Button';
+import { useAuth } from '@/features/auth';
+import { useVoiceDictation, VoiceButton } from '@/features/voice-input';
 import { IconButton } from '@/shared/ui/icon-button/IconButton';
-import microphone from '../../assets/microphone.svg';
-import stopRecording from '../../assets/stop-recording.svg';
 import sendPaper from '../../assets/send.svg';
 import sendWhite from '../../assets/send-white.svg';
-import { useDictation } from '../../model/use-dictation';
 import styles from './ChatComposer.module.css';
 
 type Props = {
@@ -16,14 +14,26 @@ type Props = {
 
 export function ChatComposer({ white, disabled = false, onSend }: Props) {
   const [text, setText] = useState('');
-  const dictation = useDictation((phrase) => setText((draft) => draft ? `${draft.trimEnd()} ${phrase}` : phrase));
+  const { getAccessToken } = useAuth();
+  const dictation = useVoiceDictation(
+    (phrase) => setText((draft) => (draft.trim() ? `${draft.trimEnd()} ${phrase}` : phrase)),
+    getAccessToken,
+  );
+
+  const busy = disabled || dictation.transcribing;
 
   function submit() {
     const question = text.trim();
-    if (!question || dictation.recording || disabled) return;
+    if (!question || dictation.recording || busy) return;
     onSend(question);
     setText('');
   }
+
+  const placeholder = disabled
+    ? 'Metron формирует ответ…'
+    : dictation.transcribing
+      ? 'Распознавание речи…'
+      : 'Задайте или уточните запрос…';
 
   return (
     <form className={styles.form} onSubmit={(event) => {
@@ -33,9 +43,9 @@ export function ChatComposer({ white, disabled = false, onSend }: Props) {
       <textarea
         rows={1}
         aria-label="Уточнить запрос"
-        placeholder={disabled ? 'Metron формирует ответ…' : 'Задайте или уточните запрос…'}
+        placeholder={placeholder}
         value={text}
-        disabled={disabled}
+        disabled={busy}
         onChange={(event) => setText(event.target.value)}
         onKeyDown={(event) => {
           if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
@@ -47,23 +57,20 @@ export function ChatComposer({ white, disabled = false, onSend }: Props) {
       {dictation.error && <div className={styles.error} role="status">{dictation.error}</div>}
       <div className={styles.actions}>
         <small>Enter — отправить</small>
-        <Button
-          variant="secondary"
-          className={styles.voice}
-          aria-label={dictation.recording ? 'Остановить запись' : 'Голосовой ввод'}
-          aria-pressed={dictation.recording}
-          onClick={dictation.toggle}
+        <VoiceButton
+          recording={dictation.recording}
+          transcribing={dictation.transcribing}
           disabled={disabled}
-        >
-          <img alt="" src={dictation.recording ? stopRecording : microphone} />
-        </Button>
+          className={styles.voice}
+          onClick={() => void dictation.toggle()}
+        />
         <IconButton
           type="submit"
           icon="send"
           iconContent={<img alt="" src={white ? sendWhite : sendPaper} />}
           compact
           aria-label="Отправить сообщение"
-          aria-disabled={!text.trim() || dictation.recording || disabled}
+          aria-disabled={!text.trim() || dictation.recording || busy}
         />
       </div>
     </form>
