@@ -76,7 +76,9 @@ public sealed partial class ChatsAndReportsEndToEndTests
     {
         using var owner = CreateAccessClient(userAId);
         await CompleteChartAsync(owner);
-        await CompleteChartAsync(owner);
+        var initial = await AskAsync(owner, "Численность по месяцам");
+        var second = await AskAsync(owner, "За 2024 год", initial);
+        Assert.False(second.GetProperty("cacheHit").GetBoolean());
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<HrAssistantDbContext>();
         var judge = new TestUsageJudge(true, true) { Fail = true };
