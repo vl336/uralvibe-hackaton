@@ -3,8 +3,10 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using HrAssistant.Data.Contexts;
 using HrAssistant.Data.Entities;
+using HrAssistant.Features.AnalyticsAgent.DTOs.Responses;
 using HrAssistant.Features.Common.Contracts;
 using HrAssistant.Features.IdentityAccess.DTOs.Responses;
+using HrAssistant.Features.Reports.DTOs.Responses;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -88,13 +90,21 @@ public sealed partial class ChatsAndReportsEndToEndTests
         using var roles = await admin.GetAsync("/api/admin/roles");
         Assert.Equal(HttpStatusCode.OK, roles.StatusCode);
         var result = await CompleteChartAsync(admin);
-        Assert.Equal(0, result.GetProperty("executedSql").GetArrayLength());
+        var executedSql = result.GetProperty("executedSql").EnumerateArray()
+            .Select(sql => Assert.IsType<string>(sql.GetString())).ToArray();
+        Assert.NotEmpty(executedSql);
+        Assert.All(executedSql, sql => Assert.StartsWith("SELECT", sql));
         var conversationId = result.GetProperty("conversationId").GetGuid();
-        using var history = await admin.GetAsync($"/api/analytics-agent/conversations/{conversationId}");
-        Assert.Equal(HttpStatusCode.OK, history.StatusCode);
+        var history = await admin.GetFromJsonAsync<ConversationResponse>($"/api/analytics-agent/conversations/{conversationId}");
+        Assert.NotNull(history);
+        Assert.Equal(executedSql, history.Items[^1].ExecutedSql);
         var reportId = result.GetProperty("reportId").GetString();
-        using var report = await admin.GetAsync($"/api/reports/{reportId}");
-        Assert.Equal(HttpStatusCode.OK, report.StatusCode);
+        var report = await admin.GetFromJsonAsync<ReportResponse>($"/api/reports/{reportId}");
+        Assert.NotNull(report);
+        Assert.NotNull(report.Capabilities);
+        Assert.True(report.Capabilities.CanViewSql);
+        Assert.NotNull(report.CurrentSnapshot);
+        Assert.Contains(report.CurrentSnapshot.ExecutedSql, executedSql);
     }
 
     [Fact]
