@@ -3,6 +3,7 @@ import { ResultExport } from '@/features/export-result';
 import { LoginPage } from '@/pages/login';
 import { ProfilePage } from '@/pages/profile';
 import { RegistrationPage } from '@/pages/registration';
+import { ReportsPage } from '@/pages/reports';
 import { WorkspacePage } from '@/pages/workspace';
 
 export function AppRouter() {
@@ -18,6 +19,7 @@ export function AppRouter() {
         <Route path="/registration" element={<RegistrationPage loginHref={`/login${themeSearch}`} />} />
         <Route path="/workspace" element={<WorkspacePage />} />
         <Route path="/settings" element={<ProfilePage />} />
+        <Route path="/reports" element={<ReportsPage />} />
         <Route path="/export" element={<main><ResultExport /></main>} />
       </Routes>
     </div>

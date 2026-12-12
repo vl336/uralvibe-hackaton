@@ -7,16 +7,19 @@ type ActionMenuProps = {
   label: string;
   compact?: boolean;
   triggerContent?: ReactNode;
+  triggerClassName?: string;
+  align?: 'start' | 'end';
   items: readonly {
     id: string;
     label: string;
     hint?: string;
     disabled?: boolean;
+    selected?: boolean;
     onSelect: () => void;
   }[];
 };
 
-export function ActionMenu({ label, compact, items, triggerContent }: ActionMenuProps) {
+export function ActionMenu({ label, compact, items, triggerContent, triggerClassName, align = 'start' }: ActionMenuProps) {
   const id = useId();
   const panel = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -28,7 +31,7 @@ export function ActionMenu({ label, compact, items, triggerContent }: ActionMenu
           ref={trigger}
           variant="secondary"
           size="compact"
-          className={styles.trigger}
+          className={[styles.trigger, triggerClassName].filter(Boolean).join(' ')}
           aria-label={label}
           popoverTarget={id}
           disabled={items.length === 0}
@@ -48,6 +51,7 @@ export function ActionMenu({ label, compact, items, triggerContent }: ActionMenu
         id={id}
         className={styles.panel}
         data-compact={compact || undefined}
+        data-align={align}
         popover="auto"
         role="group"
         aria-label={label}
@@ -58,6 +62,7 @@ export function ActionMenu({ label, compact, items, triggerContent }: ActionMenu
             type="button"
             className={styles.item}
             disabled={item.disabled}
+            aria-pressed={item.selected}
             onClick={() => {
               panel.current?.hidePopover();
               trigger.current?.focus();

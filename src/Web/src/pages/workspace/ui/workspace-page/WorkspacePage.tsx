@@ -19,6 +19,7 @@ export function WorkspacePage() {
   const navigate = useNavigate();
   const white = params.get('theme') === 'white';
   const settingsHref = white ? '/settings?theme=white' : '/settings';
+  const reportsHref = white ? '/reports?theme=white' : '/reports';
   const [title, setTitle] = useState(reportTitle);
   const [saved, setSaved] = useState(false);
   const [department, setDepartment] = useState('');
@@ -85,7 +86,7 @@ export function WorkspacePage() {
   return (
     <div className={`${styles.shell} ${grain.grain}`}>
       <WorkspaceSidebar white={white} chatOpen={chatOpen} onToggleChat={toggleChat}
-        onReport={() => setView('table')} settingsHref={settingsHref} />
+        reportsHref={reportsHref} settingsHref={settingsHref} />
       <main className={styles.workspace} data-parameters={parametersOpen} data-chat={chatOpen}>
         <div className={styles.header}>
           <WorkspaceHeader title={title} saved={saved} white={white}

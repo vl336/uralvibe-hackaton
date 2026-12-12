@@ -1,0 +1,24 @@
+.surface {
+  position: relative;
+  isolation: isolate;
+  min-inline-size: 0;
+  padding: 25px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+}
+
+.surface:where([data-theme='white'] *) { background: var(--surface-card); border-color: var(--border-card); }
+.paper { position: absolute; z-index: -1; inset: -2px -4px -6px; inline-size: calc(100% + 8px); block-size: calc(100% + 8px); opacity: var(--appearance-paper-grain); pointer-events: none; }
+.scroll { overflow-x: auto; }
+.table { inline-size: 100%; min-inline-size: 650px; border-collapse: collapse; table-layout: fixed; }
+.table col:nth-child(2) { inline-size: 15.2%; }
+.table col:nth-child(3), .table col:nth-child(4) { inline-size: 12.3%; }
+.table col:nth-child(5) { inline-size: 88px; }
+.table th { block-size: 38px; padding: 0 16px 9px 0; text-align: start; color: var(--text-secondary); font-size: 12px; font-weight: 500; }
+.table th:first-child { padding-inline-start: 64px; }
+.empty { margin: 0; padding-block: 18px; color: var(--text-secondary); font-size: 14px; }
+
+@media (max-width: 700px) {
+  .surface { padding: 15px; }
+  .table { min-inline-size: 620px; }
+}

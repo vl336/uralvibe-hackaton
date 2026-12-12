@@ -1,47 +1,12 @@
-.shell {
-  display: flex;
-  min-block-size: 100dvh;
-  background: var(--surface-page);
-  color: var(--text-primary);
-}
-
-.main {
-  flex: 1;
-  min-inline-size: 0;
-  padding: 28px 30px 38px 48px;
-}
-
 .title { display: flex; flex-direction: column; gap: 6px; min-block-size: 78px; margin-block: 20px; }
 .title h1 { margin: 0; font: 400 34px/1.2 var(--font-heading); }
 .title p { margin: 0; color: var(--text-secondary); font-size: 14px; }
 .cards { display: grid; grid-template-columns: minmax(0, 668fr) minmax(0, 450fr); align-items: start; gap: 16px 24px; }
 
-.notice {
-  position: fixed;
-  z-index: 2;
-  inset: auto 16px 16px auto;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  max-inline-size: calc(100vw - 32px);
-  padding: 8px 12px;
-  color: var(--text-primary);
-  background: var(--surface-card);
-  border: 1px solid var(--border-card);
-  border-radius: 8px;
-  box-shadow: var(--shadow-menu);
-  font-size: 14px;
-}
-
-.notice[data-visible='false'] { opacity: 0; pointer-events: none; padding: 0; border: 0; }
-.notice button { background: transparent; border: 0; color: inherit; font-size: 22px; cursor: pointer; }
-
 @media (max-width: 1100px) {
   .cards { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 700px) {
-  .shell { flex-direction: column; }
-  .main { padding: 16px 16px 32px; }
   .title { min-block-size: 0; }
   .title h1 { font-size: 30px; }
 }

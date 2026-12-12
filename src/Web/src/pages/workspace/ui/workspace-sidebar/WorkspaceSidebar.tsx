@@ -14,11 +14,11 @@ type Props = {
   white: boolean;
   chatOpen: boolean;
   onToggleChat: () => void;
-  onReport: () => void;
+  reportsHref: string;
   settingsHref: string;
 };
 
-export function WorkspaceSidebar({ white, chatOpen, onToggleChat, onReport, settingsHref }: Props) {
+export function WorkspaceSidebar({ white, chatOpen, onToggleChat, reportsHref, settingsHref }: Props) {
   const [expanded, setExpanded] = useState(false);
 
   return (
@@ -36,9 +36,9 @@ export function WorkspaceSidebar({ white, chatOpen, onToggleChat, onReport, sett
           aria-controls="workspace-chat" aria-expanded={chatOpen} onClick={onToggleChat}>
           <img alt="" src={history} /><span>Чат</span>
         </button>
-        <button type="button" className={styles.item} aria-label="Отчёт" onClick={onReport}>
-          <img alt="" src={report} /><span>Отчёт</span>
-        </button>
+        <Link className={styles.item} to={reportsHref} aria-label="Отчёты">
+          <img alt="" src={report} /><span>Отчёты</span>
+        </Link>
         <Link className={styles.item} to={settingsHref} aria-label="Настройки">
           <img alt="" src={settings} /><span>Настройки</span>
         </Link>
