@@ -226,6 +226,10 @@ export function mapAuthApiError(error: unknown): AuthFormErrors {
         return { form: 'Ссылка для подтверждения почты недействительна или устарела.' };
     }
 
+    if (error.status === 401) {
+      return { form: 'Сессия истекла. Войдите снова.' };
+    }
+
     if (error.status === 403) {
       return { form: 'Доступ запрещён.' };
     }

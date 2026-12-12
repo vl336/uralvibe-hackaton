@@ -24,6 +24,7 @@ export function ChangePasswordDialog({ open, onClose, onSuccess }: ChangePasswor
   const formRef = useRef<HTMLFormElement>(null);
   const [errors, setErrors] = useState<AuthFormErrors>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [formKey, setFormKey] = useState(0);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -32,6 +33,7 @@ export function ChangePasswordDialog({ open, onClose, onSuccess }: ChangePasswor
     if (open && !dialog.open) {
       formRef.current?.reset();
       setErrors({});
+      setFormKey((prev) => prev + 1);
       dialog.showModal();
     } else if (!open && dialog.open) {
       dialog.close();
@@ -44,6 +46,7 @@ export function ChangePasswordDialog({ open, onClose, onSuccess }: ChangePasswor
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (isSubmitting) return;
     const formData = new FormData(event.currentTarget);
     const currentPassword = String(formData.get('currentPassword') ?? '');
     const newPassword = String(formData.get('newPassword') ?? '');
@@ -85,9 +88,12 @@ export function ChangePasswordDialog({ open, onClose, onSuccess }: ChangePasswor
       ref={dialogRef}
       className={styles.dialog}
       aria-labelledby="change-password-title"
+      onCancel={(event) => {
+        if (isSubmitting) event.preventDefault();
+      }}
       onClose={onClose}
     >
-      <form ref={formRef} className={styles.form} noValidate onSubmit={(event) => void handleSubmit(event)}>
+      <form key={formKey} ref={formRef} className={styles.form} noValidate onSubmit={(event) => void handleSubmit(event)}>
         <div className={styles.header}>
           <h2 id="change-password-title">Смена пароля</h2>
           <p>Введите текущий пароль и задайте новый от 12 до 128 символов.</p>
