@@ -62,7 +62,7 @@ internal static class ToolConfigurator
             services.GetRequiredService<QueryAnalyticsTool>().ExecuteAsync);
         registry.Register(
             "request_clarification",
-            "Задать уточняющий вопрос и предложить варианты ответа для кнопок.",
+            "Спросить только о недостающих условиях и предложить кнопки. Если указан диапазон лет, период уже известен.",
             RequestClarificationTool.Execute);
         registry.Register(
             "get_chart_instructions",

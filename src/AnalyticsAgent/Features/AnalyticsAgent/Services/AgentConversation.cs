@@ -10,9 +10,11 @@ internal sealed class AgentConversation
     private readonly List<(ChatMessage Full, ChatMessage ForAnswer)> messages = [];
     private bool readyForAnswer;
 
-    public AgentConversation(string question, IReadOnlyList<ConversationTurn> history)
+    public AgentConversation(string question, IReadOnlyList<ConversationTurn> history, YearRange? years)
     {
-        Add(ChatMessage.CreateSystemMessage(Prompts.System + "\n\n" + AnswerFormat.Instructions));
+        var instructions = Prompts.System + "\n\n" + AnswerFormat.Instructions;
+        if (years is not null) instructions += "\n\n" + years.Instruction;
+        Add(ChatMessage.CreateSystemMessage(instructions));
         foreach (var turn in history)
         {
             Add(ChatMessage.CreateUserMessage(turn.Question));

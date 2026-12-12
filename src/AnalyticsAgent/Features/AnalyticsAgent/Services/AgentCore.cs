@@ -57,8 +57,8 @@ internal sealed class AgentCore(
         using var trace = traces.StartAgent(question.Trim(), cancellationToken);
         var traceContext = trace?.Context ?? default;
 
-        var context = new ToolExecutionContext(access, allowMetricQueries);
-        var conversation = new AgentConversation(question, history);
+        var context = new ToolExecutionContext(access, allowMetricQueries) { Years = YearRange.Resolve(question, history) };
+        var conversation = new AgentConversation(question, history, context.Years);
         var dataSets = new List<QueryDataSet>();
         var toolCallCount = 0;
 
@@ -114,7 +114,7 @@ internal sealed class AgentCore(
                 if (result.DataSet is { } dataSet)
                 {
                     dataSets.Add(dataSet with { Name = $"Результат {dataSets.Count + 1}" });
-                    if (round == 0 && toolMessage.ToolCalls.Count == 1 && result.DirectAnswer is { } answer)
+                    if (dataSets.Count == 1 && toolMessage.ToolCalls.Count == 1 && result.DirectAnswer is { } answer)
                     {
                         trace?.Complete(answer);
                         yield return new AgentTextDelta(answer, round);

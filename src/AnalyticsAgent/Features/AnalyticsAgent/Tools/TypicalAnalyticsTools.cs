@@ -16,9 +16,9 @@ internal sealed class TypicalAnalyticsTools(SqlQueryExecutor executor, SemanticC
     {
         if (fields is not { Length: > 0 })
         {
-            return Task.FromResult(RequestClarificationTool.Execute(
+            return Task.FromResult(Clarify(
                 "Какие поля показать в обезличенном списке сотрудников?",
-                ["Предприятие и категория персонала", "Цех и категория персонала", "Должность", "Категория персонала и грейд"]));
+                ["Цех и категория персонала", "Предприятие и категория персонала", "Должность", "Категория персонала и грейд"]));
         }
 
         return Run("headcount", fields, filters, null, as_of, null, TypicalPresentation.Table, context, token,
@@ -29,6 +29,12 @@ internal sealed class TypicalAnalyticsTools(SqlQueryExecutor executor, SemanticC
         TypicalFilter[] filters, DateOnly? start, DateOnly? end, int? top, TypicalPresentation presentation,
         ToolExecutionContext context, CancellationToken token)
     {
+        if (context.Years is not null && measure == WorkforceMeasure.Headcount && breakdown == WorkforceBreakdown.Total
+            && (start is null && end is null || start.HasValue && end.HasValue && start != end))
+        {
+            breakdown = WorkforceBreakdown.YearEnds;
+        }
+
         string[] groups = breakdown switch
         {
             WorkforceBreakdown.Total => [],
@@ -39,12 +45,8 @@ internal sealed class TypicalAnalyticsTools(SqlQueryExecutor executor, SemanticC
             WorkforceBreakdown.Units => ["enterprise", "shop", "organization_unit"],
             _ => throw new ArgumentException("Неизвестный разрез.", "arguments")
         };
-        if (breakdown is WorkforceBreakdown.Monthly or WorkforceBreakdown.YearEnds
-            || measure == WorkforceMeasure.AverageMonthlyHeadcount)
-        {
-            if (start is null || end is null) return ClarifyPeriod();
-        }
-        else if (start.HasValue && end.HasValue && start != end)
+        var metric = Key(measure);
+        if (!MetricSources.RequiresPeriod(metric, groups) && start.HasValue && end.HasValue && start != end)
         {
             return Failure("Для среза укажите одну дату, для динамики выберите Monthly или YearEnds.");
         }
@@ -53,13 +55,12 @@ internal sealed class TypicalAnalyticsTools(SqlQueryExecutor executor, SemanticC
             return Failure("Для доли категории выберите разбивку PersonnelCategory.");
         if (measure == WorkforceMeasure.AverageMonthlyHeadcount && breakdown is WorkforceBreakdown.Monthly or WorkforceBreakdown.YearEnds)
             return Failure("Для ряда снимков выберите Headcount.");
-        return Run(Key(measure), groups, filters, start, end, top, presentation, context, token,
+        return Run(metric, groups, filters, start, end, top, presentation, context, token,
             units: breakdown == WorkforceBreakdown.Units);
     }
 
     public Task<ToolExecutionResult> Movements(MovementMeasure measure, TypicalFilter[] filters,
         DateOnly? start, DateOnly? end, TypicalPresentation presentation, ToolExecutionContext context, CancellationToken token) =>
-        start is null || end is null ? ClarifyPeriod() :
         Run(Key(measure), measure == MovementMeasure.TerminationReasonShare ? ["termination_reason"] : [],
             filters, start, end, null, presentation, context, token);
 
@@ -71,13 +72,10 @@ internal sealed class TypicalAnalyticsTools(SqlQueryExecutor executor, SemanticC
         if (!scoped && !whole_company)
         {
             var scope = context.Access.AllOrganizations ? "Вся компания" : "Все доступные подразделения";
-            if (start is null || end is null)
-                return ClarifyPeriod(scope);
-
-            return Task.FromResult(RequestClarificationTool.Execute(
-                "По какому предприятию или подразделению рассчитать текучесть?", [scope]));
+            return Task.FromResult(context.Years is null && (start is null || end is null)
+                ? ClarifyPeriod(scope)
+                : Clarify("По какому предприятию или подразделению рассчитать текучесть?", [scope]));
         }
-        if (start is null || end is null) return ClarifyPeriod();
         if (scoped && whole_company) return Failure("Выберите либо организационный фильтр, либо всю компанию.");
         return Run("turnover_rate", [], filters, start, end, null, presentation, context, token);
     }
@@ -91,7 +89,6 @@ internal sealed class TypicalAnalyticsTools(SqlQueryExecutor executor, SemanticC
     {
         if (measure == VacancyMeasure.OpenVacancyCount && (start.HasValue || end.HasValue))
             return Failure("OpenVacancyCount показывает текущие открытые вакансии.");
-        if (measure != VacancyMeasure.OpenVacancyCount && (start is null || end is null)) return ClarifyPeriod();
         string[] groups = measure == VacancyMeasure.ClosedVacancySourceShare ? ["vacancy_source"] : [];
         if (by_enterprise && groups.Length > 0) return Failure("Для разреза сразу по предприятию и источнику используйте общий инструмент.");
         return Run(Key(measure), by_enterprise ? ["enterprise"] : groups, filters, start, end, null, presentation, context, token);
@@ -101,6 +98,13 @@ internal sealed class TypicalAnalyticsTools(SqlQueryExecutor executor, SemanticC
         DateOnly? start, DateOnly? end, int? top, TypicalPresentation presentation, ToolExecutionContext context,
         CancellationToken token, bool units = false, bool employeeList = false)
     {
+        if (!employeeList && MetricSources.RequiresPeriod(metric, groups))
+        {
+            start ??= context.Years?.Start;
+            end ??= context.Years?.End;
+            if (start is null || end is null) return ClarifyPeriod();
+        }
+
         if (!Enum.IsDefined(presentation)) return ToolExecutionResult.Failure("Неизвестный формат ответа.");
         if (filters is null || filters.Length > 12 || filters.Any(f => f is null || !Enum.IsDefined(f.Field)
             || string.IsNullOrWhiteSpace(f.Value) || f.Value.Length > 160))
@@ -142,7 +146,7 @@ internal sealed class TypicalAnalyticsTools(SqlQueryExecutor executor, SemanticC
         Enum.IsDefined(value) ? JsonNamingPolicy.SnakeCaseLower.ConvertName(value.ToString()) : throw new ArgumentException("Неизвестный показатель.", "arguments");
     private static string? Iso(DateOnly? date) => date?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
     private static Task<ToolExecutionResult> Failure(string error) => Task.FromResult(ToolExecutionResult.Failure(error));
-    private static Task<ToolExecutionResult> ClarifyPeriod(string? scope = null)
+    private static ToolExecutionResult ClarifyPeriod(string? scope = null)
     {
         var question = scope is null
             ? "За какой период нужен расчёт?"
@@ -151,6 +155,9 @@ internal sealed class TypicalAnalyticsTools(SqlQueryExecutor executor, SemanticC
         var options = Enumerable.Range(1, 3)
             .Select(offset => scope is null ? $"За {year - offset} год" : $"{scope} за {year - offset} год")
             .ToArray();
-        return Task.FromResult(RequestClarificationTool.Execute(question, options));
+        return Clarify(question, options);
     }
+
+    private static ToolExecutionResult Clarify(string question, string[] options) =>
+        ToolExecutionResult.Clarify(Clarification.Create(question, options));
 }

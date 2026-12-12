@@ -184,6 +184,7 @@ public sealed partial class ChatsAndReportsEndToEndTests : IAsyncLifetime
         // Проверка, что сервер передал историю с первым вопросом и уточнением
         Assert.Single(factory.FakeAgent.LastHistory);
         Assert.Equal("Покажи численность ТМК", factory.FakeAgent.LastHistory[0].Question);
+        Assert.True(factory.FakeAgent.LastHistory[0].NeedsClarification);
         Assert.Contains("Уточните период", factory.FakeAgent.LastHistory[0].Answer);
 
         // 3. Открытие отчёта без повторного запуска SQL (выбран SQL второго набора ds_2!)
