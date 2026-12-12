@@ -30,7 +30,16 @@ public sealed record EvaluationResult(
     EvaluationStatus Status,
     string Reason,
     long DurationMs,
-    string? AgentModel,
-    int ExecutedSqlCount);
+    string? AgentModel)
+{
+    public required string Question { get; init; }
+    public string? ExpectedAnswer { get; init; }
+    public string? ActualAnswer { get; init; }
+    public string? PartialAnswer { get; init; }
+    public string? ExpectedSql { get; init; }
+    public IReadOnlyList<string> ExecutedSql { get; init; } = [];
+    public int ExecutedSqlCount => ExecutedSql.Count;
+    public JudgeVerdict? JudgeVerdict { get; init; }
+}
 
 public enum EvaluationStatus { Passed, Failed, Error }

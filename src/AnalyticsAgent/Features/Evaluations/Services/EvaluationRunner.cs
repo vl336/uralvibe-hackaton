@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text;
 using HrAssistant.Features.Common.Contracts;
 using HrAssistant.Features.Common.Exceptions;
 using HrAssistant.Features.Evaluations.Models;
@@ -26,8 +27,9 @@ internal sealed class EvaluationRunner(
             cancellationToken.ThrowIfCancellationRequested();
             var result = await EvaluateAsync(item, cancellationToken);
             results.Add(result);
-            logger.LogInformation("Проверено {Current} из {Total}. Вопрос {CaseId}, время {DurationMs} мс.",
-                results.Count, cases.Count, item.Id, result.DurationMs);
+            logger.LogInformation("[{Current}/{Total}] {CaseId} {Status} ({DurationMs} мс){Details}",
+                results.Count, cases.Count, item.Id, result.Status.ToString().ToLowerInvariant(),
+                result.DurationMs, result.Status == EvaluationStatus.Passed ? "" : $" — {result.Reason}");
         }
 
         return new EvaluationReport(startedAt, timer.ElapsedMilliseconds, judge.Model, results);
@@ -36,17 +38,21 @@ internal sealed class EvaluationRunner(
     private async Task<EvaluationResult> EvaluateAsync(ReferenceCase item, CancellationToken cancellationToken)
     {
         var timer = Stopwatch.StartNew();
+        var partialAnswer = new StringBuilder();
         AiAgentResult? answer = null;
         try
         {
-            answer = await AskAsync(item, cancellationToken);
+            answer = await AskAsync(item, partialAnswer, cancellationToken);
             if (answer is null)
             {
-                return Result(EvaluationStatus.Failed, "Агент запросил SQL для уточнения или отказа. Вызов остановлен.");
+                var expected = item.Intent == "clarify" ? "уточняющий вопрос" : "отказ";
+                return Result(EvaluationStatus.Failed,
+                    $"Ожидался {expected}. Агент вызвал query_analytics. Выполнение SQL остановлено до запуска.");
             }
 
-            var (passed, reason) = await judge.EvaluateAsync(item, answer, cancellationToken);
-            return Result(passed ? EvaluationStatus.Passed : EvaluationStatus.Failed, reason);
+            var (verdict, failure) = await judge.EvaluateAsync(item, answer, cancellationToken);
+            return Result(failure is null ? EvaluationStatus.Passed : EvaluationStatus.Failed,
+                failure ?? verdict.Reason, verdict);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -67,24 +73,38 @@ internal sealed class EvaluationRunner(
             return Result(EvaluationStatus.Error, "Не удалось завершить проверку.");
         }
 
-        EvaluationResult Result(EvaluationStatus status, string reason) =>
+        EvaluationResult Result(EvaluationStatus status, string reason, JudgeVerdict? verdict = null) =>
             new(item.Id, item.Category, item.Intent, item.Difficulty, status, reason,
-                timer.ElapsedMilliseconds, answer?.Model, answer?.ExecutedSql.Count ?? 0);
+                timer.ElapsedMilliseconds, answer?.Model)
+            {
+                Question = item.Question,
+                ExpectedAnswer = item.Answer ?? item.Expected,
+                ActualAnswer = answer?.Answer,
+                PartialAnswer = answer is null && partialAnswer.Length > 0 ? partialAnswer.ToString() : null,
+                ExpectedSql = item.Sql,
+                ExecutedSql = answer?.ExecutedSql ?? [],
+                JudgeVerdict = verdict
+            };
     }
 
-    private async Task<AiAgentResult?> AskAsync(ReferenceCase item, CancellationToken cancellationToken)
+    private async Task<AiAgentResult?> AskAsync(
+        ReferenceCase item, StringBuilder partialAnswer, CancellationToken cancellationToken)
     {
         // AgentCore публикует tool_started до запуска инструмента. В этих кейсах SQL недопустим.
         await foreach (var update in agent.StreamAsync(item.Question, [], cancellationToken))
         {
-            if (!item.RequiresData && update is AgentToolStarted { Name: "query_analytics" })
+            switch (update)
             {
-                return null;
-            }
-
-            if (update is AgentStreamCompleted completed)
-            {
-                return completed.Result;
+                case AgentTextDelta delta:
+                    partialAnswer.Append(delta.Text);
+                    break;
+                case AgentToolStarted { Name: "query_analytics" } when !item.RequiresData:
+                    return null;
+                case AgentToolStarted:
+                    partialAnswer.Clear();
+                    break;
+                case AgentStreamCompleted completed:
+                    return completed.Result;
             }
         }
 

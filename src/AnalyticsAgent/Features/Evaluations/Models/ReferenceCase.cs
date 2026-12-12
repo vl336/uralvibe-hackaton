@@ -10,6 +10,7 @@ internal sealed record ReferenceCase(
     string Intent,
     [property: JsonPropertyName("q")] string Question,
     string? Sql,
+    string? Answer,
     string? Note,
     string? Expected,
     string[]? Columns,

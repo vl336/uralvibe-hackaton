@@ -7,15 +7,11 @@ internal static class ReferenceAnswerValidator
 {
     public static string? FindMismatch(string[] columns, JsonElement[][] expected, string[][] observed)
     {
-        if (expected.Length != observed.Length)
+        var invalidRow = Array.FindIndex(observed, row => row is null || row.Length != columns.Length);
+        if (invalidRow >= 0)
         {
-            return $"Ожидалось {expected.Length} строк, получено {observed.Length}.";
-        }
-
-        if (expected.Any(row => row is null || row.Length != columns.Length)
-            || observed.Any(row => row is null || row.Length != columns.Length))
-        {
-            return $"В каждой строке должно быть {columns.Length} полей.";
+            return $"В строке {invalidRow + 1} ожидалось полей — {columns.Length}, " +
+                $"судья извлёк {observed[invalidRow]?.Length ?? 0}.";
         }
 
         var candidates = new int[expected.Length][];
@@ -23,24 +19,44 @@ internal static class ReferenceAnswerValidator
         Array.Fill(assigned, -1);
         for (var row = 0; row < expected.Length; row++)
         {
-            var matches = Enumerable.Range(0, observed.Length).ToList();
+            var matches = Enumerable.Range(0, observed.Length).ToArray();
             for (var column = 0; column < columns.Length; column++)
             {
-                matches.RemoveAll(index => !Matches(columns[column], expected[row][column], observed[index][column]));
-                if (matches.Count == 0)
+                var matching = matches.Where(index =>
+                    Matches(columns[column], expected[row][column], observed[index][column])).ToArray();
+                if (matching.Length == 0)
                 {
-                    return $"В эталонной строке {row + 1} не совпало поле «{columns[column]}».";
+                    return expected.Length == observed.Length
+                        ? DescribeMismatch(columns, expected[row], observed, matches, column)
+                        : $"{CountError()} Нет совпадения для строки «{string.Join(" | ", expected[row])}».";
                 }
+
+                matches = matching;
             }
 
-            candidates[row] = matches.ToArray();
+            candidates[row] = matches;
             if (!TryAssign(row, candidates, assigned, new bool[observed.Length]))
             {
-                return $"Для эталонной строки {row + 1} не хватает отдельной строки ответа.";
+                return $"Не хватает отдельной строки ответа для «{string.Join(" | ", expected[row])}».";
             }
         }
 
-        return null;
+        var extra = Array.IndexOf(assigned, -1);
+        return extra < 0 ? null : $"{CountError()} Лишняя строка «{string.Join(" | ", observed[extra])}».";
+
+        string CountError() => $"Ожидалось строк — {expected.Length}, получено — {observed.Length}.";
+    }
+
+    private static string DescribeMismatch(
+        string[] columns, JsonElement[] expected, string[][] observed, int[] candidates, int column)
+    {
+        var sameOtherFields = candidates.Where(index =>
+            Enumerable.Range(column + 1, columns.Length - column - 1)
+                .All(i => Matches(columns[i], expected[i], observed[index][i]))).ToArray();
+        var rows = sameOtherFields.Length > 0 ? sameOtherFields : candidates;
+        var actual = rows.Select(index => observed[index][column]).Distinct();
+        return $"Эталонная строка «{string.Join(" | ", expected)}», поле «{columns[column]}». " +
+            $"Ожидалось «{expected[column]}», судья извлёк «{string.Join("», «", actual)}».";
     }
 
     // Если допуски пересекаются, уже выбранной строке можно подобрать другое соответствие.

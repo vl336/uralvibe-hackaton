@@ -18,35 +18,49 @@ internal sealed class AnswerJudge(IJudgeClient client)
 
     public string Model => client.Model;
 
-    public async Task<(bool Passed, string Reason)> EvaluateAsync(
+    public async Task<(JudgeVerdict Verdict, string? Failure)> EvaluateAsync(
         ReferenceCase item, AiAgentResult answer, CancellationToken cancellationToken)
+    {
+        (IReadOnlyList<QueryDataSet> charts, string? chartError) =
+            item.Intent == "chart" ? ChartEvidence.Read(answer) : ([], null);
+        var input = BuildInput(item, answer, charts);
+        var verdict = await client.JudgeAsync(Prompts.Judge, input, cancellationToken);
+
+        var failure = CheckData(item, answer) ?? chartError;
+        if (failure is not null)
+        {
+            return (verdict, failure);
+        }
+
+        if (!verdict.IntentMatches || !verdict.MeaningMatches)
+        {
+            return (verdict, verdict.Reason);
+        }
+
+        return (verdict, ReferenceAnswerValidator.FindMismatch(
+            item.Columns ?? [], item.Rows ?? [], verdict.ObservedRows));
+    }
+
+    private static string? CheckData(ReferenceCase item, AiAgentResult answer)
     {
         if (!item.RequiresData && (answer.ExecutedSql.Count > 0 || answer.DataSets.Count > 0))
         {
-            return (false, "Вместо уточнения или отказа агент выполнил SQL.");
+            return "Вместо уточнения или отказа агент выполнил SQL.";
         }
 
-        if (item.RequiresData && (answer.NeedsClarification || !answer.DataSets.Any(set => set.Rows.Count > 0)))
+        if (item.RequiresData && answer.NeedsClarification)
         {
-            return (false, "Агент не получил данные для ответа.");
+            return "Вместо ответа по данным агент задал уточняющий вопрос.";
         }
 
-        var charts = item.Intent == "chart" ? ChartEvidence.Read(answer) : [];
-        if (item.Intent == "chart" && charts.Count == 0)
+        if (item.RequiresData && !answer.DataSets.Any(set => set.Rows.Count > 0))
         {
-            return (false, "В ответе нет графика Recharts, связанного с полученными данными.");
+            return answer.ExecutedSql.Count == 0
+                ? "Агент не выполнил ни одного SQL-запроса для ответа по данным."
+                : $"Выполнено запросов — {answer.ExecutedSql.Count}. Нет ни одного непустого набора данных.";
         }
 
-        var input = BuildInput(item, answer, charts);
-        var verdict = await client.JudgeAsync(Prompts.Judge, input, cancellationToken);
-        if (!verdict.IntentMatches || !verdict.MeaningMatches)
-        {
-            return (false, verdict.Reason);
-        }
-
-        var mismatch = ReferenceAnswerValidator.FindMismatch(
-            item.Columns ?? [], item.Rows ?? [], verdict.ObservedRows);
-        return mismatch is null ? (true, verdict.Reason) : (false, mismatch);
+        return null;
     }
 
     // Эталонные значения остаются в программе, чтобы судья не подставил их вместо ответа агента.
