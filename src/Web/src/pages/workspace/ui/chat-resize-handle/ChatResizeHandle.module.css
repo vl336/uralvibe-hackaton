@@ -1,0 +1,28 @@
+.handle {
+  position: absolute;
+  z-index: 1;
+  inset-block: 0;
+  inset-inline-start: calc(-1 * var(--workspace-column-gap));
+  display: grid;
+  place-items: center;
+  inline-size: var(--workspace-column-gap);
+  border-radius: 6px;
+  cursor: col-resize;
+  touch-action: none;
+  user-select: none;
+}
+
+.handle::before {
+  inline-size: 3px;
+  block-size: 40px;
+  border-radius: 3px;
+  background: var(--text-secondary);
+  content: '';
+}
+
+.handle:is(:hover, :focus-visible, :active)::before { background: var(--accent-primary); }
+.handle:focus-visible { outline: 1px solid var(--accent-primary); outline-offset: -2px; }
+
+@media (max-width: 900px) {
+  .handle { display: none; }
+}
