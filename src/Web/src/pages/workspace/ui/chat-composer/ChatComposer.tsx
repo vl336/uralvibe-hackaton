@@ -37,7 +37,7 @@ export function ChatComposer({ white, disabled = false, isStreaming, onSend, onC
       ? 'Загрузка диалога…'
       : dictation.transcribing
         ? 'Распознавание речи…'
-        : 'Задайте или уточните запрос…';
+        : 'Задайте вопрос…';
 
   return (
     <form className={styles.form} onSubmit={(event) => {
@@ -58,29 +58,27 @@ export function ChatComposer({ white, disabled = false, isStreaming, onSend, onC
           }
         }}
       />
-      <div className={styles.footer}>
-        <div className={styles.actions}>
-          <VoiceButton
-            recording={dictation.recording}
-            transcribing={dictation.transcribing}
-            disabled={disabled || isStreaming}
-            className={styles.voice}
-            onClick={() => void dictation.toggle()}
-          />
-          <IconButton
-            type={isStreaming ? 'button' : 'submit'}
-            icon="send"
-            className={styles.send}
-            iconContent={isStreaming
-              ? <span className={styles.stopMark} aria-hidden="true" />
-              : <img alt="" src={white ? sendWhite : sendPaper} />}
-            compact
-            aria-label={isStreaming ? 'Остановить ответ' : 'Отправить сообщение'}
-            title={isStreaming ? 'Остановить ответ' : undefined}
-            aria-disabled={!isStreaming && (!text.trim() || dictation.recording || busy)}
-            onClick={isStreaming ? onCancel : undefined}
-          />
-        </div>
+      <div className={styles.actions}>
+        <VoiceButton
+          recording={dictation.recording}
+          transcribing={dictation.transcribing}
+          disabled={disabled || isStreaming}
+          className={styles.voice}
+          onClick={() => void dictation.toggle()}
+        />
+        <IconButton
+          type={isStreaming ? 'button' : 'submit'}
+          icon="send"
+          className={styles.send}
+          iconContent={isStreaming
+            ? <span className={styles.stopMark} aria-hidden="true" />
+            : <img alt="" src={white ? sendWhite : sendPaper} />}
+          compact
+          aria-label={isStreaming ? 'Остановить ответ' : 'Отправить сообщение'}
+          title={isStreaming ? 'Остановить ответ' : undefined}
+          aria-disabled={!isStreaming && (!text.trim() || dictation.recording || busy)}
+          onClick={isStreaming ? onCancel : undefined}
+        />
       </div>
       {dictation.error && <div className={styles.error} role="status">{dictation.error}</div>}
     </form>
