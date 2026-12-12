@@ -20,12 +20,14 @@ export async function getCurrentUser(
   signal?: AbortSignal,
 ): Promise<User> {
   const dto = await requestJson('/api/users/me', {
-    method: 'GET',
     accessToken,
     signal,
     schema: currentUserSchema,
   });
+  return toUser(dto);
+}
 
+function toUser(dto: z.infer<typeof currentUserSchema>): User {
   const { permissions, allOrganizations, organizationScopes } = dto;
   return {
     id: dto.id,
@@ -36,4 +38,14 @@ export async function getCurrentUser(
       ? { permissions, allOrganizations, organizationScopes }
       : undefined,
   };
+}
+
+export async function updateCurrentUserName(name: string, accessToken: string): Promise<User> {
+  const dto = await requestJson('/api/users/me', {
+    method: 'PATCH',
+    body: { name },
+    accessToken,
+    schema: currentUserSchema,
+  });
+  return toUser(dto);
 }

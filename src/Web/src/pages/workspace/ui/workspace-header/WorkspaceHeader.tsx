@@ -1,4 +1,5 @@
 import type { Ref } from 'react';
+import type { ExportFormat } from '@/features/export-result';
 import { ActionMenu } from '@/shared/ui/action-menu/ActionMenu';
 import { Button } from '@/shared/ui/button/Button';
 import { AccountControls } from '@/widgets/app-section-layout';
@@ -11,15 +12,11 @@ type Props = {
   saved: boolean;
   hasReport: boolean;
   isSaving: boolean;
-  white: boolean;
   onOpenChat?: () => void;
   chatButtonRef: Ref<HTMLButtonElement>;
   onSave: () => void;
   onShare: () => void;
-  onExport: (format: 'csv' | 'sql') => void;
-  onTheme: () => void;
-  onProfile: () => void;
-  onLogout: () => void;
+  onExport: (format: ExportFormat) => Promise<void>;
   onNotifications: () => void;
 };
 
@@ -28,15 +25,11 @@ export function WorkspaceHeader({
   saved,
   hasReport,
   isSaving,
-  white,
   onOpenChat,
   chatButtonRef,
   onSave,
   onShare,
   onExport,
-  onTheme,
-  onProfile,
-  onLogout,
   onNotifications,
 }: Props) {
   const statusText = saved ? 'Сохранён' : hasReport ? 'Черновик' : 'Не сохранён';
@@ -70,20 +63,12 @@ export function WorkspaceHeader({
           label="Экспорт результата"
           triggerContent={<>Экспорт <img alt="" src={chevron} /></>}
           items={[
-            { id: 'xlsx', label: 'Excel', hint: 'Требуется сервер', disabled: true, onSelect: () => undefined },
-            { id: 'csv', label: 'CSV', onSelect: () => onExport('csv') },
-            { id: 'sql', label: 'SQL', onSelect: () => onExport('sql') },
+            { id: 'xlsx', label: 'Excel', onSelect: () => void onExport('xlsx') },
+            { id: 'csv', label: 'CSV', onSelect: () => void onExport('csv') },
+            { id: 'sql', label: 'SQL', onSelect: () => void onExport('sql') },
           ]}
         />
-        <AccountControls
-          white={white}
-          onNotifications={onNotifications}
-          items={[
-            { id: 'profile', label: 'Личный кабинет', onSelect: onProfile },
-            { id: 'theme', label: white ? 'Тема Paper' : 'Тема White', onSelect: onTheme },
-            { id: 'logout', label: 'Выйти', onSelect: onLogout },
-          ]}
-        />
+        <AccountControls onNotifications={onNotifications} />
       </div>
     </header>
   );

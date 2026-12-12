@@ -8,6 +8,7 @@ export type AuthContextValue = {
   status: AuthStatus;
   user: User | null;
   getAccessToken: () => Promise<string | null>;
+  changeName: (name: string) => Promise<void>;
   login: (payload: LoginPayload) => Promise<void>;
   register: (payload: RegisterPayload) => Promise<{ autoLoggedIn: boolean }>;
   logout: () => Promise<void>;

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import {
   getConversation,
@@ -9,6 +9,7 @@ import {
 } from '@/entities/analytics';
 import type { Report } from '@/entities/report';
 import { useAuth } from '@/features/auth';
+import type { ExportFormat } from '@/features/export-result';
 import { ApiError } from '@/shared/api';
 import type { ChartRow, ChartSpec } from '@/shared/ui/charts';
 import {
@@ -29,6 +30,11 @@ export function useWorkspace() {
   const [params, setParams] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
+  const latestLocation = useRef(location);
+
+  useLayoutEffect(() => {
+    latestLocation.current = location;
+  }, [location]);
 
   const white = params.get('theme') === 'white';
   const urlConversationId = params.get('conversationId');
@@ -56,6 +62,7 @@ export function useWorkspace() {
   const [notice, setNotice] = useState('');
 
   const streamAbortRef = useRef<AbortController | null>(null);
+  const historyAbortRef = useRef<AbortController | null>(null);
   const consumedInitialKeyRef = useRef<string | null>(null);
   const loadedConversationIdRef = useRef<string | null>(null);
 
@@ -74,7 +81,7 @@ export function useWorkspace() {
       : isReportView(loaded.defaultTab)
         ? loaded.defaultTab
         : null;
-    if (nextView && loaded.currentSnapshot?.rows.length) {
+    if (nextView && loaded.currentSnapshot) {
       setView(nextView === 'text' ? 'table' : nextView);
     }
   }, []);
@@ -101,14 +108,31 @@ export function useWorkspace() {
 
   const { loadReportById, clearReport, loadedReportIdRef } = reportState;
 
+  const clearResult = useCallback(() => {
+    clearReport();
+    setLastResultId(null);
+    setLastCompletedCharts([]);
+    setLastExecutedSql('');
+    setLastAnswerText('');
+    setSuggestedTitle(null);
+    setVisibleColumnsOverride(null);
+    setFilterColumn('');
+    setFilterValue('');
+    setView('table');
+  }, [clearReport]);
+
   const loadConversationHistory = useCallback(
-    async (targetId: string, signal?: AbortSignal) => {
+    async (targetId: string, routeSignal?: AbortSignal) => {
+      historyAbortRef.current?.abort();
+      const controller = new AbortController();
+      historyAbortRef.current = controller;
+      const signal = routeSignal ? AbortSignal.any([controller.signal, routeSignal]) : controller.signal;
       setLoadingHistory(true);
       try {
         const token = await getAccessToken();
         if (!token) return;
         const history = await getConversation(targetId, token, { limit: 50, signal });
-        if (signal?.aborted) return;
+        if (signal.aborted) return;
         loadedConversationIdRef.current = targetId;
 
         const restored: ChatMessage[] = [];
@@ -140,26 +164,37 @@ export function useWorkspace() {
           setLastExecutedSql(lastItem.executedSql.join('\n\n'));
           setLastAnswerText(lastItem.answer);
           setSuggestedTitle(lastItem.suggestedReportTitle ?? null);
-          const latestReportId = [...history.items].reverse().find((item) => item.reportId)?.reportId;
-          if (latestReportId && !urlReportId) {
-            await loadReportById(latestReportId, signal);
+          setLastCompletedCharts([]);
+          if (!urlReportId) {
+            clearReport();
+            setView('text');
+            if (lastItem.reportId) await loadReportById(lastItem.reportId, signal);
           }
         }
       } catch (err) {
-        if (signal?.aborted) return;
+        if (signal.aborted) return;
         if (err instanceof ApiError && err.status === 404) {
           setMessages([]);
         } else {
           setNotice(err instanceof ApiError ? err.message : 'Не удалось загрузить историю диалога.');
         }
       } finally {
-        if (!signal?.aborted) {
-          setLoadingHistory(false);
+        if (historyAbortRef.current === controller) {
+          historyAbortRef.current = null;
+          if (!signal.aborted) setLoadingHistory(false);
         }
       }
     },
-    [getAccessToken, loadReportById, urlReportId],
+    [clearReport, getAccessToken, loadReportById, urlReportId],
   );
+
+  const cancelStream = useCallback(() => {
+    streamAbortRef.current?.abort();
+    streamAbortRef.current = null;
+    setIsStreaming(false);
+    setStreamingAnswer('');
+    setActiveTool(null);
+  }, []);
 
   const sendMessage = useCallback(
     async (question: string, targetConversationId?: string) => {
@@ -233,7 +268,7 @@ export function useWorkspace() {
               onError: (err) => {
                 if (err.statusCode === 409) {
                   setNotice('Диалог был обновлён. История перезагружена.');
-                  void loadConversationHistory(activeConvId);
+                  void loadConversationHistory(activeConvId, controller.signal);
                 } else {
                   setNotice(err.message);
                 }
@@ -253,16 +288,13 @@ export function useWorkspace() {
               }
             }
           }
-          setParams(
-            (current) => {
-              const next = new URLSearchParams(current);
-              next.set('conversationId', completed.conversationId);
-              if (completed.reportId) next.set('reportId', completed.reportId);
-              else next.delete('reportId');
-              return next;
-            },
-            { replace: true },
-          );
+          if (controller.signal.aborted) return;
+          const { pathname, search, hash } = latestLocation.current;
+          const next = new URLSearchParams(search);
+          next.set('conversationId', completed.conversationId);
+          if (completed.reportId) next.set('reportId', completed.reportId);
+          else next.delete('reportId');
+          void navigate({ pathname, search: next.toString(), hash }, { replace: true });
         }
       } catch (err) {
         if (controller.signal.aborted && !completedResult) {
@@ -281,7 +313,7 @@ export function useWorkspace() {
         }
       }
     },
-    [clearReport, conversationId, getAccessToken, loadConversationHistory, loadReportById, setParams],
+    [clearReport, conversationId, getAccessToken, loadConversationHistory, loadReportById, navigate],
   );
 
   useEffect(() => {
@@ -292,11 +324,8 @@ export function useWorkspace() {
     if (initialQuestion && consumedInitialKeyRef.current !== location.key) {
       consumedInitialKeyRef.current = location.key;
       const targetId = urlConversationId || conversationId;
-      void sendMessage(initialQuestion, targetId).then(() => {
-        if (!controller.signal.aborted) {
-          navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
-        }
-      });
+      void navigate({ pathname: location.pathname, search: location.search, hash: location.hash }, { replace: true });
+      void sendMessage(initialQuestion, targetId);
       return () => {
         controller.abort();
         streamAbortRef.current?.abort();
@@ -305,8 +334,12 @@ export function useWorkspace() {
       };
     }
 
-    if (urlConversationId && loadedConversationIdRef.current !== urlConversationId && !streamAbortRef.current) {
+    if (urlConversationId && loadedConversationIdRef.current !== urlConversationId) {
+      cancelStream();
+      loadedConversationIdRef.current = null;
       setConversationId(urlConversationId);
+      setMessages([]);
+      clearResult();
       void loadConversationHistory(urlConversationId, controller.signal);
     }
 
@@ -329,45 +362,24 @@ export function useWorkspace() {
   useEffect(() => () => {
     streamAbortRef.current?.abort();
     streamAbortRef.current = null;
-  }, []);
-
-  const cancelStream = useCallback(() => {
-    streamAbortRef.current?.abort();
-    streamAbortRef.current = null;
-    setIsStreaming(false);
-    setStreamingAnswer('');
-    setActiveTool(null);
+    historyAbortRef.current?.abort();
+    historyAbortRef.current = null;
   }, []);
 
   const startNewChat = useCallback(() => {
-    streamAbortRef.current?.abort();
-    streamAbortRef.current = null;
+    cancelStream();
+    historyAbortRef.current?.abort();
+    setLoadingHistory(false);
     const nextId = crypto.randomUUID();
     loadedConversationIdRef.current = nextId;
     setConversationId(nextId);
     setMessages([]);
-    clearReport();
-    setLastResultId(null);
-    setLastCompletedCharts([]);
-    setLastExecutedSql('');
-    setLastAnswerText('');
-    setSuggestedTitle(null);
-    setVisibleColumnsOverride(null);
-    setFilterColumn('');
-    setFilterValue('');
-    setIsStreaming(false);
-    setStreamingAnswer('');
-    setActiveTool(null);
-    setParams(
-      (current) => {
-        const next = new URLSearchParams();
-        if (current.get('theme') === 'white') next.set('theme', 'white');
-        next.set('conversationId', nextId);
-        return next;
-      },
-      { replace: true },
-    );
-  }, [clearReport, setParams]);
+    clearResult();
+    const { pathname, search } = latestLocation.current;
+    const next = new URLSearchParams({ conversationId: nextId });
+    if (new URLSearchParams(search).get('theme') === 'white') next.set('theme', 'white');
+    void navigate({ pathname, search: next.toString() }, { replace: true });
+  }, [cancelStream, clearResult, navigate]);
 
   const rawRows: readonly ChartRow[] = useMemo(() => {
     if (reportState.report?.currentSnapshot?.rows) return reportState.report.currentSnapshot.rows;
@@ -415,17 +427,6 @@ export function useWorkspace() {
     suggestedTitle ??
     'Новый отчёт';
 
-  const toggleTheme = useCallback(() => {
-    setParams(
-      (current) => {
-        const next = new URLSearchParams(current);
-        next.set('theme', white ? 'paper' : 'white');
-        return next;
-      },
-      { replace: true },
-    );
-  }, [setParams, white]);
-
   return {
     white,
     conversationId,
@@ -464,15 +465,15 @@ export function useWorkspace() {
     startNewChat,
     saveReport: (newTitle: string) => reportState.saveReport(newTitle, view, lastResultId),
     refreshCurrentReport: reportState.refreshCurrentReport,
-    exportFile: (format: 'csv' | 'sql') =>
+    exportFile: (format: ExportFormat) =>
       exportReportFile({
         format,
         executedSql,
+        answerText,
         allColumns,
         visibleColumns,
         rows: filteredRows,
         onNotice: setNotice,
       }),
-    toggleTheme,
   };
 }

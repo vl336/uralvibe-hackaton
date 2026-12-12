@@ -13,7 +13,7 @@ const permissionLabels = new Map([
 ]);
 
 export function AccessPage() {
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const [params] = useSearchParams();
   const [notice, setNotice] = useState('');
   if (!user) return null;
@@ -30,7 +30,6 @@ export function AccessPage() {
       notice={notice}
       onDismissNotice={() => setNotice('')}
       onNotifications={() => setNotice('Уведомления пока недоступны.')}
-      onSignOut={() => void logout()}
     >
       <header className={styles.title}>
         <h1>Мои права доступа</h1>

@@ -55,6 +55,16 @@ internal sealed class IdentityRepository(HrAssistantDbContext dbContext) : IIden
         return new AccountProfile(profile.Id, profile.Email, profile.DisplayName, profile.Role, access);
     }
 
+    public async Task<AccountProfile?> UpdateActiveProfileNameAsync(
+        Guid userId, string name, CancellationToken cancellationToken)
+    {
+        var updated = await dbContext.UserAccounts
+            .Where(account => account.Id == userId && account.Status == "active")
+            .ExecuteUpdateAsync(update => update.SetProperty(account => account.DisplayName, name), cancellationToken);
+
+        return updated == 0 ? null : await FindActiveProfileAsync(userId, cancellationToken);
+    }
+
     public async Task AddSessionAsync(
         UserAccount account, NewRefreshSession session, string? passwordHash, CancellationToken cancellationToken)
     {

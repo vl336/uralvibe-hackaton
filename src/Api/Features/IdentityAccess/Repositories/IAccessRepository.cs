@@ -6,6 +6,7 @@ internal interface IAccessRepository
 {
     Task<IReadOnlyList<AdminUserProfile>> GetUsersAsync(CancellationToken cancellationToken);
     Task<IReadOnlyList<AccessRoleDefinition>> GetRolesAsync(CancellationToken cancellationToken);
+    Task<CurrentUserAccess?> FindCurrentUserAccessAsync(Guid userId, CancellationToken cancellationToken);
     Task<bool> ReplaceUserRoleAsync(
         Guid userId,
         string roleCode,

@@ -4,6 +4,8 @@ using HrAssistant.Features.IdentityAccess.Commands;
 using HrAssistant.Features.IdentityAccess.Configs;
 using HrAssistant.Features.IdentityAccess.DTOs.Requests;
 using HrAssistant.Features.IdentityAccess.DTOs.Responses;
+using HrAssistant.Features.IdentityAccess.Helpers;
+using HrAssistant.Features.IdentityAccess.Models;
 using HrAssistant.Features.IdentityAccess.Queries;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -119,14 +121,53 @@ public sealed class AuthController(
         }
 
         var currentUser = await mediator.Send(new GetCurrentUserQuery(userId), cancellationToken);
-        return currentUser is null
-            ? Unauthorized()
-            : Ok(new CurrentUserResponse(
-                currentUser.Id, currentUser.Email, currentUser.Name, currentUser.Role,
-                currentUser.Permissions, currentUser.Access.AllOrganizations,
-                currentUser.Access.Organizations.Select(scope =>
-                    new OrganizationScopeResponse(scope.OrganizationUnitId, scope.IncludeChildren)).ToArray()));
+        return ProfileResponse(currentUser);
     }
+
+    [Authorize]
+    [HttpPatch("~/api/users/me")]
+    [ProducesResponseType<CurrentUserResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> UpdateName(
+        [FromBody] UpdateCurrentUserNameRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (!Guid.TryParse(User.FindFirstValue(JwtRegisteredClaimNames.Sub), out var userId))
+        {
+            return Unauthorized();
+        }
+
+        var currentUser = await mediator.Send(
+            new UpdateCurrentUserNameCommand(userId, request.Name?.Trim() ?? ""), cancellationToken);
+        return ProfileResponse(currentUser);
+    }
+
+    [Authorize]
+    [HttpGet("~/api/users/me/access")]
+    [ProducesResponseType<CurrentUserAccessResponse>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetMyAccess(CancellationToken cancellationToken)
+    {
+        if (!Guid.TryParse(User.FindFirstValue(JwtRegisteredClaimNames.Sub), out var userId))
+        {
+            return Unauthorized();
+        }
+
+        var access = await mediator.Send(new GetCurrentUserAccessQuery(userId), cancellationToken);
+        return access is null
+            ? Unauthorized()
+            : Ok(new CurrentUserAccessResponse(
+                AccessResponseMapper.ToResponse(access.Role),
+                access.AllOrganizations,
+                access.OrganizationScopes.Select(AccessResponseMapper.ToResponse).ToArray()));
+    }
+
+    private IActionResult ProfileResponse(AccountProfile? currentUser) => currentUser is null
+        ? Unauthorized()
+        : Ok(new CurrentUserResponse(
+            currentUser.Id, currentUser.Email, currentUser.Name, currentUser.Role,
+            currentUser.Permissions, currentUser.Access.AllOrganizations,
+            currentUser.Access.Organizations.Select(scope =>
+                new OrganizationScopeResponse(scope.OrganizationUnitId, scope.IncludeChildren)).ToArray()));
 
     private bool HasTrustedOrigin()
     {

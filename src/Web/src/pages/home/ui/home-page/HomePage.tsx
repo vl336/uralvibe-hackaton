@@ -12,22 +12,13 @@ import { TrendCard } from '../trend-card/TrendCard';
 import styles from './HomePage.module.css';
 
 export function HomePage() {
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const navigate = useNavigate();
-  const [params, setParams] = useSearchParams();
+  const [params] = useSearchParams();
   const [notice, setNotice] = useState('');
   const white = params.get('theme') === 'white';
   const themeSearch = white ? '?theme=white' : '';
   const role = user ? getUserRoleLabel(user.role) : '';
-  const initials = user?.name.trim().split(/\s+/u).slice(0, 2)
-    .map((word) => Array.from(word)[0] ?? '').join('').toLocaleUpperCase('ru') ?? '';
-
-  function toggleTheme() {
-    const next = new URLSearchParams(params);
-    next.set('theme', white ? 'paper' : 'white');
-    void setParams(next, { replace: true });
-  }
-
   function askQuestion(question: string) {
     const search = new URLSearchParams(themeSearch);
     search.set('conversationId', crypto.randomUUID());
@@ -39,16 +30,7 @@ export function HomePage() {
       <SectionSidebar section="workspace" white={white} role={role} />
       <main className={styles.main}>
         <HomeHeader>
-          <AccountControls
-            white={white}
-            initials={initials}
-            onNotifications={() => setNotice('Уведомления пока недоступны.')}
-            items={[
-              { id: 'profile', label: 'Личный кабинет', onSelect: () => void navigate({ pathname: '/settings', search: themeSearch }) },
-              { id: 'theme', label: 'Тема White', checked: white, onSelect: toggleTheme },
-              { id: 'logout', label: 'Выйти', onSelect: () => void logout() },
-            ]}
-          />
+          <AccountControls onNotifications={() => setNotice('Уведомления пока недоступны.')} />
         </HomeHeader>
         <QueryComposer onSubmit={askQuestion} />
         <RecentQueries themeSearch={themeSearch} />

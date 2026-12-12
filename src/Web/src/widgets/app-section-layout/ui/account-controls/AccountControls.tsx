@@ -1,4 +1,6 @@
-import type { ComponentProps } from 'react';
+import { useLocation, useNavigate } from 'react-router';
+import { getUserInitials } from '@/entities/user';
+import { useAuth } from '@/features/auth';
 import chevron from '@/shared/assets/icons/account-chevron-down.svg';
 import { ActionMenu } from '@/shared/ui/action-menu/ActionMenu';
 import avatarPaper from '../../assets/avatar-paper.svg';
@@ -9,19 +11,35 @@ import unreadWhite from '../../assets/unread-white.svg';
 import styles from './AccountControls.module.css';
 
 type Props = {
-  white: boolean;
-  initials?: string;
-  onNotifications: () => void;
-  items: ComponentProps<typeof ActionMenu>['items'];
+  onNotifications?: () => void;
 };
 
-export function AccountControls({ white, initials = 'АВ', onNotifications, items }: Props) {
+export function AccountControls({ onNotifications }: Props) {
+  const { user, logout } = useAuth();
+  const { pathname, search, hash, state } = useLocation();
+  const navigate = useNavigate();
+  const white = new URLSearchParams(search).get('theme') === 'white';
+  const accountInitials = user ? getUserInitials(user.name) : '';
+
+  function openProfile() {
+    if (pathname === '/settings') return;
+    void navigate({ pathname: '/settings', search: white ? '?theme=white' : '' });
+  }
+
+  function toggleTheme() {
+    const params = new URLSearchParams(search);
+    params.set('theme', white ? 'paper' : 'white');
+    void navigate({ pathname, search: params.toString(), hash }, { replace: true, state });
+  }
+
   return (
     <div className={styles.controls}>
-      <button type="button" className={styles.notifications} aria-label="Уведомления" onClick={onNotifications}>
-        <img alt="" src={bell} />
-        <img alt="" className={styles.unread} src={white ? unreadWhite : unreadPaper} />
-      </button>
+      {onNotifications && (
+        <button type="button" className={styles.notifications} aria-label="Уведомления" onClick={onNotifications}>
+          <img alt="" src={bell} />
+          <img alt="" className={styles.unread} src={white ? unreadWhite : unreadPaper} />
+        </button>
+      )}
       <ActionMenu
         label="Аккаунт"
         align="end"
@@ -30,12 +48,16 @@ export function AccountControls({ white, initials = 'АВ', onNotifications, ite
           <>
             <span className={styles.avatar}>
               <img alt="" src={white ? avatarWhite : avatarPaper} />
-              <span aria-hidden="true">{initials}</span>
+              <span aria-hidden="true">{accountInitials}</span>
             </span>
             <img alt="" src={chevron} />
           </>
         }
-        items={items}
+        items={[
+          { id: 'profile', label: 'Личный кабинет', onSelect: openProfile },
+          { id: 'theme', label: 'Тема White', checked: white, onSelect: toggleTheme },
+          { id: 'logout', label: 'Выйти', onSelect: () => void logout() },
+        ]}
       />
     </div>
   );
