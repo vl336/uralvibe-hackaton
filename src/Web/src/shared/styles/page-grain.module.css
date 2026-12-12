@@ -1,0 +1,15 @@
+.grain {
+  position: relative;
+  isolation: isolate;
+}
+
+.grain::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  background: url('../assets/textures/page-grain.png') left top / 100px 100px repeat;
+  opacity: calc(var(--appearance-paper-grain) * 0.6);
+  pointer-events: none;
+  content: '';
+}

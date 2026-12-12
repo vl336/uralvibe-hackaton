@@ -1,0 +1,55 @@
+.group {
+  display: flex;
+  flex-wrap: wrap;
+  inline-size: 100%;
+  min-inline-size: 0;
+  max-inline-size: 286px;
+  margin: 0;
+  padding: 0;
+  gap: 4px;
+  border: 0;
+}
+
+.option {
+  position: relative;
+  flex: 0 1 92px;
+  max-inline-size: 100%;
+  cursor: pointer;
+}
+
+.input {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+
+.segment {
+  display: grid;
+  place-items: center;
+  min-block-size: 36px;
+  padding: 4px 12px;
+  color: var(--text-primary);
+  border-radius: 6px;
+  font: 500 14px var(--font-ui);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.input:checked + .segment,
+.input:enabled:hover + .segment {
+  background: var(--surface-selected);
+}
+
+.input:focus-visible + .segment {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
+}
+
+.option:has(.input:disabled) {
+  opacity: 0.55;
+  cursor: default;
+}
