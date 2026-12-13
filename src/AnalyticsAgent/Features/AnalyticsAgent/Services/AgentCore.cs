@@ -15,6 +15,7 @@ internal sealed class AgentCore(
     ToolRegistry toolRegistry,
     ToolRunner toolRunner,
     AgentTraceFactory traces,
+    TimeProvider clock,
     IOptions<AiAgentConfig> configOptions) : IAiAgent
 {
     private readonly AiAgentConfig config = configOptions.Value;
@@ -59,8 +60,12 @@ internal sealed class AgentCore(
         using var trace = traces.StartAgent(question.Trim(), cancellationToken);
         var traceContext = trace?.Context ?? default;
 
-        var context = new ToolExecutionContext(access, allowMetricQueries) { Years = YearRange.Resolve(question, history) };
-        var conversation = new AgentConversation(question, history, context.Years);
+        var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+        var context = new ToolExecutionContext(access, allowMetricQueries)
+        {
+            Period = AnalyticsPeriod.Resolve(question, history, today)
+        };
+        var conversation = new AgentConversation(question, history, today, context.Period);
         var dataSets = new List<QueryDataSet>();
         var toolCallCount = 0;
 

@@ -8,7 +8,7 @@ using HrAssistant.Features.AnalyticsAgent.Services.DataAccess;
 
 namespace HrAssistant.Features.AnalyticsAgent.Tools;
 
-internal sealed class TypicalAnalyticsTools(SqlQueryExecutor executor, SemanticCatalog catalog)
+internal sealed class TypicalAnalyticsTools(SqlQueryExecutor executor, SemanticCatalog catalog, TimeProvider clock)
 {
     public Task<ToolExecutionResult> EmployeeList(
         [Description("До 5 полей: division, enterprise, shop, unit, personnel_category, position, grade, employment_type. Если не выбраны, передай [].")]
@@ -29,7 +29,7 @@ internal sealed class TypicalAnalyticsTools(SqlQueryExecutor executor, SemanticC
         TypicalFilter[] filters, DateOnly? start, DateOnly? end, int? top, TypicalPresentation presentation,
         ToolExecutionContext context, CancellationToken token)
     {
-        if (context.Years is not null && measure == WorkforceMeasure.Headcount && breakdown == WorkforceBreakdown.Total
+        if (context.Period is { IsYearRange: true } && measure == WorkforceMeasure.Headcount && breakdown == WorkforceBreakdown.Total
             && (start is null && end is null || start.HasValue && end.HasValue && start != end))
         {
             breakdown = WorkforceBreakdown.YearEnds;
@@ -72,7 +72,7 @@ internal sealed class TypicalAnalyticsTools(SqlQueryExecutor executor, SemanticC
         if (!scoped && !whole_company)
         {
             var scope = context.Access.AllOrganizations ? "Вся компания" : "Все доступные подразделения";
-            return Task.FromResult(context.Years is null && (start is null || end is null)
+            return Task.FromResult(context.Period is null && (start is null || end is null)
                 ? ClarifyPeriod(scope)
                 : Clarify("По какому предприятию или подразделению рассчитать текучесть?", [scope]));
         }
@@ -100,8 +100,8 @@ internal sealed class TypicalAnalyticsTools(SqlQueryExecutor executor, SemanticC
     {
         if (!employeeList && MetricSources.RequiresPeriod(metric, groups))
         {
-            start ??= context.Years?.Start;
-            end ??= context.Years?.End;
+            start ??= context.Period?.Start;
+            end ??= context.Period?.End;
             if (start is null || end is null) return ClarifyPeriod();
         }
 
@@ -147,12 +147,12 @@ internal sealed class TypicalAnalyticsTools(SqlQueryExecutor executor, SemanticC
         Enum.IsDefined(value) ? JsonNamingPolicy.SnakeCaseLower.ConvertName(value.ToString()) : throw new ArgumentException("Неизвестный показатель.", "arguments");
     private static string? Iso(DateOnly? date) => date?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
     private static Task<ToolExecutionResult> Failure(string error) => Task.FromResult(ToolExecutionResult.Failure(error));
-    private static ToolExecutionResult ClarifyPeriod(string? scope = null)
+    private ToolExecutionResult ClarifyPeriod(string? scope = null)
     {
         var question = scope is null
             ? "За какой период нужен расчёт?"
             : "За какой период и по какому предприятию или подразделению рассчитать текучесть?";
-        var year = DateTime.UtcNow.Year;
+        var year = clock.GetUtcNow().Year;
         var options = Enumerable.Range(1, 3)
             .Select(offset => scope is null ? $"За {year - offset} год" : $"{scope} за {year - offset} год")
             .ToArray();

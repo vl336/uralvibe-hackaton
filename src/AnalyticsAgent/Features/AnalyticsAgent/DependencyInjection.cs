@@ -7,6 +7,7 @@ using HrAssistant.Features.Common.Telemetry;
 using HrAssistant.Infrastructure.Langfuse;
 using HrAssistant.Infrastructure.Langfuse.Configs;
 using HrAssistant.Infrastructure.Llm;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 
 namespace HrAssistant.Features.AnalyticsAgent;
@@ -18,6 +19,7 @@ public static class DependencyInjection
         string sectionName,
         string tracingSectionName)
     {
+        services.TryAddSingleton(TimeProvider.System);
         services.AddOptions<AiAgentConfig>().BindConfiguration(sectionName);
         services.AddOptions<DatabaseConfig>().BindConfiguration(sectionName);
         services.AddLlmClient(sectionName);

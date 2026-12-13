@@ -15,10 +15,10 @@ internal static partial class RequestClarificationTool
             return ToolExecutionResult.Failure("Передайте непустой строковый аргумент question.");
 
         var prompt = Clarification.Create(question, options ?? []);
-        if (context.Years is { } years && (AsksPeriod().IsMatch(prompt.Question) ||
+        if (context.Period is { } period && (AsksPeriod().IsMatch(prompt.Question) ||
             prompt.Options.Count > 0 && prompt.Options.All(YearChoice().IsMatch)))
         {
-            return ToolExecutionResult.Failure(years.Instruction + " Вызови инструмент расчёта или уточни только недостающие условия.");
+            return ToolExecutionResult.Failure(period.Instruction + " Вызови инструмент расчёта или уточни только недостающие условия.");
         }
 
         return ToolExecutionResult.Clarify(prompt);
