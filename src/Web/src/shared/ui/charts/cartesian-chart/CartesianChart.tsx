@@ -5,6 +5,7 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
+  Cell,
   Line,
   LineChart,
   ReferenceLine,
@@ -37,6 +38,7 @@ type Props = {
   hasNegative: boolean;
   hasPositive: boolean;
   prefersReducedMotion: boolean;
+  categoryColors?: readonly string[];
 };
 
 const DASH_PATTERNS = [undefined, '5 4', '2 3', '8 3 2 3'] as const;
@@ -68,6 +70,7 @@ export function CartesianChart({
   hasNegative,
   hasPositive,
   prefersReducedMotion,
+  categoryColors,
 }: Props) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [width, setWidth] = useState(0);
@@ -132,10 +135,9 @@ export function CartesianChart({
     };
   };
 
-  const crowdedLabels = isCompact && kind === 'bar' && categoryLabels.some(
-    (label) => (Math.min(label.length, maxLabelChars) * 7 + 10) * data.length > width - verticalYAxisWidth - 24,
-  );
-  if (kind === 'bar' && (horizontal || crowdedLabels)) {
+  const barColors = categoryColors?.map((fill, index) => <Cell key={data[index][INTERNAL_CATEGORY_KEY]} fill={fill} />);
+
+  if (kind === 'bar' && horizontal) {
     const dynamicHeight = computeHorizontalBarHeight(data.length);
     return (
       <div ref={containerRef} className={styles.wrapper}>
@@ -186,7 +188,7 @@ export function CartesianChart({
                   radius={hasNegative ? 0 : [0, 3, 3, 0]}
                   isAnimationActive={isAnimationActive}
                   animationDuration={animationDuration}
-                />
+                >{barColors}</Bar>
               ))}
             </BarChart>
           </ResponsiveContainer>
@@ -205,7 +207,7 @@ export function CartesianChart({
               <XAxis
                 dataKey={INTERNAL_CATEGORY_KEY}
                 tickFormatter={formatCategory}
-                interval={data.length <= 12 ? 0 : 'preserveStartEnd'}
+                interval={!isCompact && data.length <= 12 ? 0 : 'preserveStartEnd'}
                 minTickGap={data.length <= 12 ? 4 : 20}
                 axisLine={false}
                 tickLine={false}
@@ -239,7 +241,7 @@ export function CartesianChart({
                   radius={hasNegative ? 0 : [3, 3, 0, 0]}
                   isAnimationActive={isAnimationActive}
                   animationDuration={animationDuration}
-                />
+                >{barColors}</Bar>
               ))}
             </BarChart>
           ) : kind === 'line' ? (

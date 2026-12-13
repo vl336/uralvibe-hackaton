@@ -55,10 +55,10 @@ export function DonutChart({
     return (
       <div className={styles.summaryCanvas}>
         {plot}
-        <div className={styles.summary}>
+        {!solid && <div className={styles.summary}>
           <strong>{donutSummary.value}</strong>
           <span>{donutSummary.caption}</span>
-        </div>
+        </div>}
       </div>
     );
   }

@@ -15,6 +15,7 @@ type Props = {
   title: string;
   chartKind: WorkbookChart['kind'];
   hideValueAxis?: boolean;
+  colorByCategory?: boolean;
   colors?: readonly string[];
   columns: readonly string[];
   rows: readonly ExportCell[][];
@@ -55,7 +56,7 @@ function readChartStyle(target: HTMLDivElement | null, colors: readonly string[]
 }
 
 export function ChartExportMenu({
-  target, title, chartKind, hideValueAxis, colors, columns, rows, chartViews, onChartViewChange,
+  target, title, chartKind, hideValueAxis, colorByCategory, colors, columns, rows, chartViews, onChartViewChange,
 }: Props) {
   const [status, setStatus] = useState<'idle' | 'exporting' | 'error'>('idle');
   const typeMenu = chartViews && chartViews.length > 1 && onChartViewChange ? [{
@@ -81,6 +82,7 @@ export function ChartExportMenu({
             kind: chartKind,
             title,
             hideValueAxis,
+            colorByCategory,
             style: readChartStyle(
               target.current,
               colors ?? Array.from({ length: columns.length - 1 }, (_, index) => getSeriesColor(index)),

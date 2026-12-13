@@ -4,6 +4,7 @@ export type WorkbookChart = {
   kind: 'bar' | 'horizontal-bar' | 'line' | 'area' | 'donut' | 'pie';
   title: string;
   hideValueAxis?: boolean;
+  colorByCategory?: boolean;
   style: {
     background: string;
     border: string;
@@ -69,9 +70,11 @@ function lineMarkers(rows: WorksheetRows, column: number, color: string, backgro
   return `<c:marker><c:symbol val="none"/></c:marker>${isolated.join('')}`;
 }
 
-function chartSeriesStyle(kind: WorkbookChart['kind'], style: WorkbookChart['style'], index: number, rows: WorksheetRows) {
+function chartSeriesStyle(
+  kind: WorkbookChart['kind'], style: WorkbookChart['style'], index: number, rows: WorksheetRows, colorByCategory = false,
+) {
   const { colors, background } = style;
-  if (kind === 'donut' || kind === 'pie') {
+  if (kind === 'donut' || kind === 'pie' || colorByCategory) {
     return colors.slice(0, rows.length).map((color, point) => `<c:dPt><c:idx val="${point}"/>
       <c:spPr>${solidFill(color)}${stroke(background, 19050)}</c:spPr>
     </c:dPt>`).join('');
@@ -183,7 +186,7 @@ function chartXml(sheet: string, columns: readonly string[], rows: WorksheetRows
   const renderSeries = (kind: WorkbookChart['kind'], offset = 0) => seriesValues.map(({ title, values }, index) => {
     const seriesIndex = index + offset;
     return `<c:ser><c:idx val="${seriesIndex}"/><c:order val="${seriesIndex}"/>
-      <c:tx>${title}</c:tx>${chartSeriesStyle(kind, chart.style, index, rows)}
+      <c:tx>${title}</c:tx>${chartSeriesStyle(kind, chart.style, index, rows, chart.colorByCategory)}
       <c:cat>${categories}</c:cat><c:val>${values}</c:val>${kind === 'line' ? '<c:smooth val="0"/>' : ''}
     </c:ser>`;
   }).join('');

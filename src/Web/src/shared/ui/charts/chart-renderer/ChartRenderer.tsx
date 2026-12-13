@@ -23,8 +23,10 @@ type Props = {
   spec: ChartSpec;
   rows: readonly ChartRow[];
   hideTitle?: boolean;
+  hideActions?: boolean;
   titleContent?: ReactNode;
   donutSummary?: DonutSummary;
+  categoryColors?: ReadonlyMap<string, string>;
   truncated?: boolean;
   numericCategoryOrder?: boolean;
   chartView?: ChartView;
@@ -52,7 +54,7 @@ function usePrefersReducedMotion(): boolean {
 }
 
 export function ChartRenderer({
-  spec, rows, hideTitle = false, titleContent, donutSummary, truncated = false,
+  spec, rows, hideTitle = false, hideActions = false, titleContent, donutSummary, categoryColors, truncated = false,
   numericCategoryOrder = false, chartView, onChartViewChange,
 }: Props) {
   const [localView, setLocalView] = useState<ChartView>();
@@ -74,8 +76,8 @@ export function ChartRenderer({
   );
 
   const chartViews = useMemo(
-    () => hasNumbers && !donutSummary ? getChartViews(spec, rows, truncated, numericCategoryOrder) : [],
-    [hasNumbers, donutSummary, spec, rows, truncated, numericCategoryOrder],
+    () => hasNumbers ? getChartViews(spec, rows, truncated, numericCategoryOrder) : [],
+    [hasNumbers, spec, rows, truncated, numericCategoryOrder],
   );
   const requestedView = onChartViewChange ? chartView : chartView ?? localView;
   const selectedView = requestedView && chartViews.includes(requestedView) ? requestedView : undefined;
@@ -85,11 +87,13 @@ export function ChartRenderer({
       return null;
     }
     return prepareDonutData(rows, spec, {
-      donutColors: donutSummary?.colors,
+      donutColors: categoryColors
+        ? rows.map((row, index) => categoryColors.get(String(row[spec.categoryKey])) ?? getSeriesColor(index))
+        : donutSummary?.colors,
       forcePie: selectedView === 'donut' || selectedView === 'pie',
       isSummary: Boolean(donutSummary),
     });
-  }, [hasNumbers, radial, spec, rows, donutSummary, selectedView]);
+  }, [hasNumbers, radial, spec, rows, donutSummary, selectedView, categoryColors]);
 
   const view = selectedView ?? spec.type;
   const cartesianKind = view === 'line' || view === 'area' ? view : 'bar';
@@ -142,6 +146,10 @@ export function ChartRenderer({
   const chartKind = pie ? selectedView === 'pie' ? 'pie' : 'donut' : horizontal ? 'horizontal-bar' : cartesianKind;
   const pieSlices = pie?.slices.filter(({ id }) => donutVisibility.isVisible(id));
   const canShowCartesian = series.length > 0 && hasNumericData(cartesian.data, series);
+  const barColors = chartKind !== 'pie' && chartKind !== 'donut' && cartesianKind === 'bar'
+    && categoryColors && series.length === 1
+    ? cartesian.data.map((row, index) => categoryColors.get(row[DISPLAY_CATEGORY_KEY]) ?? getSeriesColor(index))
+    : undefined;
   const exportSeries = pie ? spec.series.slice(0, 1) : series;
   const exportRows = pieSlices
     ? pieSlices.map(({ name, value }) => [name, value])
@@ -151,7 +159,7 @@ export function ChartRenderer({
 
   return (
     <div className={styles.root} ref={chartRef}>
-      <header className={styles.header}>
+      {(showHeader || !hideActions) && <header className={styles.header}>
         <div className={styles.headerRow}>
           {showHeader && (
             <div className={styles.titles}>
@@ -159,23 +167,24 @@ export function ChartRenderer({
               {spec.subtitle && <p className={styles.subtitle}>{spec.subtitle}</p>}
             </div>
           )}
-          <div className={styles.actions} data-png-exclude="">
+          {!hideActions && <div className={styles.actions} data-png-exclude="">
             {(exportRows.length > 0 || chartViews.length > 1) && (
               <ChartExportMenu
                 target={chartRef}
                 title={spec.title}
                 chartKind={chartKind}
-                colors={pieSlices?.map(({ color }) => color) ?? series.map(({ styleIndex }) => getSeriesColor(styleIndex))}
+                colorByCategory={Boolean(barColors)}
+                colors={pieSlices?.map(({ color }) => color) ?? barColors ?? series.map(({ styleIndex }) => getSeriesColor(styleIndex))}
                 columns={['Категория', ...exportSeries.map(({ label }) => label)]}
                 rows={exportRows}
                 chartViews={chartViews}
                 onChartViewChange={onChartViewChange ?? setLocalView}
               />
             )}
-          </div>
+          </div>}
         </div>
         {showHeader && statusNote && <p className={styles.note}>{statusNote}</p>}
-      </header>
+      </header>}
 
       {pie ? (
         <DonutChart
@@ -200,6 +209,7 @@ export function ChartRenderer({
           horizontal={horizontal}
           data={cartesian.data}
           series={series}
+          categoryColors={barColors}
           labelMap={cartesian.labelMap}
           hasNegative={cartesian.hasNegative}
           hasPositive={cartesian.hasPositive}
