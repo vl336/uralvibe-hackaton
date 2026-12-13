@@ -21,10 +21,12 @@ export function RolePermissions({ role, available, onSave }: Props) {
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
   const permissions = draft ?? role.permissions;
+  const dirty = permissions.length !== role.permissions.length
+    || permissions.some(permission => !role.permissions.includes(permission));
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!draft || saving) return;
+    if (!dirty || saving) return;
     setSaving(true);
     setError('');
     setStatus('');
@@ -57,7 +59,7 @@ export function RolePermissions({ role, available, onSave }: Props) {
             {labels.get(permission) ?? permission}
           </label>
         ))}
-        <Button type="submit" variant="secondary" size="compact" disabled={!draft}>Сохранить разрешения</Button>
+        <Button type="submit" variant="secondary" size="compact" disabled={!dirty}>Сохранить разрешения</Button>
       </fieldset>
       {status && <p role="status">{status}</p>}
       {error && <p role="alert">{error}</p>}

@@ -2,7 +2,7 @@ import { createContext } from 'react';
 import type { User } from '@/entities/user';
 import type { LoginPayload, RegisterPayload } from '../api/auth-api';
 
-export type AuthStatus = 'loading' | 'authenticated' | 'unauthenticated';
+export type AuthStatus = 'loading' | 'authenticated' | 'unauthenticated' | 'signed-out';
 
 export type AuthContextValue = {
   status: AuthStatus;

@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { getUserInitials, getUserRoleLabel } from '@/entities/user';
-import type { AccessAssignment, AccessRole, AdminUser } from '@/features/access-admin';
+import type { AccessAssignment, AccessRole, AdminUser, Organization } from '@/features/access-admin';
 import { Button } from '@/shared/ui/button/Button';
 import { Select } from '@/shared/ui/select/Select';
 import { TextField } from '@/shared/ui/text-field/TextField';
@@ -10,6 +10,7 @@ import styles from './AccessEditor.module.css';
 
 type Props = {
   user: AdminUser;
+  organizations: Organization[];
   roles: AccessRole[];
   saving: boolean;
   onSave: (assignment: AccessAssignment) => Promise<void>;
@@ -22,7 +23,8 @@ function readScope(user: AdminUser) {
   }));
 }
 
-export function AccessEditor({ user, roles, saving, onSave }: Props) {
+export function AccessEditor({ user, organizations, roles, saving, onSave }: Props) {
+  const [filter, setFilter] = useState('');
   const [scopeRows, setScopeRows] = useState(() => readScope(user));
   const [roleCode, setRoleCode] = useState(user.roleCode);
   const [allOrganizations, setAllOrganizations] = useState(user.allOrganizations || (
@@ -46,12 +48,11 @@ export function AccessEditor({ user, roles, saving, onSave }: Props) {
       organizationUnitId: Number(id), includeChildren,
     })) : [];
     if (scopedRole && !fullScope && (
-      scopes.length === 0
-      || scopes.some(({ organizationUnitId }) => !Number.isInteger(organizationUnitId)
-        || organizationUnitId < 1 || organizationUnitId > 2147483647)
+      (roleCode === 'HR' && scopes.length === 0)
+      || scopes.some(({ organizationUnitId }) => !organizations.some(unit => unit.id === organizationUnitId))
       || new Set(scopes.map(({ organizationUnitId }) => organizationUnitId)).size !== scopes.length
     )) {
-      setError('Укажите уникальные положительные ID подразделений.');
+      setError('Выберите действующие подразделения без повторов.');
       return;
     }
 
@@ -103,14 +104,25 @@ export function AccessEditor({ user, roles, saving, onSave }: Props) {
             )}
             {!fullScope && (
               <>
+                {scopeRows.length > 0 && <TextField compact type="search" label="Поиск подразделений"
+                  value={filter} onChange={event => setFilter(event.currentTarget.value)} />}
+                {roleCode === 'MANAGER' && !scopeRows.length && <p>Без подразделений аналитика будет недоступна.</p>}
                 {scopeRows.map((row, index) => (
                   <div className={styles.scopeRow} key={index}>
-                    <TextField compact type="number" min={1} max={2147483647} step={1} required
-                      label={`ID подразделения ${index + 1}`} value={row.id}
+                    <Select required label={`Подразделение ${index + 1}`} value={row.id}
                       onChange={(event) => {
                         const id = event.currentTarget.value;
                         edit(() => setScopeRows(scopeRows.map((item, position) => position === index ? { ...item, id } : item)));
-                      }} />
+                      }}>
+                      <option value="">Выберите подразделение</option>
+                      {row.id && !organizations.some(unit => String(unit.id) === row.id) && (
+                        <option disabled value={row.id}>Недействующее подразделение №{row.id}</option>
+                      )}
+                      {organizations.filter(unit => String(unit.id) === row.id
+                        || unit.path.toLowerCase().includes(filter.trim().toLowerCase())).map(unit => (
+                        <option value={unit.id} key={unit.id}>{unit.path}</option>
+                      ))}
+                    </Select>
                     <label className={styles.children}><input type="checkbox" checked={row.includeChildren}
                       onChange={(event) => {
                         const includeChildren = event.currentTarget.checked;

@@ -424,6 +424,17 @@ public sealed partial class ChatsAndReportsEndToEndTests : IAsyncLifetime
             });
         Assert.Equal(HttpStatusCode.BadRequest, unknownRoleResponse.StatusCode);
 
+        var organizations = await adminClient.GetFromJsonAsync<JsonElement>("/api/admin/organizations");
+        Assert.Contains(organizations.EnumerateArray(), item =>
+            item.GetProperty("id").GetInt32() == 101 && item.GetProperty("name").GetString() == "Дивизион «Урал»");
+
+        using var invalidUnit = await adminClient.PutAsJsonAsync($"/api/admin/users/{userBId}/roles", new
+        {
+            roleCode = "MANAGER", allOrganizations = false,
+            organizationScopes = new[] { new { organizationUnitId = 999999, includeChildren = true } }
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, invalidUnit.StatusCode);
+
         using var assignHrResponse = await adminClient.PutAsJsonAsync(
             $"/api/admin/users/{userBId}/roles",
             new
@@ -464,6 +475,16 @@ public sealed partial class ChatsAndReportsEndToEndTests : IAsyncLifetime
         {
             Assert.Equal("HR", currentUserJson.RootElement.GetProperty("role").GetString());
         }
+
+        using var clearManager = await adminClient.PutAsJsonAsync($"/api/admin/users/{userBId}/roles", new
+        {
+            roleCode = "MANAGER", allOrganizations = false, organizationScopes = Array.Empty<object>()
+        });
+        Assert.Equal(HttpStatusCode.NoContent, clearManager.StatusCode);
+        var cleared = await participantClient.GetFromJsonAsync<CurrentUserAccessResponse>("/api/users/me/access");
+        Assert.NotNull(cleared);
+        Assert.False(cleared.AllOrganizations);
+        Assert.Empty(cleared.OrganizationScopes);
 
         using var assignMemberResponse = await adminClient.PutAsJsonAsync(
             $"/api/admin/users/{userBId}/roles",

@@ -29,7 +29,7 @@ internal sealed class AccessRepository(HrAssistantDbContext dbContext) : IAccess
                 user.Email,
                 user.Name,
                 user.Role,
-                userScope?.AllOrganizations ?? false,
+                userScope?.AllOrganizations ?? user.Role is UserAccount.AdminRole or "HR",
                 ReadScopes(userScope));
         }).ToArray();
     }
@@ -56,7 +56,7 @@ internal sealed class AccessRepository(HrAssistantDbContext dbContext) : IAccess
 
         return access is null
             ? null
-            : new CurrentUserAccess(ReadRole(access.Role), access.Scope?.AllOrganizations ?? false, ReadScopes(access.Scope));
+            : new CurrentUserAccess(ReadRole(access.Role), access.Scope?.AllOrganizations ?? access.Role.Code is UserAccount.AdminRole or "HR", ReadScopes(access.Scope));
     }
 
     private static IReadOnlyList<OrganizationScopeDefinition> ReadScopes(UserRoleScope? scope) =>

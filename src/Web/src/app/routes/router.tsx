@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
-import { Navigate, Route, Routes, useLocation, useParams, useSearchParams } from 'react-router';
+import { Link, Navigate, Route, Routes, useLocation, useParams, useSearchParams } from 'react-router';
+import { canRunAnalytics, getUserRoleLabel } from '@/entities/user';
+import { AppSectionLayout } from '@/widgets/app-section-layout';
 import { useAuth } from '@/features/auth';
 import { ResultExport } from '@/features/export-result';
 import { AccessPage } from '@/pages/access';
@@ -76,6 +78,7 @@ function ProtectedRoute({
   if (status === 'loading') {
     return <SessionLoading />;
   }
+  if (status === 'signed-out') return <Navigate to={loginHref} replace />;
   if (status === 'unauthenticated') {
     const target = `${pathname}${search}${hash}`;
     if (pathname === '/' && !search && !hash) {
@@ -83,6 +86,17 @@ function ProtectedRoute({
     }
     const separator = loginHref.includes('?') ? '&' : '?';
     return <Navigate to={`${loginHref}${separator}returnUrl=${encodeURIComponent(target)}`} replace />;
+  }
+  if (user && ['/', '/reports', '/dialogs', '/workspace'].includes(pathname) && !canRunAnalytics(user)) {
+    const section = pathname === '/reports' ? 'reports' : pathname === '/dialogs' ? 'dialogs' : 'home';
+    const white = new URLSearchParams(search).get('theme') === 'white';
+    return <AppSectionLayout section={section} breadcrumb="Аналитика" white={white} role={getUserRoleLabel(user.role)}>
+      <section role="status">
+        <h1>Аналитика недоступна</h1>
+        <p>Попросите администратора проверить разрешение на аналитику и назначенные подразделения.</p>
+        <Link to={white ? '/settings?theme=white' : '/settings'}>Мои права доступа</Link>
+      </section>
+    </AppSectionLayout>;
   }
   if (adminOnly && user?.role !== 'ADMIN') {
     return <Navigate to={{ pathname: '/settings', search }} replace />;

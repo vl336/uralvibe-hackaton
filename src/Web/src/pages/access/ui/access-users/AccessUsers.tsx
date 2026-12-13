@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { getUserInitials, getUserRoleLabel } from '@/entities/user';
-import type { AccessRole, AdminUser } from '@/features/access-admin';
+import type { AccessRole, AdminUser, Organization } from '@/features/access-admin';
 import { Select } from '@/shared/ui/select/Select';
 import { TextField } from '@/shared/ui/text-field/TextField';
 import usersPaper from '../../assets/users-paper.png';
@@ -9,22 +9,24 @@ import styles from './AccessUsers.module.css';
 
 type Props = {
   users: AdminUser[];
+  organizations: Organization[];
   roles: AccessRole[];
   selectedId: string | undefined;
   disabled: boolean;
   onSelect: (id: string) => void;
 };
 
-function scopeLabel(user: AdminUser) {
-  if (user.allOrganizations || (user.roleCode === 'HR' && user.organizationScopes.length === 0)) {
+function scopeLabel(user: AdminUser, names: Map<number, string>) {
+  if (user.roleCode === 'ADMIN' || user.allOrganizations || (user.roleCode === 'HR' && user.organizationScopes.length === 0)) {
     return 'Все подразделения';
   }
-  return user.organizationScopes.map(({ organizationUnitId }) => `№${organizationUnitId}`).join(', ') || 'Нет доступа';
+  return user.organizationScopes.map(({ organizationUnitId }) => names.get(organizationUnitId) ?? `Недействующее подразделение №${organizationUnitId}`).join(', ') || 'Нет доступа';
 }
 
-export function AccessUsers({ users, roles, selectedId, disabled, onSelect }: Props) {
+export function AccessUsers({ users, organizations, roles, selectedId, disabled, onSelect }: Props) {
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState('');
+  const names = new Map(organizations.map(unit => [unit.id, unit.name]));
   const roleNames = new Map(roles.map(({ code, name }) => [code, getUserRoleLabel(code, name)]));
   const query = search.trim().toLocaleLowerCase('ru');
   const visibleUsers = users.filter(({ name, email, roleCode }) =>
@@ -50,16 +52,16 @@ export function AccessUsers({ users, roles, selectedId, disabled, onSelect }: Pr
           <thead><tr><th>Пользователь</th><th>Роль</th><th>Подразделения</th></tr></thead>
           <tbody>
             {visibleUsers.map((user) => (
-              <tr key={user.id} data-selected={user.id === selectedId || undefined}>
+              <tr key={user.id} onClick={() => !disabled && onSelect(user.id)} data-selected={user.id === selectedId || undefined}>
                 <td>
                   <button type="button" className={styles.user} aria-pressed={user.id === selectedId}
-                    disabled={disabled} onClick={() => onSelect(user.id)}>
+                    disabled={disabled}>
                     <span className={styles.avatar} aria-hidden="true">{getUserInitials(user.name)}</span>
                     <span>{user.name}<small>{user.email}</small></span>
                   </button>
                 </td>
                 <td>{roleNames.get(user.roleCode) ?? getUserRoleLabel(user.roleCode)}</td>
-                <td>{scopeLabel(user)}</td>
+                <td>{scopeLabel(user, names)}</td>
               </tr>
             ))}
           </tbody>

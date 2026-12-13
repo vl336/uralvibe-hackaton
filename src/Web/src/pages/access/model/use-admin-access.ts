@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import {
   getAccessRoles,
   getAdminUsers,
+  getOrganizations,
+  type Organization,
   replaceRolePermissions,
   replaceUserRole,
   type AccessAssignment,
@@ -13,7 +15,7 @@ import { useAuth } from '@/features/auth';
 
 export function useAdminAccess() {
   const { getAccessToken } = useAuth();
-  const [data, setData] = useState<(AccessRolesCatalog & { users: AdminUser[] }) | null>(null);
+  const [data, setData] = useState<(AccessRolesCatalog & { users: AdminUser[]; organizations: Organization[] }) | null>(null);
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
 
@@ -25,8 +27,10 @@ export function useAdminAccess() {
         const token = await getAccessToken();
         if (signal.aborted) return;
         if (!token) throw new Error('Сессия истекла. Выполните вход повторно.');
-        const [users, catalog] = await Promise.all([getAdminUsers(token, signal), getAccessRoles(token, signal)]);
-        if (!signal.aborted) setData({ users, ...catalog });
+        const [users, catalog, organizations] = await Promise.all([
+          getAdminUsers(token, signal), getAccessRoles(token, signal), getOrganizations(token, signal),
+        ]);
+        if (!signal.aborted) setData({ users, organizations, ...catalog });
       } catch {
         if (!signal.aborted) setError('Не удалось загрузить пользователей и роли.');
       }
