@@ -18,7 +18,8 @@ export function ChatComposer({ white, disabled = false, isStreaming, onSend, onC
   const [text, setText] = useState('');
   const { getAccessToken } = useAuth();
   const dictation = useVoiceDictation(
-    (phrase) => setText((draft) => (draft.trim() ? `${draft.trimEnd()} ${phrase}` : phrase)),
+    text,
+    setText,
     getAccessToken,
   );
 

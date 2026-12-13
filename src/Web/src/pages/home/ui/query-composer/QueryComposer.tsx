@@ -15,7 +15,8 @@ export function QueryComposer({ onSubmit }: QueryComposerProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const { getAccessToken } = useAuth();
   const dictation = useVoiceDictation(
-    (phrase) => setText((draft) => (draft.trim() ? `${draft.trimEnd()} ${phrase}` : phrase)),
+    text,
+    setText,
     getAccessToken,
   );
 

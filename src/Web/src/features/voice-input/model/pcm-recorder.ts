@@ -6,9 +6,97 @@ export type PcmRecording = {
   abort: () => void;
 };
 
+export type PcmStreamingSession = {
+  stop: () => Promise<void>;
+  abort: () => void;
+};
+
 type AudioWindow = Window & {
   webkitAudioContext?: typeof AudioContext;
 };
+
+export async function startPcmStreaming(
+  onChunk: (pcm16Buffer: ArrayBuffer) => void,
+): Promise<PcmStreamingSession> {
+  if (!navigator.mediaDevices?.getUserMedia) {
+    throw new Error('Браузер не поддерживает запись с микрофона.');
+  }
+
+  const AudioCtx = window.AudioContext ?? (window as AudioWindow).webkitAudioContext;
+  if (!AudioCtx) {
+    throw new Error('Браузер не поддерживает обработку звука.');
+  }
+
+  const stream = await navigator.mediaDevices.getUserMedia({
+    audio: {
+      channelCount: 1,
+      echoCancellation: true,
+      noiseSuppression: true,
+    },
+  });
+
+  let context: AudioContext | null = null;
+  let source: MediaStreamAudioSourceNode | null = null;
+  let processor: ScriptProcessorNode | null = null;
+  let sink: GainNode | null = null;
+  let closed = false;
+
+  async function cleanup() {
+    if (closed) return;
+    closed = true;
+    if (processor) {
+      processor.onaudioprocess = null;
+      processor.disconnect();
+    }
+    source?.disconnect();
+    sink?.disconnect();
+    for (const track of stream.getTracks()) {
+      track.stop();
+    }
+    if (context && context.state !== 'closed') {
+      await context.close().catch(() => undefined);
+    }
+  }
+
+  try {
+    context = new AudioCtx();
+    if (context.state === 'suspended') {
+      await context.resume();
+    }
+
+    const sourceRate = context.sampleRate;
+    source = context.createMediaStreamSource(stream);
+    processor = context.createScriptProcessor(BUFFER_SIZE, 1, 1);
+    sink = context.createGain();
+    sink.gain.value = 0;
+
+    processor.onaudioprocess = (event) => {
+      if (closed) return;
+      const channelData = event.inputBuffer.getChannelData(0);
+      const resampled = resample(channelData, sourceRate, TARGET_SAMPLE_RATE);
+      const pcm = encodeLinear16(resampled);
+      if (pcm.byteLength > 0) {
+        onChunk(pcm.buffer as ArrayBuffer);
+      }
+    };
+
+    source.connect(processor);
+    processor.connect(sink);
+    sink.connect(context.destination);
+  } catch (err) {
+    await cleanup();
+    throw err;
+  }
+
+  return {
+    async stop() {
+      await cleanup();
+    },
+    abort() {
+      void cleanup();
+    },
+  };
+}
 
 export async function startPcmRecording(): Promise<PcmRecording> {
   if (!navigator.mediaDevices?.getUserMedia) {
