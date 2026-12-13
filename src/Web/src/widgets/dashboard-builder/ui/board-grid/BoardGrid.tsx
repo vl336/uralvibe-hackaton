@@ -84,8 +84,10 @@ export function BoardGrid({ widgets, sources, dragging, editing, onChange }: Pro
             <rect x="4" y="5" width="23" height="16" rx="3"/><rect x="32" y="5" width="12" height="16" rx="3"/>
             <rect x="4" y="26" width="12" height="16" rx="3"/><path d="M32 26v16M24 34h16"/>
           </svg>
-          <strong>Добавьте первый виджет</strong>
-          <span>Перетащите его из диалога или нажмите на миниатюру</span>
+          <strong>{editing && sources.length ? 'Добавьте первый виджет' : 'На дашборде пока нет виджетов'}</strong>
+          {editing && <span>{sources.length
+            ? 'Перетащите виджет из диалога или нажмите на миниатюру'
+            : 'Попросите агента построить график, показать таблицу или рассчитать показатель.'}</span>}
         </div>}
         {mounted && Boolean(widgets.length) && (stacked
           ? <div className={styles.stack}>

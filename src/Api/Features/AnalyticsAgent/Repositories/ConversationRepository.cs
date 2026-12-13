@@ -26,6 +26,15 @@ internal sealed class ConversationRepository(
             && (includeDeleted || c.DeletedAt == null)
             && !c.Entries.Any(e => e.Result.AccessScope != scopeKey || e.Result.OwnerId != currentUser.UserId));
 
+    public async Task<string?> FindAnswerAsync(Guid conversationId, string resultId, CancellationToken cancellationToken)
+    {
+        var scopeKey = await access.RequireScopeKeyAsync(cancellationToken);
+        return await Owned(scopeKey).Where(c => c.Id == conversationId)
+            .SelectMany(c => c.Entries).Where(e => e.ResultId == resultId && !e.NeedsClarification)
+            .Select(e => e.Answer)
+            .SingleOrDefaultAsync(cancellationToken);
+    }
+
     public async Task<ReportConversation?> FindAsync(Guid conversationId, string resultId, CancellationToken cancellationToken)
     {
         var scopeKey = await access.RequireScopeKeyAsync(cancellationToken);

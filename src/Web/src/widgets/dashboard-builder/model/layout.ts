@@ -9,7 +9,7 @@ export const gap = 12;
 
 export function dimensions(kind: DashboardSource['kind']) {
   if (kind === 'kpi') return { w: 3, h: 2 };
-  return { w: 6, h: kind === 'text' ? 2 : 4 };
+  return { w: 6, h: 4 };
 }
 
 export function intersects(a: Box, b: Box) {

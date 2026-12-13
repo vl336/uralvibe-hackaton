@@ -6,8 +6,8 @@ using HrAssistant.Api.Features.Common.Interfaces;
 using HrAssistant.Data.Contexts;
 using HrAssistant.Data.Entities;
 using HrAssistant.Features.Common.Contracts;
+using HrAssistant.Features.Reports.Contracts;
 using HrAssistant.Features.Reports.Exceptions;
-using HrAssistant.Features.Reports.Models;
 using HrAssistant.Features.Reports.Services;
 using HrAssistant.Features.Reports.Validation;
 using Microsoft.EntityFrameworkCore;
@@ -28,7 +28,13 @@ internal sealed class ReportRepository(
 
     public async Task<Report> CreateAsync(string title, CancellationToken cancellationToken)
     {
-        var now = DateTimeOffset.UtcNow;
+        var report = await AddAsync(title, DateTimeOffset.UtcNow, cancellationToken);
+        await db.SaveChangesAsync(cancellationToken);
+        return report;
+    }
+
+    public async Task<Report> AddAsync(string title, DateTimeOffset now, CancellationToken cancellationToken)
+    {
         var report = new Report
         {
             Id = $"rpt_{Guid.NewGuid():N}",
@@ -40,7 +46,6 @@ internal sealed class ReportRepository(
             UpdatedAt = now
         };
         db.Reports.Add(report);
-        await db.SaveChangesAsync(cancellationToken);
         return report;
     }
 
@@ -87,11 +92,46 @@ internal sealed class ReportRepository(
                 cancellationToken);
     }
 
-    public async Task SaveAsync(Report report, DateTimeOffset updatedAt, CancellationToken cancellationToken)
+    public async Task<Report?> FindForDashboardAsync(
+        Guid conversationId, string? reportId, string[] resultIds, CancellationToken cancellationToken)
+    {
+        var scopeKey = await access.RequireScopeKeyAsync(cancellationToken);
+        var reports = db.Reports.Where(report => report.OwnerId == currentUser.UserId
+            && report.AccessScope == scopeKey && report.ConversationId == conversationId && report.ResultId != null);
+        if (reportId is not null)
+        {
+            return await reports.SingleOrDefaultAsync(report => report.Id == reportId, cancellationToken);
+        }
+
+        return await reports.Where(report => report.Status == "saved" || resultIds.Contains(report.ResultId))
+            .OrderByDescending(report => report.Status == "saved")
+            .ThenByDescending(report => report.CreatedAt)
+            .FirstOrDefaultAsync(cancellationToken);
+    }
+
+    public async Task ApplyDraftViewAsync(Report report, ReportViewConfig config, CancellationToken cancellationToken)
+    {
+        if (config.ChartOrder is not null || config.FullWidthChartIds is not null || config.ChartViews is not null)
+        {
+            var snapshot = await db.ReportSnapshots.AsNoTracking().Where(item => item.ReportId == report.Id)
+                .OrderByDescending(item => item.SnapshotNo)
+                .FirstOrDefaultAsync(cancellationToken);
+            ChartLayoutValidator.Validate(config, snapshot);
+        }
+
+        ApplyReportOverrides(report, null, config.DefaultTab, config);
+    }
+
+    public static void MarkSaved(Report report, DateTimeOffset updatedAt)
     {
         report.Status = "saved";
         report.Version++;
         report.UpdatedAt = updatedAt;
+    }
+
+    public async Task SaveAsync(Report report, DateTimeOffset updatedAt, CancellationToken cancellationToken)
+    {
+        MarkSaved(report, updatedAt);
         try
         {
             await db.SaveChangesAsync(cancellationToken);

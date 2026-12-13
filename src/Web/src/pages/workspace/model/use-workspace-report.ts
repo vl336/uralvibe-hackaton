@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { saveDashboard, type DashboardDraft } from '@/entities/dashboard';
 import {
   createReport,
   createReportShareLink,
@@ -194,6 +195,27 @@ export function useWorkspaceReport({ onLoaded, onReportIdChanged, onNotice }: Op
     [getAccessToken, isSaving, isUpdatingFavorite, onNotice, onReportIdChanged, report, selectReport],
   );
 
+  async function saveDashboardWithReport(
+    draft: DashboardDraft, token: string, id: string | undefined, version: number | undefined, viewConfig: ReportViewConfig,
+  ) {
+    const { signal } = session.current;
+    const currentId = report?.id ?? null;
+    const reportViewConfig = report?.status === 'draft' ? viewConfig : undefined;
+    const request = { ...draft, reportId: report?.id, reportVersion: report?.version, reportViewConfig };
+    const board = await saveDashboard(request, token, id, version);
+    if (signal.aborted || loadedReportIdRef.current !== currentId) return board;
+
+    if (report && reportViewConfig && board.reportId === report.id && board.reportVersion !== undefined) {
+      selectReport({
+        ...report, status: 'saved', version: board.reportVersion, viewConfig: reportViewConfig,
+        defaultTab: reportViewConfig.defaultTab, viewMode: reportViewConfig.defaultTab,
+      });
+    }
+    if (board.reportId) onReportIdChanged?.(board.reportId);
+    onNotice(board.reportId && report?.status !== 'saved' ? 'Дашборд и отчёт сохранены.' : 'Дашборд сохранён.');
+    return board;
+  }
+
   const renameReport = useCallback(
     async (newTitle: string): Promise<boolean> => {
       const trimmedTitle = newTitle.trim();
@@ -269,6 +291,7 @@ export function useWorkspaceReport({ onLoaded, onReportIdChanged, onNotice }: Op
     fetchReportPreview,
     clearReport,
     saveReport,
+    saveDashboardWithReport,
     renameReport,
     refreshCurrentReport,
     createShareLink: () => (report?.id ? createShareLinkForReport(report.id) : Promise.resolve(null)),

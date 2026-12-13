@@ -11,11 +11,13 @@ export type BoardOptions = {
   conversationId?: string;
   share: string | null;
   white: boolean;
+  persist?: typeof saveDashboard;
   onSaved: (board: Dashboard) => void;
   onRemoved: (id: string) => void;
 };
 
-export function useDashboard({ id, conversationId: conversation, share, white, onSaved, onRemoved }: BoardOptions) {
+export function useDashboard(options: BoardOptions) {
+  const { id, conversationId: conversation, share, white, persist, onSaved, onRemoved } = options;
   const { getAccessToken } = useAuth();
   const [saved, setSaved] = useState<Dashboard>();
   const [library, setLibrary] = useState<DashboardSource[]>([]);
@@ -28,15 +30,17 @@ export function useDashboard({ id, conversationId: conversation, share, white, o
   const [pending, setPending] = useState<'refresh' | 'action'>();
   const [refreshedAt, setRefreshedAt] = useState<string>();
   const locked = useRef(false);
+  const mounted = useRef(false);
   const [notice, setNotice] = useState('');
   const [link, setLink] = useState('');
   const [history, setHistory] = useState<DashboardWidget[][]>([]);
   const conversationId = saved?.conversationId ?? conversation;
   const dirty = saved ? title !== saved.title || widgets !== saved.widgets : widgets.length > 0;
-  const sources = useMemo(() => {
+  const { sources, previews } = useMemo(() => {
     const all = new Map(library.map(item => [item.id, item]));
     saved?.sources.forEach(item => all.set(item.id, item));
-    return [...all.values()];
+    const previews = library.map(item => all.get(item.id) ?? item);
+    return { sources: [...all.values()], previews };
   }, [library, saved]);
 
   function reset(board: Dashboard) {
@@ -48,6 +52,7 @@ export function useDashboard({ id, conversationId: conversation, share, white, o
   }
 
   useEffect(() => {
+    mounted.current = true;
     const controller = new AbortController();
     const { signal } = controller;
     async function init() {
@@ -69,7 +74,10 @@ export function useDashboard({ id, conversationId: conversation, share, white, o
     void init().catch(err => {
       if (!signal.aborted) setError(err instanceof ApiError ? err.message : 'Не удалось открыть дашборд.');
     }).finally(() => { if (!signal.aborted) setLoading(false); });
-    return () => controller.abort();
+    return () => {
+      mounted.current = false;
+      controller.abort();
+    };
   }, [conversation, id, share, getAccessToken]);
 
   useEffect(() => {
@@ -94,7 +102,7 @@ export function useDashboard({ id, conversationId: conversation, share, white, o
     setNotice('');
     try {
       const token = await getAccessToken();
-      if (!token) return false;
+      if (!token || !mounted.current) return false;
       await task(token);
       return true;
     } catch (err) {
@@ -109,11 +117,12 @@ export function useDashboard({ id, conversationId: conversation, share, white, o
 
   const save = () => perform(async token => {
     if (!conversationId) return;
-    const board = await saveDashboard({ title: title.trim(), conversationId, widgets }, token, saved?.id, saved?.version);
+    const saveBoard = persist ?? saveDashboard;
+    const board = await saveBoard({ title: title.trim(), conversationId, widgets }, token, saved?.id, saved?.version);
     reset(board);
     setRefreshedAt(undefined);
     onSaved(board);
-    setNotice('Дашборд сохранён.');
+    if (!persist) setNotice('Дашборд сохранён.');
   });
 
   const remove = () => {
@@ -171,7 +180,7 @@ export function useDashboard({ id, conversationId: conversation, share, white, o
   }
 
   return {
-    saved, conversationId, title, setTitle, widgets, sources, library, editing, notice, setNotice,
+    saved, conversationId, title, setTitle, widgets, sources, library: previews, editing, notice, setNotice,
     dirty, loading, error, save, edit, refresh, link, setLink, openLink, revoke, change, reload, remove,
     busy: Boolean(pending), refreshing: pending === 'refresh', refreshedAt,
     unavailable, canUndo: Boolean(history.length), undo, cancel: () => saved && reset(saved),

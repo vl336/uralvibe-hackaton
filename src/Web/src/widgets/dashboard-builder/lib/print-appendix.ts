@@ -3,7 +3,7 @@ import { maxPrintPages, printColumnGroups } from './print-layout.ts';
 
 const rowsPerPage = 20;
 
-export type Overflow = { sheets: number; visibleRows: number };
+export type Overflow = { visibleRows: number };
 export type Appendix = {
   source: DashboardSource;
   title: string;
@@ -30,12 +30,11 @@ export function planAppendices(
 
   for (const widget of grid.flat()) {
     const source = sources.get(widget.sourceId);
-    const extra = overflow.get(widget.id);
-    if (!source || !extra || items.has(source.id)) continue;
-    const groups = printColumnGroups(tableColumns(source));
-    const totalPages = groups.length
-      ? groups.length * Math.ceil((source.rows?.length ?? 0) / rowsPerPage)
-      : extra.sheets;
+    if (!source || !overflow.has(widget.id) || items.has(source.id)) continue;
+    const groups = source.kind === 'kpi' ? [] : printColumnGroups(tableColumns(source));
+    const totalPages = source.kind === 'kpi'
+      ? 1
+      : groups.length * Math.ceil((source.rows?.length ?? 0) / rowsPerPage);
     items.set(source.id, { source, title: widget.title || source.title, groups, totalPages, pages: 0 });
   }
 
@@ -64,7 +63,6 @@ export function tableSlice(item: Appendix, page: number) {
 export function appendixNote(item: Appendix) {
   if (!item.pages) return '';
   const count = item.source.rows?.length ?? 0;
-  if (!item.groups.length) return item.pages < item.totalPages ? 'Продолжение на дашборде' : 'Подробнее в приложении';
   if (item.pages < item.totalPages) {
     const printed = Math.min(Math.ceil(item.pages / item.groups.length) * rowsPerPage, count);
     if (printed === count) return 'Часть столбцов в приложении';

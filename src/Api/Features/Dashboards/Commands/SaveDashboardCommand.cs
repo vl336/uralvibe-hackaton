@@ -6,13 +6,18 @@ using HrAssistant.Features.Dashboards.DTOs.Responses;
 using HrAssistant.Features.Dashboards.Helpers;
 using HrAssistant.Features.Dashboards.Models;
 using HrAssistant.Features.Dashboards.Repositories;
+using HrAssistant.Features.Dashboards.Validation;
+using HrAssistant.Features.Reports.Contracts;
 using MediatR;
 
 namespace HrAssistant.Features.Dashboards.Commands;
 
 internal sealed record SaveDashboardCommand(string? Id, SaveDashboardRequest Request) : IRequest<DashboardResponse>;
 
-internal sealed class SaveDashboardHandler(DashboardRepository repository, IDashboardSourceReader reader)
+internal sealed class SaveDashboardHandler(
+    DashboardRepository repository,
+    IDashboardSourceReader reader,
+    IDashboardReportWriter reports)
     : IRequestHandler<SaveDashboardCommand, DashboardResponse>
 {
     public async Task<DashboardResponse> Handle(SaveDashboardCommand command, CancellationToken cancellationToken)
@@ -24,14 +29,17 @@ internal sealed class SaveDashboardHandler(DashboardRepository repository, IDash
             : await GetCurrentAsync(command.Id, request, cancellationToken);
         var board = entry.Board;
         var widgets = request.Widgets.Select(item => item with { Title = item.Title.Trim() }).ToArray();
-        var sourceIds = widgets.Select(item => item.SourceId).Distinct(StringComparer.Ordinal).ToArray();
-        var sources = await SelectSourcesAsync(entry, sourceIds, cancellationToken);
+        var sources = await SelectSourcesAsync(entry, widgets, cancellationToken);
+
+        var report = await reports.PrepareAsync(
+            board.ConversationId, sources.Select(source => source.ResultId).Distinct().ToArray(),
+            title, request.ReportId, request.ReportVersion, request.ReportViewConfig, cancellationToken);
 
         board.Title = title;
         board.WidgetsJson = JsonSerializer.Serialize(widgets, JsonSerializerOptions.Web);
         board.SourcesJson = JsonSerializer.Serialize(sources, JsonSerializerOptions.Web);
         await repository.SaveAsync(board, cancellationToken);
-        return entry.ToResponse(widgets, sources);
+        return entry.ToResponse(widgets, sources) with { ReportId = report.Id, ReportVersion = report.Version };
     }
 
     private async Task<DashboardEntry> GetCurrentAsync(
@@ -52,9 +60,10 @@ internal sealed class SaveDashboardHandler(DashboardRepository repository, IDash
     }
 
     private async Task<DashboardSource[]> SelectSourcesAsync(
-        DashboardEntry entry, string[] sourceIds, CancellationToken cancellationToken)
+        DashboardEntry entry, IReadOnlyList<DashboardWidget> widgets, CancellationToken cancellationToken)
     {
         // При переносе и растягивании виджета сохраняем последнее обновление его данных.
+        var sourceIds = widgets.Select(item => item.SourceId).Distinct(StringComparer.Ordinal).ToArray();
         var selected = entry.Board.ReadSources().ToDictionary(item => item.Id, StringComparer.Ordinal);
         var added = sourceIds.Where(id => !selected.ContainsKey(id)).ToArray();
         if (added.Length > 0)
@@ -66,6 +75,7 @@ internal sealed class SaveDashboardHandler(DashboardRepository repository, IDash
             }
         }
 
+        SaveDashboardCommandValidator.ValidateChartSources(widgets, selected);
         return sourceIds.Select(id => selected[id]).ToArray();
     }
 }

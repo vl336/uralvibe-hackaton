@@ -1,9 +1,8 @@
 import { useDndContext } from '@dnd-kit/core';
 import { useSortable } from '@dnd-kit/sortable';
-import type { AnalyticsChart } from '@/entities/analytics';
+import { isGradeCategory, type AnalyticsChart } from '@/entities/analytics';
 import { ChartRenderer, type ChartView } from '@/shared/ui/charts';
 import type { ChartSlot } from '../../model/chart-layout';
-import { isGradeCategory } from '../../model/report-charts';
 import { ChartResizeHandle } from '../chart-resize-handle/ChartResizeHandle';
 import styles from './ReportChartCard.module.css';
 

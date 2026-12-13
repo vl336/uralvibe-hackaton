@@ -1,6 +1,6 @@
 import { memo } from 'react';
 import { Area, AreaChart, Bar, BarChart, Cell, Line, LineChart, Pie, PieChart, YAxis } from 'recharts';
-import { formatCell, type DashboardSource } from '@/entities/dashboard';
+import { formatCell, formatKpi, type DashboardSource } from '@/entities/dashboard';
 import styles from './SourcePreview.module.css';
 
 function color(i: number) {
@@ -38,8 +38,7 @@ function Chart({ source }: { source: DashboardSource }) {
 export const SourcePreview = memo(function SourcePreview({ source }: { source: DashboardSource }) {
   return <span className={styles.preview} aria-hidden="true" inert>
     {source.kind === 'chart' && <Chart source={source} />}
-    {source.kind === 'text' && <span className={styles.text}>{source.text?.replace(/[*#_`]/g, '')}</span>}
-    {source.kind === 'kpi' && <strong>{source.value} {source.unit}</strong>}
+    {source.kind === 'kpi' && <strong>{formatKpi(source.value)} {source.unit}</strong>}
     {source.kind === 'table' && <span className={styles.rows}>
       {(source.rows ?? []).slice(0, 3).map((row, i) => (
         <span key={i}>{source.columns?.slice(0, 2).map(key => <span key={key}>{formatCell(row[key])}</span>)}</span>

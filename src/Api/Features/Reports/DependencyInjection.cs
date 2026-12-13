@@ -12,6 +12,7 @@ internal static class DependencyInjection
         services.AddScoped<IReportAccessPolicy, ReportAccessPolicy>();
         services.AddScoped<ReportShareLinkService>();
         services.AddScoped<IReportDraftCreator, ReportDraftService>();
+        services.AddScoped<IDashboardReportWriter, DashboardReportWriter>();
         services.AddScoped<ReportCatalogRepository>();
         return services.AddScoped<ReportRepository>();
     }

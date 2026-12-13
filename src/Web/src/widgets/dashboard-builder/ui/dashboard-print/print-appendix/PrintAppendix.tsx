@@ -1,4 +1,4 @@
-import { MarkdownText } from '@/shared/ui/markdown-text/MarkdownText';
+import { formatKpi } from '@/entities/dashboard';
 import { tableSlice, type Appendix } from '../../../lib/print-appendix';
 import { PrintTable } from '../print-table/PrintTable';
 import sheet from '../DashboardPrint.module.css';
@@ -18,24 +18,18 @@ export function PrintAppendix({ item }: { item: Appendix }) {
         </header>
         <div className={styles.body}>
           {slice && <PrintTable source={source} slice={slice} />}
-          {source.kind === 'text' && (
-            <div data-print-flow="" style={{ transform: `translateX(-${index * 100}%)` }}>
-              <MarkdownText content={source.text ?? ''} compact />
-            </div>
-          )}
-          {source.kind === 'kpi' && <p>{source.value} {source.unit}</p>}
+          {source.kind === 'kpi' && <p>{formatKpi(source.value)} {source.unit}</p>}
         </div>
-        <footer className={styles.footer}>
+        {slice && <footer className={styles.footer}>
           <span>
-            {slice && <>Строки {slice.offset + 1}–{slice.end} из {slice.total}</>}
-            {slice && groups.length > 1 && <> · Группа столбцов {slice.part + 1} из {groups.length}</>}
-            {!slice && <>Часть {index + 1} из {totalPages}</>}
+            Строки {slice.offset + 1}–{slice.end} из {slice.total}
+            {groups.length > 1 && <> · Группа столбцов {slice.part + 1} из {groups.length}</>}
             {source.truncated && ' · Источник ограничил выборку'}
           </span>
           {limited && <strong>{source.kind === 'table'
             ? 'Таблица сокращена. Все доступные строки можно скачать в CSV на дашборде.'
             : 'Продолжение доступно на дашборде.'}</strong>}
-        </footer>
+        </footer>}
       </section>
     );
   });

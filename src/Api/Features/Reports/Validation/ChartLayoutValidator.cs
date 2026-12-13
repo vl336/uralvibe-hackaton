@@ -1,5 +1,6 @@
+using HrAssistant.Api.Features.Common.Validation;
 using HrAssistant.Data.Entities;
-using HrAssistant.Features.Reports.Models;
+using HrAssistant.Features.Reports.Contracts;
 using HrAssistant.Features.Reports.Services;
 
 namespace HrAssistant.Features.Reports.Validation;
@@ -28,7 +29,7 @@ internal static class ChartLayoutValidator
         {
             IReadOnlyList<string> viewIds = ids.Count == 0 && snapshot is not null ? [snapshot.ReportId] : ids;
             if (views.Keys.Any(id => !viewIds.Contains(id, StringComparer.Ordinal))
-                || views.Values.Any(view => view is not ("bar" or "horizontal-bar" or "line" or "area" or "donut" or "pie")))
+                || views.Values.Any(view => !ChartValidator.IsValidView(view)))
             {
                 throw new ArgumentException("Укажите допустимые типы для графиков текущего результата.");
             }

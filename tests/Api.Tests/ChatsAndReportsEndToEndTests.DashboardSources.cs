@@ -47,9 +47,7 @@ public sealed partial class ChatsAndReportsEndToEndTests
         Assert.Distinct(sources.Select(source => source.Id));
         Assert.Equal(4, sources.Count(source => source.Kind == "chart"));
         Assert.Equal(4, sources.Count(source => source.Kind == "table"));
-        Assert.Equal(2, sources.Count(source => source.Kind == "text"));
-        Assert.All(sources.Where(source => source.Kind == "text"), source =>
-            Assert.Equal("Численность ТМК в январе 2025 года составила 1240 чел.", source.Text));
+        Assert.All(sources, source => Assert.True(source.Kind is "chart" or "table" or "kpi"));
         var original = sources.Where(source => source.ResultId == first.GetProperty("resultId").GetString()).ToArray();
         Assert.Contains(original, source => source.Kind == "kpi" && source.Value == "1240" && source.Unit == "чел.");
         Assert.Contains(original, source => source.Kind == "table" && source.Columns is ["cnt"]);
@@ -65,7 +63,7 @@ public sealed partial class ChatsAndReportsEndToEndTests
     }
 
     [Fact]
-    public async Task DashboardLibrary_SavesTextMarkdownAndMetricsWithoutCharts()
+    public async Task DashboardLibrary_ExcludesTextButKeepsMarkdownTablesAndMetrics()
     {
         await using var app = new TestWebApplicationFactory(sqliteConnection, "Production");
         await using var chartless = app.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
@@ -81,14 +79,15 @@ public sealed partial class ChatsAndReportsEndToEndTests
         Assert.DoesNotContain(sources, source => source.Kind == "chart");
         var before = sources.Where(source => source.ResultId == first.GetProperty("resultId").GetString());
         Assert.All(before, source => Assert.False(source.CanRefresh));
-        Assert.Equal("В производстве больше сотрудников.", Assert.Single(before, s => s.Kind == "text").Text);
+        Assert.Contains("В производстве больше сотрудников.", first.GetProperty("answer").GetString());
+        Assert.DoesNotContain(sources, source => source.Kind == "text");
         var table = Assert.Single(before, s => s.Kind == "table");
         Assert.NotNull(table.Rows);
         Assert.Equal("18", table.Rows[1]["Численность"].GetString());
         var after = sources.Where(source => source.ResultId == second.GetProperty("resultId").GetString());
         Assert.All(after, source => Assert.Equal(source.Kind is "kpi" or "table", source.CanRefresh));
         Assert.Equal("42", Assert.Single(after, s => s.Kind == "kpi").Value);
-        Assert.Equal("В производстве 42 сотрудника.", Assert.Single(after, s => s.Kind == "text").Text);
+        Assert.Equal("В производстве 42 сотрудника.", second.GetProperty("answer").GetString());
         Assert.Single(after, s => s.Kind == "table");
     }
 

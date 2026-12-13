@@ -59,21 +59,6 @@
   color: var(--text-secondary);
 }
 
-.document [data-print-flow] {
-  inline-size: 100%;
-  block-size: 570px;
-  column-count: 1;
-  column-fill: auto;
-  column-gap: 0;
-  overflow-wrap: anywhere;
-}
-
-.document [data-print-flow] > div { display: block; }
-.document [data-print-flow] :is(p, ul, h3) { margin-block-end: 10px; }
-.document [data-print-flow] h3 { break-after: avoid; }
-.document [data-print-flow] table { table-layout: fixed; }
-.document [data-print-flow] tr { break-inside: avoid; }
-
 @page dashboard {
   size: A4 landscape;
   margin: 11mm 12mm 13mm;

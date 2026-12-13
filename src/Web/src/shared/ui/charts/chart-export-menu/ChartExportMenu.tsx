@@ -5,7 +5,7 @@ import type { WorkbookChart } from '@/shared/lib/spreadsheet/workbook-chart';
 import { ActionMenu } from '../../action-menu/ActionMenu';
 import { getSeriesColor } from '../model/chart-format';
 import type { ChartView } from '../model/chart-spec';
-import { chartViewLabels } from '../model/chart-views';
+import { getChartViewMenu } from '../model/chart-views';
 import styles from './ChartExportMenu.module.css';
 
 type Format = 'png' | 'xlsx';
@@ -59,16 +59,7 @@ export function ChartExportMenu({
   target, title, chartKind, hideValueAxis, colorByCategory, colors, columns, rows, chartViews, onChartViewChange,
 }: Props) {
   const [status, setStatus] = useState<'idle' | 'exporting' | 'error'>('idle');
-  const typeMenu = chartViews && chartViews.length > 1 && onChartViewChange ? [{
-    id: 'chart-type',
-    label: 'Тип графика',
-    items: chartViews.map((view) => ({
-      id: view,
-      label: chartViewLabels[view],
-      selected: view === chartKind,
-      onSelect: () => { if (view !== chartKind) onChartViewChange(view); },
-    })),
-  }] : [];
+  const typeMenu = getChartViewMenu(chartViews, chartKind, onChartViewChange);
 
   async function exportChart(format: Format) {
     if (status === 'exporting') return;

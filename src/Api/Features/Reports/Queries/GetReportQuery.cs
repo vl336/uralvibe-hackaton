@@ -1,10 +1,10 @@
 using System.Text.Json;
 using HrAssistant.Api.Features.Common.Contracts;
 using HrAssistant.Data.Entities;
+using HrAssistant.Features.Reports.Contracts;
 using HrAssistant.Features.Reports.DTOs.Responses;
 using HrAssistant.Features.Reports.Exceptions;
 using HrAssistant.Features.Reports.Helpers;
-using HrAssistant.Features.Reports.Models;
 using HrAssistant.Features.Reports.Repositories;
 using HrAssistant.Features.Reports.Services;
 using MediatR;

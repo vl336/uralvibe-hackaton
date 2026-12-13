@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using HrAssistant.Api.Features.Common.Contracts;
 using HrAssistant.Features.Dashboards.Models;
 
@@ -13,7 +14,9 @@ public sealed record DashboardResponse(
     IReadOnlyList<DashboardSource> Sources,
     bool CanEdit,
     bool CanShare,
-    string? ShareToken);
+    string? ShareToken,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ReportId = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] long? ReportVersion = null);
 
 public sealed record DashboardSummary(
     string Id,

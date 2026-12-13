@@ -7,7 +7,7 @@ const ConversationDashboards = lazy(() => import('../conversation-dashboards/Con
 
 type Props = {
   workspace: Pick<ReturnType<typeof useWorkspace>, 'conversationId' | 'messages' | 'dashboardId' | 'dashboardShare'
-    | 'white' | 'loadingHistory' | 'canEdit'>;
+    | 'white' | 'loadingHistory' | 'canEdit' | 'saveDashboard'>;
   active: boolean;
   onDirtyChange: (dirty: boolean) => void;
   onOpenChat?: () => void;
@@ -31,6 +31,7 @@ export function DashboardTab({ workspace, active, onDirtyChange, onOpenChat }: P
 
   return <Suspense fallback={<div className={styles.empty}>Открываем конструктор…</div>}>
     <ConversationDashboards conversationId={conversationId} dashboardId={dashboardId} share={dashboardShare}
+      persist={linked ? undefined : workspace.saveDashboard}
       white={white} resultId={lastAnswer?.resultId} active={active} onDirtyChange={onDirtyChange} />
   </Suspense>;
 }
