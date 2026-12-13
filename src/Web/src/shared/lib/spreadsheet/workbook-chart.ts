@@ -49,20 +49,25 @@ function chartText(size: number, color: string) {
   return `<c:txPr><a:bodyPr/><a:lstStyle/><a:p>${textStyle(size, color, 'Arial')}</a:p></c:txPr>`;
 }
 
-function chartSeriesStyle(chart: WorkbookChart, index: number, pointCount: number) {
-  const { colors, background } = chart.style;
-  if (chart.kind === 'donut') {
+function chartSeriesStyle(kind: WorkbookChart['kind'], style: WorkbookChart['style'], index: number, pointCount: number) {
+  const { colors, background } = style;
+  if (kind === 'donut') {
     return colors.slice(0, pointCount).map((color, point) => `<c:dPt><c:idx val="${point}"/>
       <c:spPr>${solidFill(color)}${stroke(background, 19050)}</c:spPr>
     </c:dPt>`).join('');
   }
   const color = colors[index];
   if (!color) return '';
-  switch (chart.kind) {
-    case 'line':
-      return `<c:spPr>${stroke(color, 23813)}</c:spPr><c:marker><c:symbol val="none"/></c:marker>`;
+  switch (kind) {
+    case 'line': {
+      const marker = pointCount <= 20
+        ? `<c:symbol val="circle"/><c:size val="6"/>
+          <c:spPr>${solidFill(background)}${stroke(color, 19050)}</c:spPr>`
+        : '<c:symbol val="none"/>';
+      return `<c:spPr>${stroke(color, 23813)}</c:spPr><c:marker>${marker}</c:marker>`;
+    }
     case 'area':
-      return `<c:spPr>${solidFill(color, 16000)}${stroke(color, 23813)}</c:spPr>`;
+      return `<c:spPr>${solidFill(color, 16000)}<a:ln><a:noFill/></a:ln></c:spPr>`;
     default:
       return `<c:spPr>${solidFill(color)}<a:ln><a:noFill/></a:ln></c:spPr>`;
   }
@@ -99,6 +104,7 @@ function chartAxes(horizontal: boolean, style: WorkbookChart['style']) {
   return `<c:catAx>
     <c:axId val="${categoryAxisId}"/>
     <c:scaling><c:orientation val="minMax"/></c:scaling>
+    <c:delete val="0"/>
     <c:axPos val="${horizontal ? 'l' : 'b'}"/>
     <c:tickLblPos val="nextTo"/>
     ${chartText(900, style.muted)}
@@ -118,15 +124,18 @@ function chartAxes(horizontal: boolean, style: WorkbookChart['style']) {
   </c:valAx>`;
 }
 
-function chartPlot({ kind, style }: WorkbookChart, series: string) {
+function chartPlot({ kind, style }: WorkbookChart, series: string, lineOverlay: string) {
   const axisReferences = `<c:axId val="${categoryAxisId}"/><c:axId val="${valueAxisId}"/>`;
+  const linePlot = (lineSeries: string) =>
+    `<c:lineChart><c:grouping val="standard"/>${lineSeries}<c:marker val="1"/><c:smooth val="0"/>${axisReferences}</c:lineChart>`;
   switch (kind) {
     case 'donut':
       return `<c:doughnutChart><c:varyColors val="1"/>${series}<c:holeSize val="65"/></c:doughnutChart>`;
     case 'line':
-      return `<c:lineChart><c:grouping val="standard"/>${series}<c:marker val="0"/>${axisReferences}</c:lineChart>${chartAxes(false, style)}`;
+      return `${linePlot(series)}${chartAxes(false, style)}`;
     case 'area':
-      return `<c:areaChart><c:grouping val="standard"/>${series}${axisReferences}</c:areaChart>${chartAxes(false, style)}`;
+      return `<c:areaChart><c:grouping val="standard"/>${series}${axisReferences}</c:areaChart>
+        ${linePlot(lineOverlay)}${chartAxes(false, style)}`;
     case 'bar':
     case 'horizontal-bar': {
       const horizontal = kind === 'horizontal-bar';
@@ -142,26 +151,36 @@ function chartXml(sheet: string, columns: readonly string[], rows: WorksheetRows
   const lastRow = rows.length + 1;
   const categories = stringReference(`${sheetReference}$A$2:$A$${lastRow}`, rows.map((row) => String(row[0] ?? '')));
   const seriesColumns = columns.slice(1, chart.kind === 'donut' ? 2 : undefined);
-  const series = seriesColumns.map((label, index) => {
+  const seriesValues = seriesColumns.map((label, index) => {
     const column = columnName(index + 1);
     const title = stringReference(`${sheetReference}$${column}$1`, [label]);
     const values = numberReference(`${sheetReference}$${column}$2:$${column}$${lastRow}`, rows, index + 1);
-    return `<c:ser><c:idx val="${index}"/><c:order val="${index}"/>
-      <c:tx>${title}</c:tx>${chartSeriesStyle(chart, index, rows.length)}
-      <c:cat>${categories}</c:cat><c:val>${values}</c:val>
+    return { title, values };
+  });
+  const renderSeries = (kind: WorkbookChart['kind'], offset = 0) => seriesValues.map(({ title, values }, index) => {
+    const seriesIndex = index + offset;
+    return `<c:ser><c:idx val="${seriesIndex}"/><c:order val="${seriesIndex}"/>
+      <c:tx>${title}</c:tx>${chartSeriesStyle(kind, chart.style, index, rows.length)}
+      <c:cat>${categories}</c:cat><c:val>${values}</c:val>${kind === 'line' ? '<c:smooth val="0"/>' : ''}
     </c:ser>`;
   }).join('');
+  const series = renderSeries(chart.kind);
+  // Excel area series do not support markers. The line series use the same worksheet cells.
+  const lineOverlay = chart.kind === 'area' ? renderSeries('line', seriesValues.length) : '';
   const { style } = chart;
   const title = `<c:title><c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p>
       ${textStyle(1600, style.text, 'Georgia')}<a:r><a:t>${escapeXml(chart.title || 'График')}</a:t></a:r>
     </a:p></c:rich></c:tx><c:overlay val="0"/></c:title>`;
-  const legend = chart.kind === 'donut' || columns.length > 2
-    ? `<c:legend><c:legendPos val="b"/><c:overlay val="0"/>${chartText(1000, style.text)}</c:legend>`
+  const hiddenLegendEntries = chart.kind === 'area'
+    ? seriesValues.map((_, index) => `<c:legendEntry><c:idx val="${index}"/><c:delete val="1"/></c:legendEntry>`).join('')
+    : '';
+  const legend = chart.kind === 'donut' || chart.kind === 'area' || columns.length > 2
+    ? `<c:legend><c:legendPos val="b"/>${hiddenLegendEntries}<c:overlay val="0"/>${chartText(1000, style.text)}</c:legend>`
     : '';
 
   return `${xmlDeclaration}<c:chartSpace xmlns:c="${chartNamespace}" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">
     <c:roundedCorners val="1"/>
-    <c:chart>${title}<c:plotArea><c:layout/>${chartPlot(chart, series)}</c:plotArea>
+    <c:chart>${title}<c:plotArea><c:layout/>${chartPlot(chart, series, lineOverlay)}</c:plotArea>
       ${legend}<c:plotVisOnly val="1"/><c:dispBlanksAs val="gap"/>
     </c:chart>
     <c:spPr>${solidFill(style.background)}${stroke(style.border, 9525)}</c:spPr>
