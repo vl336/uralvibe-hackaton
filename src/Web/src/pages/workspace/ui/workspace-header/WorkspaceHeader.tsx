@@ -11,12 +11,15 @@ import styles from './WorkspaceHeader.module.css';
 type Props = {
   title: string;
   report: Pick<Report, 'status' | 'isFavorite' | 'capabilities'> | null;
+  hasUnsavedChanges: boolean;
   isSaving: boolean;
   isUpdatingFavorite: boolean;
   onToggleFavorite: () => void;
   onOpenChat?: () => void;
   chatButtonRef: Ref<HTMLButtonElement>;
   onSave: () => void;
+  onDiscard?: () => void;
+  onRename?: () => void;
   onShare: () => void;
   onExport: (format: ExportFormat) => Promise<void>;
   onNotifications: () => void;
@@ -25,28 +28,61 @@ type Props = {
 export function WorkspaceHeader({
   title,
   report,
+  hasUnsavedChanges,
   isSaving,
   isUpdatingFavorite,
   onToggleFavorite,
   onOpenChat,
   chatButtonRef,
   onSave,
+  onDiscard,
+  onRename,
   onShare,
   onExport,
   onNotifications,
 }: Props) {
   const saved = report?.status === 'saved';
   const readOnly = report?.capabilities?.canEdit === false;
-  const statusText = readOnly ? 'Только просмотр' : saved ? 'Сохранён' : report ? 'Черновик' : 'Не сохранён';
+  const canEdit = !readOnly;
+  const statusText = readOnly
+    ? 'Только просмотр'
+    : saved
+      ? hasUnsavedChanges
+        ? 'Есть несохранённые изменения'
+        : 'Сохранён'
+      : report
+        ? 'Черновик'
+        : 'Не сохранён';
 
   return (
     <header className={styles.header}>
       <div className={styles.identity}>
         <div className={styles.heading}>
-          <h1>{title}</h1>
+          <div className={styles.titleRow}>
+            <h1>{title}</h1>
+            {saved && canEdit && onRename && (
+              <button
+                type="button"
+                className={styles.rename}
+                aria-label="Переименовать отчёт"
+                title="Переименовать отчёт"
+                onClick={onRename}
+              >
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <path
+                    d="M11.5 2.5a1.414 1.414 0 0 1 2 2L5.25 12.75l-2.75.75.75-2.75L11.5 2.5Z"
+                    stroke="currentColor"
+                    strokeWidth="1.4"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </button>
+            )}
+          </div>
           <span>{statusText}</span>
         </div>
-        {saved && (
+        {saved && report && (
           <ReportFavoriteButton
             title={title}
             isFavorite={report.isFavorite}
@@ -68,8 +104,19 @@ export function WorkspaceHeader({
             Открыть чат
           </Button>
         )}
+        {saved && canEdit && hasUnsavedChanges && onDiscard && (
+          <Button variant="secondary" size="compact" onClick={onDiscard} disabled={isSaving || isUpdatingFavorite}>
+            Отменить изменения
+          </Button>
+        )}
         {!readOnly && (
-          <Button variant="secondary" size="compact" className={styles.save} onClick={onSave} disabled={isSaving || isUpdatingFavorite}>
+          <Button
+            variant="secondary"
+            size="compact"
+            className={styles.save}
+            onClick={onSave}
+            disabled={isSaving || isUpdatingFavorite || (saved && !hasUnsavedChanges)}
+          >
             {isSaving ? 'Сохранение…' : saved ? 'Сохранить изменения' : 'Сохранить отчёт'}
           </Button>
         )}

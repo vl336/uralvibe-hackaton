@@ -80,6 +80,7 @@ export async function updateReport(
     viewMode?: string | null;
     viewConfig?: ReportViewConfig | null;
     version?: number | null;
+    resultId?: string | null;
   },
   accessToken: string,
   signal?: AbortSignal,

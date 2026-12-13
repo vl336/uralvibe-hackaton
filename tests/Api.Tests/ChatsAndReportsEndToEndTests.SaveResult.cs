@@ -112,4 +112,190 @@ public sealed partial class ChatsAndReportsEndToEndTests
         var db = scope.ServiceProvider.GetRequiredService<HrAssistantDbContext>();
         Assert.False(await db.Reports.AnyAsync());
     }
+
+    [Fact]
+    public async Task UpdateReport_AppliesNewDraftResultAndDeletesSourceDraft()
+    {
+        using var owner = CreateAccessClient(userAId);
+        var firstDraft = await CompleteChartAsync(owner);
+        var firstResultId = firstDraft.GetProperty("resultId").GetString();
+
+        using var created = await owner.PostAsJsonAsync("/api/reports", new { resultId = firstResultId, title = "Базовый отчёт" });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var report = await created.Content.ReadFromJsonAsync<ReportResponse>();
+        Assert.NotNull(report);
+
+        var secondDraft = await CompleteChartAsync(owner);
+        var secondResultId = secondDraft.GetProperty("resultId").GetString();
+        var secondDraftReportId = secondDraft.GetProperty("reportId").GetString();
+
+        using var updatedResp = await owner.PatchAsJsonAsync($"/api/reports/{report.Id}", new
+        {
+            resultId = secondResultId,
+            viewMode = "table",
+            version = report.Version
+        });
+        Assert.Equal(HttpStatusCode.OK, updatedResp.StatusCode);
+        var updated = await updatedResp.Content.ReadFromJsonAsync<ReportResponse>();
+        Assert.NotNull(updated);
+        Assert.Equal(report.Id, updated.Id);
+        Assert.Equal(report.Version + 1, updated.Version);
+        Assert.Equal("table", updated.ViewMode);
+        Assert.NotNull(updated.CurrentSnapshot);
+        Assert.Equal(2, updated.CurrentSnapshot.SnapshotNo);
+
+        using var deletedDraft = await owner.GetAsync($"/api/reports/{secondDraftReportId}");
+        Assert.Equal(HttpStatusCode.NotFound, deletedDraft.StatusCode);
+
+        using var refresh = await owner.PostAsync($"/api/reports/{report.Id}/refresh", null);
+        Assert.Equal(HttpStatusCode.OK, refresh.StatusCode);
+    }
+
+    [Fact]
+    public async Task UpdateReport_WithSameResultId_IsIdempotent()
+    {
+        using var owner = CreateAccessClient(userAId);
+        var draft = await CompleteChartAsync(owner);
+        var resultId = draft.GetProperty("resultId").GetString();
+
+        using var created = await owner.PostAsJsonAsync("/api/reports", new { resultId, title = "Идемпотентный отчёт" });
+        created.EnsureSuccessStatusCode();
+        var report = await created.Content.ReadFromJsonAsync<ReportResponse>();
+        Assert.NotNull(report);
+
+        using var updatedResp = await owner.PatchAsJsonAsync($"/api/reports/{report.Id}", new
+        {
+            resultId,
+            version = report.Version
+        });
+        Assert.Equal(HttpStatusCode.OK, updatedResp.StatusCode);
+        var updated = await updatedResp.Content.ReadFromJsonAsync<ReportResponse>();
+        Assert.NotNull(updated);
+        Assert.Equal(report.Version + 1, updated.Version);
+        Assert.NotNull(updated.CurrentSnapshot);
+        Assert.Equal(1, updated.CurrentSnapshot.SnapshotNo);
+    }
+
+    [Fact]
+    public async Task UpdateReport_RejectsMissingOrSavedResultId()
+    {
+        using var owner = CreateAccessClient(userAId);
+        var first = await CompleteChartAsync(owner);
+        var firstResultId = first.GetProperty("resultId").GetString();
+        using var firstSaved = await owner.PostAsJsonAsync("/api/reports", new { resultId = firstResultId, title = "Первый" });
+        firstSaved.EnsureSuccessStatusCode();
+        var firstReport = await firstSaved.Content.ReadFromJsonAsync<ReportResponse>();
+        Assert.NotNull(firstReport);
+
+        var second = await CompleteChartAsync(owner);
+        var secondResultId = second.GetProperty("resultId").GetString();
+        using var secondSaved = await owner.PostAsJsonAsync("/api/reports", new { resultId = secondResultId, title = "Второй" });
+        secondSaved.EnsureSuccessStatusCode();
+
+        using var missingResp = await owner.PatchAsJsonAsync($"/api/reports/{firstReport.Id}", new
+        {
+            resultId = "res_missing",
+            version = firstReport.Version
+        });
+        Assert.Equal(HttpStatusCode.Conflict, missingResp.StatusCode);
+
+        using var savedResp = await owner.PatchAsJsonAsync($"/api/reports/{firstReport.Id}", new
+        {
+            resultId = secondResultId,
+            version = firstReport.Version
+        });
+        Assert.Equal(HttpStatusCode.Conflict, savedResp.StatusCode);
+    }
+
+    [Fact]
+    public async Task UpdateReport_WithResultIdWithoutViewConfig_ReplacesOldViewConfigWithDraftBaseline()
+    {
+        using var owner = CreateAccessClient(userAId);
+        var firstDraft = await CompleteChartAsync(owner);
+        var firstResultId = firstDraft.GetProperty("resultId").GetString();
+
+        using var created = await owner.PostAsJsonAsync("/api/reports", new { resultId = firstResultId, title = "Старый отчёт" });
+        created.EnsureSuccessStatusCode();
+        var report = await created.Content.ReadFromJsonAsync<ReportResponse>();
+        Assert.NotNull(report);
+
+        using var withOldFilter = await owner.PatchAsJsonAsync($"/api/reports/{report.Id}", new
+        {
+            viewMode = "text",
+            viewConfig = new
+            {
+                dataSetId = "old_ds",
+                defaultTab = "text",
+                visibleColumns = new[] { "old_col" },
+                filters = new[] { new { column = "old_col", @operator = "eq", value = "x" } },
+                sorting = Array.Empty<object>()
+            },
+            version = report.Version
+        });
+        withOldFilter.EnsureSuccessStatusCode();
+        var configured = await withOldFilter.Content.ReadFromJsonAsync<ReportResponse>();
+        Assert.NotNull(configured);
+
+        var secondDraft = await CompleteChartAsync(owner);
+        var secondResultId = secondDraft.GetProperty("resultId").GetString();
+
+        using var replaced = await owner.PatchAsJsonAsync($"/api/reports/{report.Id}", new
+        {
+            resultId = secondResultId,
+            version = configured.Version
+        });
+        Assert.Equal(HttpStatusCode.OK, replaced.StatusCode);
+
+        using var fetchedResp = await owner.GetAsync($"/api/reports/{report.Id}");
+        fetchedResp.EnsureSuccessStatusCode();
+        var fetched = await fetchedResp.Content.ReadFromJsonAsync<ReportResponse>();
+        Assert.NotNull(fetched);
+        Assert.Equal("chart", fetched.ViewMode);
+        Assert.NotNull(fetched.ViewConfig);
+        Assert.NotEqual("old_ds", fetched.ViewConfig.DataSetId);
+        Assert.DoesNotContain("old_col", fetched.ViewConfig.VisibleColumns);
+        Assert.Empty(fetched.ViewConfig.Filters);
+    }
+
+    [Fact]
+    public async Task UpdateReport_SavesTextViewAndPreservesMultipleFilters()
+    {
+        using var owner = CreateAccessClient(userAId);
+        var draft = await CompleteChartAsync(owner);
+        var resultId = draft.GetProperty("resultId").GetString();
+
+        using var created = await owner.PostAsJsonAsync("/api/reports", new { resultId, title = "Фильтры" });
+        created.EnsureSuccessStatusCode();
+        var report = await created.Content.ReadFromJsonAsync<ReportResponse>();
+        Assert.NotNull(report);
+
+        using var updatedResp = await owner.PatchAsJsonAsync($"/api/reports/{report.Id}", new
+        {
+            viewMode = "text",
+            viewConfig = new
+            {
+                dataSetId = report.ViewConfig?.DataSetId ?? "ds_1",
+                defaultTab = "text",
+                visibleColumns = new[] { "department", "headcount" },
+                filters = new object[]
+                {
+                    new { column = "department", @operator = "eq", value = "IT" },
+                    new { column = "headcount", @operator = "gt", value = 10 }
+                },
+                sorting = Array.Empty<object>()
+            },
+            version = report.Version
+        });
+        Assert.Equal(HttpStatusCode.OK, updatedResp.StatusCode);
+
+        using var fetchedResp = await owner.GetAsync($"/api/reports/{report.Id}");
+        fetchedResp.EnsureSuccessStatusCode();
+        var fetched = await fetchedResp.Content.ReadFromJsonAsync<ReportResponse>();
+        Assert.NotNull(fetched);
+        Assert.Equal("text", fetched.ViewMode);
+        Assert.NotNull(fetched.ViewConfig);
+        Assert.Equal(2, fetched.ViewConfig.Filters.Count);
+        Assert.Equal("eq", fetched.ViewConfig.Filters[0].Operator);
+        Assert.Equal("gt", fetched.ViewConfig.Filters[1].Operator);
+    }
 }

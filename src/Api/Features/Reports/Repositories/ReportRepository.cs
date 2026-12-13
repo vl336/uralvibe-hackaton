@@ -143,14 +143,7 @@ internal sealed class ReportRepository(
             await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
 
             // Сериализуем параллельные обновления одного отчёта в PostgreSQL через FOR UPDATE.
-            if (db.Database.IsNpgsql())
-            {
-                await db.Reports.FromSql($"""
-                    SELECT * FROM public.reports
-                    WHERE id = {reportId}
-                    FOR UPDATE
-                    """).AsNoTracking().SingleOrDefaultAsync(cancellationToken);
-            }
+            await LockReportForUpdateAsync(reportId, cancellationToken);
 
             var maxSnapshotNo = await db.ReportSnapshots
                 .Where(s => s.ReportId == reportId)
@@ -174,4 +167,147 @@ internal sealed class ReportRepository(
             gate.Release();
         }
     }
+
+    public async Task ApplyResultAndSaveAsync(
+        Report report,
+        string? resultId,
+        string? title,
+        string? viewMode,
+        string? viewConfigJson,
+        DateTimeOffset updatedAt,
+        CancellationToken cancellationToken)
+    {
+        var trimmedResultId = resultId?.Trim();
+        if (string.IsNullOrWhiteSpace(trimmedResultId) || string.Equals(report.ResultId, trimmedResultId, StringComparison.Ordinal))
+        {
+            ApplyReportOverrides(report, title, viewMode, viewConfigJson);
+            await SaveAsync(report, updatedAt, cancellationToken);
+            return;
+        }
+
+        var gate = RefreshLocks.GetOrAdd(report.Id, _ => new SemaphoreSlim(1, 1));
+        await gate.WaitAsync(cancellationToken);
+        try
+        {
+            await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+
+            // Сериализуем параллельные обновления одного отчёта в PostgreSQL через FOR UPDATE.
+            await LockReportForUpdateAsync(report.Id, cancellationToken);
+
+            var sourceReport = await FindByResultAsync(trimmedResultId, cancellationToken);
+            if (sourceReport is null
+                || !string.Equals(sourceReport.Status, "draft", StringComparison.Ordinal)
+                || sourceReport.Template is null
+                || sourceReport.Snapshots.Count == 0)
+            {
+                throw new ReportDataUnavailableException();
+            }
+
+            var latestSourceSnapshot = sourceReport.Snapshots
+                .OrderByDescending(snapshot => snapshot.SnapshotNo)
+                .First();
+
+            // Сначала удаляем авто-черновик и сбрасываем в БД, чтобы освободить уникальный индекс ux_reports_result_id.
+            db.Reports.Remove(sourceReport);
+            try
+            {
+                await db.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                throw new ReportConcurrencyException(report.Id);
+            }
+
+            report.ResultId = sourceReport.ResultId;
+            report.SourceText = sourceReport.SourceText;
+            report.ChartSpec = sourceReport.ChartSpec;
+            report.DataScope = sourceReport.DataScope;
+            report.ConversationId = sourceReport.ConversationId;
+            report.SourceRunId = sourceReport.SourceRunId;
+            report.ViewMode = sourceReport.ViewMode;
+            report.ViewConfig = sourceReport.ViewConfig;
+
+            if (report.ReportPanels.Count > 0)
+            {
+                db.ReportPanels.RemoveRange(report.ReportPanels);
+                report.ReportPanels.Clear();
+            }
+
+            if (report.Template is null)
+            {
+                var template = new ReportTemplate
+                {
+                    Id = $"tpl_{Guid.NewGuid():N}",
+                    ReportId = report.Id,
+                    DataSetId = sourceReport.Template.DataSetId,
+                    SourceId = sourceReport.Template.SourceId,
+                    Sql = sourceReport.Template.Sql,
+                    ChartSpec = sourceReport.Template.ChartSpec,
+                    CreatedAt = updatedAt
+                };
+                db.ReportTemplates.Add(template);
+                report.Template = template;
+            }
+            else
+            {
+                report.Template.DataSetId = sourceReport.Template.DataSetId;
+                report.Template.SourceId = sourceReport.Template.SourceId;
+                report.Template.Sql = sourceReport.Template.Sql;
+                report.Template.ChartSpec = sourceReport.Template.ChartSpec;
+            }
+
+            var maxSnapshotNo = await db.ReportSnapshots
+                .Where(s => s.ReportId == report.Id)
+                .MaxAsync(s => (int?)s.SnapshotNo, cancellationToken) ?? 0;
+
+            var newSnapshot = new ReportSnapshot
+            {
+                Id = $"snp_{Guid.NewGuid():N}",
+                ReportId = report.Id,
+                SnapshotNo = maxSnapshotNo + 1,
+                ColumnsJson = latestSourceSnapshot.ColumnsJson,
+                RowsJson = latestSourceSnapshot.RowsJson,
+                Truncated = latestSourceSnapshot.Truncated,
+                Sql = latestSourceSnapshot.Sql,
+                CreatedAt = updatedAt
+            };
+            db.ReportSnapshots.Add(newSnapshot);
+            report.Snapshots.Add(newSnapshot);
+
+            ApplyReportOverrides(report, title, viewMode, viewConfigJson);
+            await SaveAsync(report, updatedAt, cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    private static void ApplyReportOverrides(Report report, string? title, string? viewMode, string? viewConfigJson)
+    {
+        if (title is not null)
+        {
+            report.Title = title;
+        }
+
+        if (viewMode is not null)
+        {
+            report.ViewMode = viewMode;
+        }
+
+        if (viewConfigJson is not null)
+        {
+            report.ViewConfig = viewConfigJson;
+        }
+    }
+
+    private Task LockReportForUpdateAsync(string reportId, CancellationToken cancellationToken) =>
+        db.Database.IsNpgsql()
+            ? db.Reports.FromSql($"""
+                SELECT * FROM public.reports
+                WHERE id = {reportId}
+                FOR UPDATE
+                """).AsNoTracking().SingleOrDefaultAsync(cancellationToken)
+            : Task.CompletedTask;
 }

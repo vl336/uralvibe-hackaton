@@ -23,6 +23,7 @@ export function WorkspacePage() {
 
   const [parametersOpen, setParametersOpen] = useState(true);
   const [chatOpen, setChatOpen] = useState(true);
+  const [saveDialogKey, setSaveDialogKey] = useState(0);
   const saveDialog = useRef<HTMLDialogElement>(null);
   const chatOpenButton = useRef<HTMLButtonElement>(null);
   const chatRegion = useRef<HTMLDivElement>(null);
@@ -51,6 +52,7 @@ export function WorkspacePage() {
 
   function openSave(shareWhenSaved: boolean) {
     shareAfterSave.current = shareWhenSaved;
+    setSaveDialogKey((key) => key + 1);
     saveDialog.current?.showModal();
   }
 
@@ -90,12 +92,15 @@ export function WorkspacePage() {
             <WorkspaceHeader
               title={workspace.title}
               report={workspace.report}
+              hasUnsavedChanges={workspace.hasUnsavedChanges}
               isSaving={workspace.isSaving}
               isUpdatingFavorite={workspace.isUpdatingFavorite}
               onToggleFavorite={() => void workspace.toggleFavorite()}
               onOpenChat={chatOpen ? undefined : openChat}
               chatButtonRef={chatOpenButton}
-              onSave={() => openSave(false)}
+              onSave={() => (workspace.saved ? void workspace.saveReport() : openSave(false))}
+              onDiscard={workspace.discardChanges}
+              onRename={() => openSave(false)}
               onShare={() => (workspace.saved ? shareCurrentReport() : openSave(true))}
               onExport={workspace.exportFile}
               onNotifications={() => workspace.setNotice('Новых уведомлений нет.')}
@@ -105,7 +110,7 @@ export function WorkspacePage() {
             <ReportToolbar
               parametersOpen={parametersOpen}
               view={workspace.view}
-              canRefresh={workspace.report?.capabilities?.canRefresh ?? Boolean(workspace.report?.id)}
+              canRefresh={workspace.canRefresh}
               isRefreshing={workspace.isRefreshing}
               onToggleParameters={() => setParametersOpen((open) => !open)}
               onView={workspace.setView}
@@ -118,6 +123,7 @@ export function WorkspacePage() {
               visibleColumns={workspace.visibleColumns}
               filterColumn={workspace.filterColumn}
               filterValue={workspace.filterValue}
+              resetKey={workspace.parametersResetKey}
               onFilter={workspace.setFilter}
               onColumns={workspace.setVisibleColumns}
             />
@@ -177,7 +183,9 @@ export function WorkspacePage() {
             const value = new FormData(event.currentTarget).get('title');
             if (typeof value !== 'string' || !value.trim()) return;
             const share = shareAfterSave.current;
-            const ok = await workspace.saveReport(value.trim());
+            const ok = workspace.saved
+              ? await workspace.renameReport(value.trim())
+              : await workspace.saveReport(value.trim());
             if (ok) {
               saveDialog.current?.close();
               if (share) {
@@ -186,11 +194,11 @@ export function WorkspacePage() {
             }
           }}
         >
-          <h2 id="save-report-title">Сохранить отчёт</h2>
+          <h2 id="save-report-title">{workspace.saved ? 'Переименовать отчёт' : 'Сохранить отчёт'}</h2>
           <TextField
             name="title"
             label="Название отчёта"
-            key={workspace.title}
+            key={`${workspace.title}-${saveDialogKey}`}
             defaultValue={workspace.title}
             required
             maxLength={120}

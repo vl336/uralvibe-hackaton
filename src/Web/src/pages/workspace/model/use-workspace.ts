@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import type { AnalyticsChart, CompletedAnalyticsResult, ConversationHistory } from '@/entities/analytics';
-import type { Report } from '@/entities/report';
+import type { Report, ReportFilterRule, ReportViewConfig } from '@/entities/report';
 import type { ExportFormat } from '@/features/export-result';
 import { ApiError } from '@/shared/api';
 import type { ChartRow, ChartSpec } from '@/shared/ui/charts';
@@ -18,6 +18,49 @@ import { useWorkspaceReport } from './use-workspace-report';
 export type { ReportView } from '../lib/export-report';
 
 type WorkspaceLocationState = { initialQuestion?: string } | null;
+
+type PendingPreview = {
+  report: Report;
+  resultId: string;
+};
+
+function extractFilter(report: Report | null): { column: string; value: string } {
+  const first = report?.viewConfig?.filters?.[0];
+  if (!first?.column) return { column: '', value: '' };
+  return { column: first.column, value: first.value == null ? '' : String(first.value) };
+}
+
+function toPersistedViewMode(view: ReportView): 'table' | 'chart' | 'text' {
+  return view === 'sql' ? 'text' : view;
+}
+
+function resolveReportView(report: Report | null): ReportView {
+  if (!report) return 'table';
+  const raw = isReportView(report.viewMode)
+    ? report.viewMode
+    : isReportView(report.defaultTab)
+      ? report.defaultTab
+      : null;
+  if (!raw || !report.currentSnapshot) return 'table';
+  return raw === 'sql' ? 'text' : raw;
+}
+
+function buildUpdatedFilters(
+  baseFilters: readonly ReportFilterRule[],
+  filterColumn: string,
+  filterValue: string,
+  filterChanged: boolean,
+): ReportFilterRule[] {
+  if (!filterChanged) return [...baseFilters];
+  const rest = baseFilters.slice(1);
+  if (!filterColumn) return rest;
+  const first: ReportFilterRule = {
+    column: filterColumn,
+    operator: baseFilters[0]?.operator ?? 'contains',
+    value: filterValue,
+  };
+  return [first, ...rest];
+}
 
 export function useWorkspace() {
   const [params, setParams] = useSearchParams();
@@ -48,27 +91,27 @@ export function useWorkspace() {
   const [filterColumn, setFilterColumn] = useState('');
   const [filterValue, setFilterValue] = useState('');
   const [visibleColumnsOverride, setVisibleColumnsOverride] = useState<string[] | null>(null);
+  const [pendingPreview, setPendingPreview] = useState<PendingPreview | null>(null);
+  const [parametersResetKey, setParametersResetKey] = useState(0);
   const [notice, setNotice] = useState('');
 
   const loadedConversationIdRef = useRef<string | null>(null);
 
   const handleReportLoaded = useCallback((loaded: Report) => {
+    const initialFilter = extractFilter(loaded);
+    setPendingPreview(null);
     setVisibleColumnsOverride(loaded.viewConfig?.visibleColumns ?? null);
-    setFilterColumn('');
-    setFilterValue('');
+    setFilterColumn(initialFilter.column);
+    setFilterValue(initialFilter.value);
+    setParametersResetKey((key) => key + 1);
     if (loaded.executedSql) {
       setLastExecutedSql(loaded.executedSql);
     }
     if (loaded.sourceText) {
       setLastAnswerText(loaded.sourceText);
     }
-    const nextView = isReportView(loaded.viewMode)
-      ? loaded.viewMode
-      : isReportView(loaded.defaultTab)
-        ? loaded.defaultTab
-        : null;
-    if (nextView && loaded.currentSnapshot) {
-      setView(nextView === 'text' ? 'table' : nextView);
+    if (loaded.currentSnapshot) {
+      setView(resolveReportView(loaded));
     }
   }, []);
 
@@ -92,19 +135,19 @@ export function useWorkspace() {
     onNotice: setNotice,
   });
 
-  const { loadReportById, clearReport, loadedReportIdRef } = reportState;
+  const { loadReportById, fetchReportPreview, clearReport, loadedReportIdRef } = reportState;
 
   const handleHistory = useCallback(async (history: ConversationHistory, signal: AbortSignal) => {
     loadedConversationIdRef.current = history.conversationId;
     setConversationTitle(history.title ?? null);
     const lastItem = history.items.at(-1);
     if (!lastItem) return;
-    setLastResultId(lastItem.resultId);
-    setLastExecutedSql(lastItem.executedSql.join('\n\n'));
-    setLastAnswerText(lastItem.answer);
-    setSuggestedTitle(lastItem.suggestedReportTitle ?? null);
-    setLastCompletedCharts([]);
     if (!urlReportId) {
+      setLastResultId(lastItem.resultId);
+      setLastExecutedSql(lastItem.executedSql.join('\n\n'));
+      setLastAnswerText(lastItem.answer);
+      setSuggestedTitle(lastItem.suggestedReportTitle ?? null);
+      setLastCompletedCharts([]);
       clearReport();
       setView('text');
     }
@@ -117,6 +160,43 @@ export function useWorkspace() {
   const handleCompleted = useCallback(async (result: CompletedAnalyticsResult, signal: AbortSignal) => {
     loadedConversationIdRef.current = result.conversationId;
     setConversationId(result.conversationId);
+
+    const isSavedReportOpen = reportState.report?.status === 'saved';
+    const canEditReport = reportState.report?.capabilities?.canEdit ?? true;
+    if (isSavedReportOpen && reportState.report) {
+      if (canEditReport && !result.needsClarification && result.reportId) {
+        try {
+          const previewReport = await fetchReportPreview(result.reportId, signal);
+          if (signal.aborted) return;
+          if (previewReport) {
+            setPendingPreview({ report: previewReport, resultId: result.resultId });
+            setLastResultId(result.resultId);
+            setLastCompletedCharts(result.charts);
+            setLastExecutedSql(result.executedSql.join('\n\n'));
+            setLastAnswerText(result.answer);
+            setVisibleColumnsOverride(null);
+            setFilterColumn('');
+            setFilterValue('');
+            setParametersResetKey((key) => key + 1);
+            if (result.charts.length > 0) setView('chart');
+            else setView('table');
+            setNotice('В чате получен новый результат. Нажмите «Сохранить изменения», чтобы применить его к отчёту.');
+          }
+        } catch (err) {
+          if (!signal.aborted) {
+            setNotice(err instanceof ApiError ? err.message : 'Не удалось загрузить предпросмотр результата.');
+          }
+        }
+      }
+      if (signal.aborted) return;
+      const { pathname, search, hash } = latestLocation.current;
+      const next = new URLSearchParams(search);
+      next.set('conversationId', result.conversationId);
+      next.set('reportId', reportState.report.id);
+      void navigate({ pathname, search: next.toString(), hash }, { replace: true });
+      return;
+    }
+
     setLastResultId(result.resultId);
     setLastCompletedCharts(result.charts);
     setLastExecutedSql(result.executedSql.join('\n\n'));
@@ -140,6 +220,7 @@ export function useWorkspace() {
       setVisibleColumnsOverride(null);
       setFilterColumn('');
       setFilterValue('');
+      setParametersResetKey((key) => key + 1);
     }
     if (signal.aborted) return;
     const { pathname, search, hash } = latestLocation.current;
@@ -148,7 +229,7 @@ export function useWorkspace() {
     if (result.reportId) next.set('reportId', result.reportId);
     else next.delete('reportId');
     void navigate({ pathname, search: next.toString(), hash }, { replace: true });
-  }, [clearReport, loadReportById, navigate]);
+  }, [clearReport, fetchReportPreview, loadReportById, navigate, reportState.report]);
 
   const { loadHistory, resetChat, ...chat } = useWorkspaceChat({
     conversationId,
@@ -163,6 +244,7 @@ export function useWorkspace() {
     setConversationId(nextId);
     setConversationTitle(null);
     clearReport();
+    setPendingPreview(null);
     setLastResultId(null);
     setLastCompletedCharts([]);
     setLastExecutedSql('');
@@ -171,6 +253,7 @@ export function useWorkspace() {
     setVisibleColumnsOverride(null);
     setFilterColumn('');
     setFilterValue('');
+    setParametersResetKey((key) => key + 1);
     setView('table');
     setNotice('');
   }, [clearReport, resetChat]);
@@ -195,6 +278,9 @@ export function useWorkspace() {
       void loadReportById(urlReportId, controller.signal).catch((err) => {
         if (!controller.signal.aborted && err instanceof ApiError) setNotice(err.message);
       });
+    } else if (!urlReportId && loadedReportIdRef.current && !chat.isStreaming) {
+      clearReport();
+      setPendingPreview(null);
     }
 
     return () => controller.abort();
@@ -216,18 +302,20 @@ export function useWorkspace() {
     );
   }, [resetConversation, setParams]);
 
+  const activeReport = pendingPreview?.report ?? reportState.report;
+
   const rawRows: readonly ChartRow[] = useMemo(() => {
-    if (reportState.report?.currentSnapshot?.rows) return reportState.report.currentSnapshot.rows;
+    if (activeReport?.currentSnapshot?.rows) return activeReport.currentSnapshot.rows;
     if (lastCompletedCharts[0]?.data.rows) return lastCompletedCharts[0].data.rows;
     return [];
-  }, [lastCompletedCharts, reportState.report]);
+  }, [activeReport, lastCompletedCharts]);
 
   const allColumns: string[] = useMemo(() => {
-    if (reportState.report?.currentSnapshot?.columns.length) {
-      return reportState.report.currentSnapshot.columns;
+    if (activeReport?.currentSnapshot?.columns.length) {
+      return activeReport.currentSnapshot.columns;
     }
     return inferColumns(rawRows);
-  }, [rawRows, reportState.report]);
+  }, [activeReport, rawRows]);
 
   const visibleColumns: string[] = useMemo(() => {
     if (visibleColumnsOverride) {
@@ -247,19 +335,88 @@ export function useWorkspace() {
   }, [filterColumn, filterValue, rawRows]);
 
   const activeChartSpec: ChartSpec | null = useMemo(() => {
-    if (reportState.report?.chartSpec) return reportState.report.chartSpec;
-    if (reportState.report?.panels[0]?.chartSpec) return reportState.report.panels[0].chartSpec;
-    if (!reportState.report && lastCompletedCharts[0]?.chartSpec) return lastCompletedCharts[0].chartSpec;
+    if (activeReport?.chartSpec) return activeReport.chartSpec;
+    if (activeReport?.panels[0]?.chartSpec) return activeReport.panels[0].chartSpec;
+    if (!activeReport && lastCompletedCharts[0]?.chartSpec) return lastCompletedCharts[0].chartSpec;
     return null;
-  }, [lastCompletedCharts, reportState.report]);
+  }, [activeReport, lastCompletedCharts]);
 
-  const executedSql = lastExecutedSql || reportState.report?.currentSnapshot?.executedSql || reportState.report?.executedSql || '';
-  const answerText = stripRechartsBlocks(reportState.report?.sourceText || lastAnswerText);
+  const executedSql = activeReport?.currentSnapshot?.executedSql || activeReport?.executedSql || lastExecutedSql || '';
+  const answerText = stripRechartsBlocks(activeReport?.sourceText || lastAnswerText);
   const title =
     reportState.report?.title ??
     reportState.report?.suggestedTitle ??
     suggestedTitle ??
     'Новый отчёт';
+
+  const saved = reportState.report?.status === 'saved';
+  const canEdit = reportState.report ? (reportState.report.capabilities?.canEdit ?? true) : true;
+  const canRefresh = Boolean(reportState.report?.id)
+    && (reportState.report?.capabilities?.canRefresh ?? true)
+    && pendingPreview === null;
+
+  const hasUnsavedChanges = useMemo(() => {
+    if (!saved || !reportState.report) return false;
+    if (pendingPreview !== null) return true;
+
+    const savedView = resolveReportView(reportState.report);
+    if (toPersistedViewMode(view) !== savedView) return true;
+
+    const savedCols = reportState.report.viewConfig?.visibleColumns ?? allColumns;
+    if (visibleColumns.length !== savedCols.length || visibleColumns.some((col, idx) => col !== savedCols[idx])) {
+      return true;
+    }
+
+    const savedFilter = extractFilter(reportState.report);
+    return filterColumn !== savedFilter.column || filterValue !== savedFilter.value;
+  }, [allColumns, filterColumn, filterValue, pendingPreview, reportState.report, saved, view, visibleColumns]);
+
+  const discardChanges = useCallback(() => {
+    const base = reportState.report;
+    if (!base) return;
+    const baseFilter = extractFilter(base);
+    setPendingPreview(null);
+    setVisibleColumnsOverride(base.viewConfig?.visibleColumns ?? null);
+    setFilterColumn(baseFilter.column);
+    setFilterValue(baseFilter.value);
+    setView(resolveReportView(base));
+    setParametersResetKey((key) => key + 1);
+    setLastExecutedSql(base.currentSnapshot?.executedSql || base.executedSql || '');
+    setLastAnswerText(base.sourceText || '');
+    setNotice('Несохранённые изменения отменены.');
+  }, [reportState.report]);
+
+  const saveCurrentReport = useCallback(
+    async (newTitle?: string): Promise<boolean> => {
+      const sentResultId = pendingPreview?.resultId ?? null;
+      const dataSetId = activeReport?.viewConfig?.dataSetId ?? '';
+      const persistedDefaultTab = toPersistedViewMode(view);
+      const baseFilters = activeReport?.viewConfig?.filters ?? [];
+      const savedFilter = extractFilter(activeReport);
+      const filterChanged =
+        pendingPreview !== null || filterColumn !== savedFilter.column || filterValue !== savedFilter.value;
+      const filters = buildUpdatedFilters(baseFilters, filterColumn, filterValue, filterChanged);
+      const viewConfig: ReportViewConfig = {
+        dataSetId,
+        defaultTab: persistedDefaultTab,
+        visibleColumns,
+        filters,
+        sorting: activeReport?.viewConfig?.sorting ?? [],
+      };
+      const ok = await reportState.saveReport({
+        title: newTitle ?? title,
+        view,
+        viewConfig,
+        lastResultId,
+        pendingResultId: sentResultId,
+      });
+      if (ok && sentResultId) {
+        setPendingPreview((current) => (current?.resultId === sentResultId ? null : current));
+      }
+      return ok;
+    },
+    [activeReport, filterColumn, filterValue, lastResultId, pendingPreview, reportState, title, view, visibleColumns],
+  );
 
   return {
     white,
@@ -268,7 +425,12 @@ export function useWorkspace() {
     ...chat,
     report: reportState.report,
     title,
-    saved: reportState.report?.status === 'saved',
+    saved,
+    canEdit,
+    canRefresh,
+    hasUnsavedChanges,
+    hasPendingPreview: pendingPreview !== null,
+    parametersResetKey,
     view,
     setView,
     allColumns,
@@ -287,7 +449,7 @@ export function useWorkspace() {
     executedSql,
     answerText,
     truncated:
-      reportState.report?.currentSnapshot?.truncated ?? lastCompletedCharts[0]?.data.truncated ?? false,
+      activeReport?.currentSnapshot?.truncated ?? lastCompletedCharts[0]?.data.truncated ?? false,
     notice,
     setNotice,
     isSaving: reportState.isSaving,
@@ -295,7 +457,9 @@ export function useWorkspace() {
     isUpdatingFavorite: reportState.isUpdatingFavorite,
     toggleFavorite: reportState.toggleFavorite,
     startNewChat,
-    saveReport: (newTitle: string) => reportState.saveReport(newTitle, view, lastResultId),
+    saveReport: saveCurrentReport,
+    renameReport: reportState.renameReport,
+    discardChanges,
     refreshCurrentReport: reportState.refreshCurrentReport,
     exportFile: (format: ExportFormat) =>
       exportReportFile({
