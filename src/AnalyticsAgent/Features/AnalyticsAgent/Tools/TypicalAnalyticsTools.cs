@@ -138,6 +138,7 @@ internal sealed class TypicalAnalyticsTools(SqlQueryExecutor executor, SemanticC
         if (result.Clarification is { } clarification) return ToolExecutionResult.Clarify(clarification);
         if (result.DataSet is not { } data) return ToolExecutionResult.Failure(result.Error ?? "Нет результата запроса.");
         context.ExecutedSql.Add(data.Sql);
+        if (context.ChartInstructionsRequested) presentation = TypicalPresentation.Continue;
         return new ToolExecutionResult(new { dataSetId = data.DataSetId, data }, data,
             DirectAnswer: TypicalAnswer.Format(plan, data, presentation));
     }
