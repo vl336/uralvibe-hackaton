@@ -1,18 +1,20 @@
 import { useDndContext } from '@dnd-kit/core';
 import { useSortable } from '@dnd-kit/sortable';
 import type { AnalyticsChart } from '@/entities/analytics';
-import { ChartRenderer } from '@/shared/ui/charts';
+import { ChartRenderer, type ChartView } from '@/shared/ui/charts';
 import type { ChartSlot } from '../../model/chart-layout';
 import { ChartResizeHandle } from '../chart-resize-handle/ChartResizeHandle';
 import styles from './ReportChartCard.module.css';
 
 type Props = {
   chart: AnalyticsChart;
+  chartView?: ChartView;
+  onChartViewChange: (view: ChartView) => void;
   slot: ChartSlot;
   onResize?: () => void;
 };
 
-export function ReportChartCard({ chart, slot, onResize }: Props) {
+export function ReportChartCard({ chart, chartView, onChartViewChange, slot, onResize }: Props) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, isDragging, isOver } =
     useSortable({ id: chart.id, disabled: !onResize, attributes: { roleDescription: 'перемещаемый график' } });
   const { collisions } = useDndContext();
@@ -40,7 +42,14 @@ export function ReportChartCard({ chart, slot, onResize }: Props) {
   return (
     <div ref={setNodeRef} className={styles.slot} data-slot={slot} data-drop={placement}>
       <article className={styles.card} data-dragging={isDragging} aria-label={chart.chartSpec.title}>
-        <ChartRenderer spec={chart.chartSpec} rows={chart.data.rows} titleContent={title} />
+        <ChartRenderer
+          spec={chart.chartSpec}
+          rows={chart.data.rows}
+          titleContent={title}
+          truncated={chart.data.truncated}
+          chartView={chartView}
+          onChartViewChange={onChartViewChange}
+        />
         {chart.data.truncated && <p className={styles.note}>Показана часть данных.</p>}
         {onResize && <ChartResizeHandle slot={slot} title={chart.chartSpec.title} onResize={onResize} />}
       </article>

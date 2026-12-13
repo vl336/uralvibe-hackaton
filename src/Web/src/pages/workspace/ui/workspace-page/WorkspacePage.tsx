@@ -167,6 +167,8 @@ export function WorkspacePage() {
               totalRowsCount={workspace.rawRows.length}
               visibleColumns={workspace.visibleColumns}
               charts={workspace.charts}
+              chartViews={workspace.chartViews}
+              onChartViewChange={workspace.setChartView}
               fullWidthChartIds={workspace.fullWidthChartIds}
               onLayoutChange={workspace.canEdit && !workspace.isSaving ? workspace.setChartLayout : undefined}
               answerText={workspace.answerText}

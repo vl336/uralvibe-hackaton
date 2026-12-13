@@ -89,6 +89,7 @@ function isValidDay(year: number, month: number, day: number): boolean {
 
 export function parseDateTimestamp(raw: string): number | null {
   const trimmed = raw.trim();
+  if (/^(?:19|20)\d{2}$/.test(trimmed)) return Date.UTC(Number(trimmed), 0, 1);
   const ym = YEAR_MONTH_RE.exec(trimmed);
   if (ym) {
     const year = Number(ym[1]);

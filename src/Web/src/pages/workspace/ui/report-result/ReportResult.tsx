@@ -1,6 +1,6 @@
 import type { AnalyticsChart } from '@/entities/analytics';
 import { Button } from '@/shared/ui/button/Button';
-import { ChartRenderer, type ChartRow } from '@/shared/ui/charts';
+import { ChartRenderer, type ChartRow, type ChartView } from '@/shared/ui/charts';
 import { MarkdownText } from '@/shared/ui/markdown-text/MarkdownText';
 import type { ChartLayout } from '../../model/chart-layout';
 import type { ReportView } from '../../model/use-workspace';
@@ -14,6 +14,8 @@ type Props = {
   totalRowsCount: number;
   visibleColumns: readonly string[];
   charts: readonly AnalyticsChart[];
+  chartViews: Readonly<Record<string, ChartView>>;
+  onChartViewChange: (id: string, view: ChartView) => void;
   fullWidthChartIds: string[];
   onLayoutChange?: (layout: ChartLayout) => void;
   answerText: string;
@@ -28,6 +30,8 @@ export function ReportResult({
   totalRowsCount,
   visibleColumns,
   charts,
+  chartViews,
+  onChartViewChange,
   fullWidthChartIds,
   onLayoutChange,
   answerText,
@@ -46,12 +50,25 @@ export function ReportResult({
         />
       )}
       {view === 'chart' && charts.length > 1 && (
-        <ReportChartGrid charts={charts} fullWidthChartIds={fullWidthChartIds} onLayoutChange={onLayoutChange} />
+        <ReportChartGrid
+          charts={charts}
+          chartViews={chartViews}
+          onChartViewChange={onChartViewChange}
+          fullWidthChartIds={fullWidthChartIds}
+          onLayoutChange={onLayoutChange}
+        />
       )}
       {view === 'chart' && charts.length <= 1 && (
         <div className={styles.inner}>
           {charts[0] ? (
-            <ChartRenderer key={charts[0].id} spec={charts[0].chartSpec} rows={charts[0].data.rows} />
+            <ChartRenderer
+              key={charts[0].id}
+              spec={charts[0].chartSpec}
+              rows={charts[0].data.rows}
+              truncated={charts[0].data.truncated}
+              chartView={chartViews[charts[0].id]}
+              onChartViewChange={(type) => onChartViewChange(charts[0].id, type)}
+            />
           ) : (
             <p>Для этого ответа график не сформирован. Посмотрите вкладки «Таблица» или «Текст».</p>
           )}

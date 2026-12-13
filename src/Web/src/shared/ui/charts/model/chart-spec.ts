@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 export const chartTypeSchema = z.enum(['bar', 'line', 'area', 'donut']);
 export const chartOrientationSchema = z.enum(['horizontal', 'vertical']);
+export const chartViewSchema = z.enum(['bar', 'horizontal-bar', 'line', 'area', 'donut', 'pie']);
 
 export const chartSeriesSchema = z.object({
   dataKey: z.string(),
@@ -17,6 +18,7 @@ export const chartSpecSchema = z.object({
   series: z.array(chartSeriesSchema),
   orientation: chartOrientationSchema.nullable().optional(),
   subtitle: z.string().nullable().optional(),
+  partsOfWhole: z.boolean().nullish(),
 });
 
 export const chartDataSchema = z.object({
@@ -31,6 +33,7 @@ export const chartResponseSchema = z.object({
 });
 
 export type ChartType = z.infer<typeof chartTypeSchema>;
+export type ChartView = z.infer<typeof chartViewSchema>;
 export type ChartOrientation = z.infer<typeof chartOrientationSchema>;
 export type ChartSeries = z.infer<typeof chartSeriesSchema>;
 export type ChartSpec = z.infer<typeof chartSpecSchema>;

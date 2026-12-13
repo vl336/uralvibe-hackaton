@@ -10,7 +10,8 @@ public sealed record ReportViewConfig(
     IReadOnlyList<ReportFilterRule> Filters,
     IReadOnlyList<ReportSortRule> Sorting,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? ChartOrder = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? FullWidthChartIds = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? FullWidthChartIds = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, string>? ChartViews = null);
 
 public sealed record ReportFilterRule(
     string Column,

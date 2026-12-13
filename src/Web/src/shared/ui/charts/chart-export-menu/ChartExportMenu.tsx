@@ -4,6 +4,8 @@ import { createWorkbook, type ExportCell } from '@/shared/lib/spreadsheet/create
 import type { WorkbookChart } from '@/shared/lib/spreadsheet/workbook-chart';
 import { ActionMenu } from '../../action-menu/ActionMenu';
 import { getSeriesColor } from '../model/chart-format';
+import type { ChartView } from '../model/chart-spec';
+import { chartViewLabels } from '../model/chart-views';
 import styles from './ChartExportMenu.module.css';
 
 type Format = 'png' | 'xlsx';
@@ -16,6 +18,8 @@ type Props = {
   colors?: readonly string[];
   columns: readonly string[];
   rows: readonly ExportCell[][];
+  chartViews?: readonly ChartView[];
+  onChartViewChange?: (view: ChartView) => void;
 };
 
 function isChartContent(node: HTMLElement) {
@@ -50,8 +54,20 @@ function readChartStyle(target: HTMLDivElement | null, colors: readonly string[]
   };
 }
 
-export function ChartExportMenu({ target, title, chartKind, hideValueAxis, colors, columns, rows }: Props) {
+export function ChartExportMenu({
+  target, title, chartKind, hideValueAxis, colors, columns, rows, chartViews, onChartViewChange,
+}: Props) {
   const [status, setStatus] = useState<'idle' | 'exporting' | 'error'>('idle');
+  const typeMenu = chartViews && chartViews.length > 1 && onChartViewChange ? [{
+    id: 'chart-type',
+    label: 'Тип графика',
+    items: chartViews.map((view) => ({
+      id: view,
+      label: chartViewLabels[view],
+      selected: view === chartKind,
+      onSelect: () => { if (view !== chartKind) onChartViewChange(view); },
+    })),
+  }] : [];
 
   async function exportChart(format: Format) {
     if (status === 'exporting') return;
@@ -82,10 +98,11 @@ export function ChartExportMenu({ target, title, chartKind, hideValueAxis, color
       <ActionMenu
         compact
         align="end"
-        label={title ? `Экспорт графика: ${title}` : 'Экспорт графика'}
+        label={title ? `${typeMenu.length ? 'Действия с графиком' : 'Экспорт графика'}: ${title}` : 'Действия с графиком'}
         items={[
-          { id: 'png', label: 'Экспорт в PNG', disabled: status === 'exporting', onSelect: () => void exportChart('png') },
-          { id: 'xlsx', label: 'Экспорт в Excel', disabled: status === 'exporting', onSelect: () => void exportChart('xlsx') },
+          ...typeMenu,
+          { id: 'png', label: 'Экспорт в PNG', disabled: status === 'exporting' || rows.length === 0, onSelect: () => void exportChart('png') },
+          { id: 'xlsx', label: 'Экспорт в Excel', disabled: status === 'exporting' || rows.length === 0, onSelect: () => void exportChart('xlsx') },
         ]}
       />
       {status === 'error' && <span className={styles.error} role="alert">Не удалось скачать файл. Попробуйте ещё раз.</span>}

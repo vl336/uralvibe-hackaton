@@ -1,7 +1,7 @@
 import type { Feature, FileContent } from 'write-excel-file/browser';
 
 export type WorkbookChart = {
-  kind: 'bar' | 'horizontal-bar' | 'line' | 'area' | 'donut';
+  kind: 'bar' | 'horizontal-bar' | 'line' | 'area' | 'donut' | 'pie';
   title: string;
   hideValueAxis?: boolean;
   style: {
@@ -71,7 +71,7 @@ function lineMarkers(rows: WorksheetRows, column: number, color: string, backgro
 
 function chartSeriesStyle(kind: WorkbookChart['kind'], style: WorkbookChart['style'], index: number, rows: WorksheetRows) {
   const { colors, background } = style;
-  if (kind === 'donut') {
+  if (kind === 'donut' || kind === 'pie') {
     return colors.slice(0, rows.length).map((color, point) => `<c:dPt><c:idx val="${point}"/>
       <c:spPr>${solidFill(color)}${stroke(background, 19050)}</c:spPr>
     </c:dPt>`).join('');
@@ -151,6 +151,8 @@ function chartPlot(chart: WorkbookChart, series: string, lineOverlay: string) {
   switch (kind) {
     case 'donut':
       return `<c:doughnutChart><c:varyColors val="1"/>${series}<c:holeSize val="65"/></c:doughnutChart>`;
+    case 'pie':
+      return `<c:pieChart><c:varyColors val="1"/>${series}</c:pieChart>`;
     case 'line':
       return `${linePlot(series)}${chartAxes(chart)}`;
     case 'area':
@@ -170,7 +172,8 @@ function chartXml(sheet: string, columns: readonly string[], rows: WorksheetRows
   const sheetReference = escapeXml(`'${sheet.replaceAll("'", "''")}'!`);
   const lastRow = rows.length + 1;
   const categories = stringReference(`${sheetReference}$A$2:$A$${lastRow}`, rows.map((row) => String(row[0] ?? '')));
-  const seriesColumns = columns.slice(1, chart.kind === 'donut' ? 2 : undefined);
+  const radial = chart.kind === 'donut' || chart.kind === 'pie';
+  const seriesColumns = columns.slice(1, radial ? 2 : undefined);
   const seriesValues = seriesColumns.map((label, index) => {
     const column = columnName(index + 1);
     const title = stringReference(`${sheetReference}$${column}$1`, [label]);
@@ -194,7 +197,7 @@ function chartXml(sheet: string, columns: readonly string[], rows: WorksheetRows
   const hiddenLegendEntries = chart.kind === 'area'
     ? seriesValues.map((_, index) => `<c:legendEntry><c:idx val="${index}"/><c:delete val="1"/></c:legendEntry>`).join('')
     : '';
-  const legend = chart.kind === 'donut' || chart.kind === 'area' || columns.length > 2
+  const legend = radial || chart.kind === 'area' || columns.length > 2
     ? `<c:legend><c:legendPos val="b"/>${hiddenLegendEntries}<c:overlay val="0"/>${chartText(1000, style.text)}</c:legend>`
     : '';
 

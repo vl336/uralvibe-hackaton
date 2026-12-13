@@ -11,6 +11,7 @@ type Props = {
   visibility: ChartVisibility;
   series: readonly ChartSeries[];
   donutSummary?: DonutSummary;
+  solid?: boolean;
   prefersReducedMotion: boolean;
 };
 
@@ -19,6 +20,7 @@ export function DonutChart({
   visibility,
   series,
   donutSummary,
+  solid = false,
   prefersReducedMotion,
 }: Props) {
   const { visible, legend, total } = visibleDonutData(slices, visibility.isVisible);
@@ -34,7 +36,7 @@ export function DonutChart({
           nameKey="name"
           cx="50%"
           cy="50%"
-          innerRadius={donutSummary ? '67%' : '62%'}
+          innerRadius={solid ? 0 : donutSummary ? '67%' : '62%'}
           outerRadius={donutSummary ? '95%' : '88%'}
           paddingAngle={visible.length <= 1 ? 0 : 2}
           isAnimationActive={!donutSummary && !prefersReducedMotion}
