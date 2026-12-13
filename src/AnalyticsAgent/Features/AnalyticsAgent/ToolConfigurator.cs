@@ -22,6 +22,8 @@ internal static class ToolConfigurator
             .Select(item => item.Key);
 
         var typical = services.GetRequiredService<TypicalAnalyticsTools>();
+        registry.Register("get_employee_list",
+            "Обезличенный список сотрудников на дату as_of (null — последний срез). Одна строка на человека. Без выбора полей передай fields=[] для уточнения.", typical.EmployeeList);
         registry.Register("get_workforce",
             "Численность, доля категории, возраст, ССЧ, динамика и топ участков. Для доли фильтр PersonnelCategory задаёт числитель. Monthly — снимки по месяцам, YearEnds — на конец каждого года. На текущую дату start/end=null.", typical.Workforce);
         registry.Register("get_movements",
@@ -60,7 +62,7 @@ internal static class ToolConfigurator
             services.GetRequiredService<QueryAnalyticsTool>().ExecuteAsync);
         registry.Register(
             "request_clarification",
-            "Задать уточняющий вопрос и предложить варианты ответа для кнопок.",
+            "Спросить только о недостающих условиях и предложить кнопки. Если указан диапазон лет, период уже известен.",
             RequestClarificationTool.Execute);
         registry.Register(
             "get_chart_instructions",

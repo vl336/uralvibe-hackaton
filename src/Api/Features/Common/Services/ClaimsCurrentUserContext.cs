@@ -33,5 +33,5 @@ internal sealed class ClaimsCurrentUserContext(IHttpContextAccessor httpContextA
         httpContextAccessor.HttpContext?.User.FindFirstValue(ClaimTypes.Role)
         ?? string.Empty;
 
-    public bool CanViewSql => Role == AccessRoleCatalog.HrRoleCode;
+    public bool CanViewSql => Role is AccessRoleCatalog.HrRoleCode or AccessRoleCatalog.AdminRoleCode;
 }

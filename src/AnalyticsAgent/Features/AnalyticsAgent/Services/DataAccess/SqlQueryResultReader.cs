@@ -18,11 +18,11 @@ internal sealed class SqlQueryResultReader(IOptions<DatabaseConfig> configOption
     public async Task<SqlQueryResult> ReadAsync(
         SqliteDataReader reader,
         string validatedSql,
-        string metric,
+        AnalyticsPlan plan,
         CancellationToken cancellationToken)
     {
         // У вакансий нет данных сотрудников, размер выборки по людям к ним неприменим.
-        var requiresMinimum = metric is not ("open_vacancy_count" or "closed_vacancy_count"
+        var requiresMinimum = plan.Metric is not ("open_vacancy_count" or "closed_vacancy_count"
             or "average_vacancy_close_days" or "closed_vacancy_source_share");
         var minimum = reader.FieldCount - 1;
         if (minimum < 1 || reader.GetName(minimum) != "__minimum")
@@ -30,10 +30,17 @@ internal sealed class SqlQueryResultReader(IOptions<DatabaseConfig> configOption
             throw new AgentException("Не удалось проверить размер групп.", 403);
         }
 
-        var columnCount = Math.Min(minimum, config.MaxColumns);
+        var visible = plan.EmployeeList ? plan.GroupBy.Length : minimum;
+        var columnCount = Math.Min(visible, config.MaxColumns);
         var columns = GetUniqueColumnNames(reader, columnCount);
+        if (plan.EmployeeList && !columns.SequenceEqual(plan.GroupBy))
+        {
+            return SqlQueryResult.Failure("Не удалось вывести выбранные поля списка. Выберите меньше столбцов.");
+        }
+
+        var headcount = plan.EmployeeList ? reader.GetOrdinal("headcount") : -1;
         var rows = new List<IReadOnlyDictionary<string, JsonElement>>(config.MaxRows);
-        var truncated = columnCount < minimum;
+        var truncated = columnCount < visible;
         var emptyResult = new QueryDataSet(
             ResultName, columns, [], false, $"ds_{Guid.NewGuid():N}", config.SourceId, validatedSql, new HashSet<string>());
         var characters = JsonSerializer.Serialize(new { dataSetId = emptyResult.DataSetId, data = emptyResult }).Length;
@@ -57,22 +64,20 @@ internal sealed class SqlQueryResultReader(IOptions<DatabaseConfig> configOption
             }
 
             var (row, cellsTruncated) = ReadRow(reader, columns);
-            var rowCharacters = JsonSerializer.Serialize(row).Length + (rows.Count == 0 ? 0 : 1);
-            if (characters + rowCharacters > config.MaxQueryResultCharacters)
+            // Список разворачиваем только из проверенных групп, без идентификаторов и порядка сотрудников.
+            int? employees = plan.EmployeeList ? reader.GetInt32(headcount) : null;
+            truncated |= cellsTruncated;
+            if (!TryAppendRows(rows, row, employees, ref characters))
             {
                 if (rows.Count == 0)
                 {
                     return SqlQueryResult.Failure(
-                        "Строка результата слишком большая. Выберите меньше столбцов или более короткие значения.");
+                        "Результат не помещается в лимит ответа. Выберите меньше столбцов или более короткие значения.");
                 }
 
                 truncated = true;
                 break;
             }
-
-            rows.Add(row);
-            characters += rowCharacters;
-            truncated |= cellsTruncated;
         }
 
         if (requiresMinimum && rows.Count == 0)
@@ -86,6 +91,21 @@ internal sealed class SqlQueryResultReader(IOptions<DatabaseConfig> configOption
             Truncated = truncated,
             NumericColumns = columns.Where(column => IsNumeric(rows, column)).ToHashSet(StringComparer.Ordinal)
         });
+    }
+
+    private bool TryAppendRows(List<IReadOnlyDictionary<string, JsonElement>> rows,
+        IReadOnlyDictionary<string, JsonElement> row, int? employees, ref int characters)
+    {
+        var copies = employees ?? 1;
+        var rowLength = JsonSerializer.Serialize(row).Length + 1;
+        var firstComma = rows.Count == 0 ? 1 : 0;
+        var available = (config.MaxQueryResultCharacters - characters + firstComma) / rowLength;
+        var count = Math.Min(copies, Math.Min(config.MaxRows - rows.Count, available));
+        if (count == 0 || employees.HasValue && count < AnalyticsPlanValidator.MinimumEmployees) return false;
+
+        rows.AddRange(Enumerable.Repeat(row, count));
+        characters += count * rowLength - firstComma;
+        return count == copies;
     }
 
     private static bool IsNumeric(IEnumerable<IReadOnlyDictionary<string, JsonElement>> rows, string column)

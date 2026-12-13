@@ -163,7 +163,7 @@ public sealed partial class TypicalAnalyticsTests
         };
     }
 
-    private sealed class ToolChoice(string? name, object args) : ILlmClient
+    private sealed class ToolChoice(string? name, object args, ChatToolCall? firstCall = null) : ILlmClient
     {
         public string Model => "scripted";
         public int Calls { get; private set; }
@@ -172,7 +172,12 @@ public sealed partial class TypicalAnalyticsTests
             IReadOnlyList<ChatTool> tools, ActivityContext traceContext, [EnumeratorCancellation] CancellationToken cancellationToken)
         {
             await Task.CompletedTask;
-            if (++Calls == 1 && name is not null)
+            Calls++;
+            if (Calls == 1 && firstCall is not null)
+            {
+                yield return new LlmTurn("", new AssistantChatMessage([firstCall]));
+            }
+            else if (Calls == (firstCall is null ? 1 : 2) && name is not null)
             {
                 Assert.Contains(tools, t => t.FunctionName == name);
                 var call = ChatToolCall.CreateFunctionToolCall("test", name, BinaryData.FromObjectAsJson(args));

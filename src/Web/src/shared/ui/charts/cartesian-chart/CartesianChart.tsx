@@ -13,7 +13,6 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { ChartLegend } from '../chart-legend/ChartLegend';
 import { ChartTooltip } from '../chart-tooltip/ChartTooltip';
 import {
   computeHorizontalBarHeight,
@@ -33,7 +32,7 @@ type Props = {
   kind: 'bar' | 'line' | 'area';
   horizontal?: boolean;
   data: readonly NormalizedCartesianRow[];
-  series: readonly ChartSeries[];
+  series: readonly (ChartSeries & { styleIndex: number })[];
   labelMap: ReadonlyMap<string, string>;
   hasNegative: boolean;
   hasPositive: boolean;
@@ -178,12 +177,12 @@ export function CartesianChart({
                 wrapperStyle={tooltipWrapperStyle}
                 allowEscapeViewBox={{ x: false, y: false }}
               />
-              {series.map((s, index) => (
+              {series.map((s) => (
                 <Bar
                   key={s.dataKey}
                   dataKey={s.dataKey}
                   name={s.label}
-                  fill={getSeriesColor(index)}
+                  fill={getSeriesColor(s.styleIndex)}
                   maxBarSize={32}
                   radius={hasNegative ? 0 : [0, 3, 3, 0]}
                   isAnimationActive={isAnimationActive}
@@ -193,7 +192,6 @@ export function CartesianChart({
             </BarChart>
           </ResponsiveContainer>
         </div>
-        {series.length > 1 && <ChartLegend variant="series" series={series} />}
       </div>
     );
   }
@@ -232,12 +230,12 @@ export function CartesianChart({
                 wrapperStyle={tooltipWrapperStyle}
                 allowEscapeViewBox={{ x: false, y: false }}
               />
-              {series.map((s, index) => (
+              {series.map((s) => (
                 <Bar
                   key={s.dataKey}
                   dataKey={s.dataKey}
                   name={s.label}
-                  fill={getSeriesColor(index)}
+                  fill={getSeriesColor(s.styleIndex)}
                   maxBarSize={32}
                   radius={hasNegative ? 0 : [3, 3, 0, 0]}
                   isAnimationActive={isAnimationActive}
@@ -273,8 +271,8 @@ export function CartesianChart({
                 wrapperStyle={tooltipWrapperStyle}
                 allowEscapeViewBox={{ x: false, y: false }}
               />
-              {series.map((s, index) => {
-                const color = getSeriesColor(index);
+              {series.map((s) => {
+                const color = getSeriesColor(s.styleIndex);
                 return (
                   <Line
                     key={s.dataKey}
@@ -283,7 +281,7 @@ export function CartesianChart({
                     name={s.label}
                     stroke={color}
                     strokeWidth={2.5}
-                    strokeDasharray={getDashPattern(index)}
+                    strokeDasharray={getDashPattern(s.styleIndex)}
                     connectNulls={false}
                     dot={renderLineDot(s.dataKey, color)}
                     activeDot={{ r: 4 }}
@@ -321,8 +319,8 @@ export function CartesianChart({
                 wrapperStyle={tooltipWrapperStyle}
                 allowEscapeViewBox={{ x: false, y: false }}
               />
-              {series.map((s, index) => {
-                const color = getSeriesColor(index);
+              {series.map((s) => {
+                const color = getSeriesColor(s.styleIndex);
                 return (
                   <Area
                     key={s.dataKey}
@@ -345,7 +343,6 @@ export function CartesianChart({
           )}
         </ResponsiveContainer>
       </div>
-      {series.length > 1 && <ChartLegend variant="series" series={series} />}
     </div>
   );
 }

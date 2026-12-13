@@ -88,3 +88,14 @@
   color: var(--chart-muted);
   font-size: var(--chart-label-size);
 }
+
+.hiddenSeries {
+  display: grid;
+  place-items: center;
+  block-size: 300px;
+  max-block-size: 460px;
+  margin: 0;
+  text-align: center;
+  font-size: var(--chart-label-size);
+  color: var(--chart-muted);
+}

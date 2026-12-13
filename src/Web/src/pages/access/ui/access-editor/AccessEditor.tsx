@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { getUserInitials } from '@/entities/user';
+import { getUserInitials, getUserRoleLabel } from '@/entities/user';
 import type { AccessAssignment, AccessRole, AdminUser } from '@/features/access-admin';
 import { Button } from '@/shared/ui/button/Button';
 import { Select } from '@/shared/ui/select/Select';
@@ -91,7 +91,7 @@ export function AccessEditor({ user, roles, saving, onSave }: Props) {
             if (nextRole === 'HR' && scopeRows.length === 0) setAllOrganizations(true);
           });
         }}>
-          {roles.map(({ code, name }) => <option key={code} value={code}>{name}</option>)}
+          {roles.map(({ code, name }) => <option key={code} value={code}>{getUserRoleLabel(code, name)}</option>)}
         </Select>
         {roleCode === 'ADMIN' && <p>Область аналитики администратора охватывает всю компанию.</p>}
         {scopedRole && (
