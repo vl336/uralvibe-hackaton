@@ -32,7 +32,11 @@ public sealed partial class ChatsAndReportsEndToEndTests
 
         string[] order = [ids[2], ids[0], ids[1]];
         string[] fullWidth = [ids[1]];
-        using var save = await owner.PatchAsJsonAsync(path, new { viewConfig = GridConfig(order, fullWidth), version = 1 });
+        var viewConfig = GridConfig(order, fullWidth) with
+        {
+            ChartViews = new Dictionary<string, string> { [ids[0]] = "area", [ids[1]] = "horizontal-bar" }
+        };
+        using var save = await owner.PatchAsJsonAsync(path, new { viewConfig, version = 1 });
         save.EnsureSuccessStatusCode();
         var saved = await owner.GetFromJsonAsync<JsonElement>(path);
         Assert.Equal("saved", saved.GetProperty("status").GetString());
@@ -51,6 +55,8 @@ public sealed partial class ChatsAndReportsEndToEndTests
         var reopened = await owner.GetFromJsonAsync<JsonElement>(path);
         Assert.Equal(order, reopened.GetProperty("viewConfig").GetProperty("chartOrder").Deserialize<string[]>());
         Assert.Equal(fullWidth, reopened.GetProperty("viewConfig").GetProperty("fullWidthChartIds").Deserialize<string[]>());
+        Assert.Equal("area", reopened.GetProperty("viewConfig").GetProperty("chartViews").GetProperty(ids[0]).GetString());
+        Assert.Equal("horizontal-bar", reopened.GetProperty("viewConfig").GetProperty("chartViews").GetProperty(ids[1]).GetString());
         Assert.True(JsonElement.DeepEquals(refreshed, reopened.GetProperty("currentSnapshot").GetProperty("charts")));
         Assert.DoesNotContain("private_department_plan", reopened.GetRawText());
         var history = await owner.GetFromJsonAsync<JsonElement>($"{path}/snapshots");
@@ -73,7 +79,9 @@ public sealed partial class ChatsAndReportsEndToEndTests
             GridConfig([ids[0], ids[1], foreignId]),
             GridConfig([ids[0], ids[1]]),
             GridConfig(ids, [ids[0], ids[0]]),
-            GridConfig(ids, [foreignId])
+            GridConfig(ids, [foreignId]),
+            GridConfig(ids) with { ChartViews = new Dictionary<string, string> { [foreignId] = "line" } },
+            GridConfig(ids) with { ChartViews = new Dictionary<string, string> { [ids[0]] = "unknown" } }
         ];
 
         foreach (var viewConfig in invalidConfigs)

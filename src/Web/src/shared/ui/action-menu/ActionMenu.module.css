@@ -20,6 +20,44 @@
 
 .trigger { gap: 6px; white-space: nowrap; }
 
+.submenuGroup { display: grid; }
+.indicator { margin-inline-start: auto; color: var(--accent-primary); }
+
+.submenu {
+  position-area: inline-end span-block-end;
+  position-try-fallbacks: flip-inline, flip-block, flip-inline flip-block;
+  margin: 0 4px;
+}
+
+.item.back { display: none; }
+
+@media (max-width: 560px) {
+  .panel:has(> .submenuGroup > .submenu) {
+    anchor-name: --action-menu-panel;
+    anchor-scope: --action-menu-panel;
+  }
+
+  .panel:has(> .submenuGroup > .submenu:popover-open) {
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+    pointer-events: none;
+  }
+
+  .panel:has(> .submenuGroup > .submenu:popover-open) > .item,
+  .panel:has(> .submenuGroup > .submenu:popover-open) > .submenuGroup > .item { visibility: hidden; }
+
+  .panel .submenu {
+    position-anchor: --action-menu-panel;
+    position-area: none;
+    inset: anchor(top) auto auto anchor(left);
+    margin: 0;
+    pointer-events: auto;
+  }
+
+  .item.back { display: flex; }
+}
+
 .panel:popover-open {
   display: grid;
   gap: 2px;
@@ -43,7 +81,7 @@
 
 .item:enabled:hover { background: var(--surface-selected); }
 
-.item[role='switch']:focus-visible {
+.item:focus-visible {
   outline: 2px solid var(--accent-primary);
   outline-offset: -2px;
 }

@@ -15,18 +15,23 @@ import {
   shouldUseHorizontalBar,
   visibleChartSeries,
 } from '../model/chart-adaptation';
-import type { ChartRow, ChartSpec, DonutSummary } from '../model/chart-spec';
+import type { ChartRow, ChartSpec, ChartView, DonutSummary } from '../model/chart-spec';
+import { getChartViews } from '../model/chart-views';
 import styles from './ChartRenderer.module.css';
 
 type Props = {
   spec: ChartSpec;
   rows: readonly ChartRow[];
   hideTitle?: boolean;
+  hideActions?: boolean;
   titleContent?: ReactNode;
   donutSummary?: DonutSummary;
+  categoryColors?: ReadonlyMap<string, string>;
+  truncated?: boolean;
+  numericCategoryOrder?: boolean;
+  chartView?: ChartView;
+  onChartViewChange?: (view: ChartView) => void;
 };
-
-type DonutOverride = 'auto' | 'pie' | 'bar';
 
 function usePrefersReducedMotion(): boolean {
   const [reduced, setReduced] = useState(() =>
@@ -48,17 +53,16 @@ function usePrefersReducedMotion(): boolean {
   return reduced;
 }
 
-export function ChartRenderer({ spec, rows, hideTitle = false, titleContent, donutSummary }: Props) {
-  const [donutOverride, setDonutOverride] = useState<DonutOverride>('auto');
+export function ChartRenderer({
+  spec, rows, hideTitle = false, hideActions = false, titleContent, donutSummary, categoryColors, truncated = false,
+  numericCategoryOrder = false, chartView, onChartViewChange,
+}: Props) {
+  const [localView, setLocalView] = useState<ChartView>();
   const chartRef = useRef<HTMLDivElement>(null);
   const prefersReducedMotion = usePrefersReducedMotion();
   const visibility = useChartVisibility();
   const donutVisibility = useChartVisibility();
   const { isVisible } = visibility;
-
-  useEffect(() => {
-    setDonutOverride('auto');
-  }, [spec, rows]);
 
   const isKnownType =
     spec.type === 'bar' ||
@@ -71,21 +75,29 @@ export function ChartRenderer({ spec, rows, hideTitle = false, titleContent, don
     [isKnownType, rows, spec.series],
   );
 
+  const chartViews = useMemo(
+    () => hasNumbers ? getChartViews(spec, rows, truncated, numericCategoryOrder) : [],
+    [hasNumbers, spec, rows, truncated, numericCategoryOrder],
+  );
+  const requestedView = onChartViewChange ? chartView : chartView ?? localView;
+  const selectedView = requestedView && chartViews.includes(requestedView) ? requestedView : undefined;
+  const radial = selectedView ? selectedView === 'donut' || selectedView === 'pie' : spec.type === 'donut';
   const donut = useMemo(() => {
-    if (!hasNumbers || spec.type !== 'donut') {
+    if (!hasNumbers || !radial) {
       return null;
     }
     return prepareDonutData(rows, spec, {
-      donutColors: donutSummary?.colors,
-      forcePie: donutOverride === 'pie',
+      donutColors: categoryColors
+        ? rows.map((row, index) => categoryColors.get(String(row[spec.categoryKey])) ?? getSeriesColor(index))
+        : donutSummary?.colors,
+      forcePie: selectedView === 'donut' || selectedView === 'pie',
       isSummary: Boolean(donutSummary),
     });
-  }, [hasNumbers, spec, rows, donutSummary, donutOverride]);
+  }, [hasNumbers, radial, spec, rows, donutSummary, selectedView, categoryColors]);
 
-  const showBarFromDonut =
-    spec.type === 'donut' &&
-    !donutSummary &&
-    (donutOverride === 'bar' || donut?.kind === 'bar-fallback');
+  const view = selectedView ?? spec.type;
+  const cartesianKind = view === 'line' || view === 'area' ? view : 'bar';
+  const showBarFromDonut = spec.type === 'donut' && cartesianKind === 'bar' && donut?.kind !== 'pie';
 
   const series = useMemo(
     () => visibleChartSeries(spec.type === 'donut' ? spec.series.slice(0, 1) : spec.series, isVisible),
@@ -95,11 +107,11 @@ export function ChartRenderer({ spec, rows, hideTitle = false, titleContent, don
     if (!hasNumbers) {
       return null;
     }
-    if (showBarFromDonut) {
+    if (showBarFromDonut && series.length > 0) {
       return prepareDonutBarRows(rows, spec);
     }
-    return prepareCartesianRows(rows, { ...spec, series });
-  }, [hasNumbers, showBarFromDonut, rows, spec, series]);
+    return prepareCartesianRows(rows, { ...spec, type: cartesianKind, series }, numericCategoryOrder);
+  }, [hasNumbers, showBarFromDonut, rows, spec, series, cartesianKind, numericCategoryOrder]);
 
   if (!hasNumbers || !cartesian) {
     const message = !isKnownType
@@ -115,41 +127,39 @@ export function ChartRenderer({ spec, rows, hideTitle = false, titleContent, don
     );
   }
 
-  const canToggleDonutView =
-    spec.type === 'donut' &&
-    !donutSummary &&
-    (donut?.kind === 'pie'
-      ? donut.canSwitchToBar
-      : donut?.kind === 'bar-fallback' && donut.canSwitchToPie);
-
   let statusNote: string | null = null;
-  if (spec.type === 'donut' && !donutSummary && donut) {
+  if (!donutSummary && donut) {
     if (donut.kind === 'bar-fallback') {
       statusNote =
         donut.reason === 'too-many-categories'
           ? 'Показано как столбчатая диаграмма (много категорий).'
           : 'Показано как столбчатая диаграмма (неподходящие значения для круга).';
-    } else if (showBarFromDonut) {
-      statusNote = 'Показано как столбчатая диаграмма.';
     } else if (donut.groupedOtherCount > 0) {
       statusNote = `Топ-6 категорий; ещё ${donut.groupedOtherCount} объединены в «Прочее».`;
     }
   }
 
-  const showHeader = !hideTitle && Boolean(titleContent || spec.title || spec.subtitle || canToggleDonutView);
-  const pie = !showBarFromDonut && donut?.kind === 'pie' ? donut : null;
-  const horizontal = showBarFromDonut || (spec.type === 'bar' && shouldUseHorizontalBar(spec, cartesian.data));
-  const chartKind = pie ? 'donut' : horizontal ? 'horizontal-bar' : spec.type;
+  const showHeader = !hideTitle && Boolean(titleContent || spec.title || spec.subtitle || statusNote);
+  const pie = donut?.kind === 'pie' ? donut : null;
+  const horizontal = selectedView === 'horizontal-bar' || (!selectedView
+    && (showBarFromDonut || (spec.type === 'bar' && shouldUseHorizontalBar(spec, cartesian.data))));
+  const chartKind = pie ? selectedView === 'pie' ? 'pie' : 'donut' : horizontal ? 'horizontal-bar' : cartesianKind;
   const pieSlices = pie?.slices.filter(({ id }) => donutVisibility.isVisible(id));
   const canShowCartesian = series.length > 0 && hasNumericData(cartesian.data, series);
+  const barColors = chartKind !== 'pie' && chartKind !== 'donut' && cartesianKind === 'bar'
+    && categoryColors && series.length === 1
+    ? cartesian.data.map((row, index) => categoryColors.get(row[DISPLAY_CATEGORY_KEY]) ?? getSeriesColor(index))
+    : undefined;
   const exportSeries = pie ? spec.series.slice(0, 1) : series;
   const exportRows = pieSlices
     ? pieSlices.map(({ name, value }) => [name, value])
-    : cartesian.data.map((row) => [row[DISPLAY_CATEGORY_KEY], ...series.map(({ dataKey }) => row[dataKey] ?? null)]);
+    : canShowCartesian
+      ? cartesian.data.map((row) => [row[DISPLAY_CATEGORY_KEY], ...series.map(({ dataKey }) => row[dataKey] ?? null)])
+      : [];
 
   return (
     <div className={styles.root} ref={chartRef}>
-      <header className={styles.header}>
+      {(showHeader || !hideActions) && <header className={styles.header}>
         <div className={styles.headerRow}>
           {showHeader && (
             <div className={styles.titles}>
@@ -157,32 +167,24 @@ export function ChartRenderer({ spec, rows, hideTitle = false, titleContent, don
               {spec.subtitle && <p className={styles.subtitle}>{spec.subtitle}</p>}
             </div>
           )}
-          <div className={styles.actions} data-png-exclude="">
-            {showHeader && canToggleDonutView && (
-              <button
-                type="button"
-                className={styles.modeToggle}
-                onClick={() =>
-                  setDonutOverride(showBarFromDonut ? 'pie' : 'bar')
-                }
-              >
-                {showBarFromDonut ? 'Круговая (топ-6)' : 'Столбцы'}
-              </button>
-            )}
-            {(pieSlices ? pieSlices.length > 0 : canShowCartesian) && (
+          {!hideActions && <div className={styles.actions} data-png-exclude="">
+            {(exportRows.length > 0 || chartViews.length > 1) && (
               <ChartExportMenu
                 target={chartRef}
                 title={spec.title}
                 chartKind={chartKind}
-                colors={pieSlices?.map(({ color }) => color) ?? series.map(({ styleIndex }) => getSeriesColor(styleIndex))}
+                colorByCategory={Boolean(barColors)}
+                colors={pieSlices?.map(({ color }) => color) ?? barColors ?? series.map(({ styleIndex }) => getSeriesColor(styleIndex))}
                 columns={['Категория', ...exportSeries.map(({ label }) => label)]}
                 rows={exportRows}
+                chartViews={chartViews}
+                onChartViewChange={onChartViewChange ?? setLocalView}
               />
             )}
-          </div>
+          </div>}
         </div>
         {showHeader && statusNote && <p className={styles.note}>{statusNote}</p>}
-      </header>
+      </header>}
 
       {pie ? (
         <DonutChart
@@ -190,6 +192,7 @@ export function ChartRenderer({ spec, rows, hideTitle = false, titleContent, don
           visibility={donutVisibility}
           series={spec.series}
           donutSummary={donutSummary}
+          solid={selectedView === 'pie'}
           prefersReducedMotion={prefersReducedMotion}
         />
       ) : !canShowCartesian ? (
@@ -202,17 +205,18 @@ export function ChartRenderer({ spec, rows, hideTitle = false, titleContent, don
         </p>
       ) : (
         <CartesianChart
-          kind={spec.type === 'donut' ? 'bar' : spec.type}
+          kind={cartesianKind}
           horizontal={horizontal}
           data={cartesian.data}
           series={series}
+          categoryColors={barColors}
           labelMap={cartesian.labelMap}
           hasNegative={cartesian.hasNegative}
           hasPositive={cartesian.hasPositive}
           prefersReducedMotion={prefersReducedMotion}
         />
       )}
-      {spec.type !== 'donut' && spec.series.length > 1 && (
+      {!pie && spec.type !== 'donut' && spec.series.length > 1 && (
         <ChartLegend variant="series" series={spec.series} visibility={visibility} />
       )}
     </div>

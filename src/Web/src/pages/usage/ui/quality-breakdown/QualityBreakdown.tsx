@@ -10,6 +10,7 @@ const qualitySpec: ChartSpec = {
   categoryKey: 'label',
   series: [{ dataKey: 'count', label: 'Ответы' }],
 };
+const categoryColors = new Map([['Верно', 'var(--chart-positive)'], ['С ошибкой', 'var(--chart-negative)']]);
 
 export function QualityBreakdown({ quality }: { quality: UsageDashboard['quality'] }) {
   const { isVisible, toggle } = useChartVisibility();
@@ -29,7 +30,8 @@ export function QualityBreakdown({ quality }: { quality: UsageDashboard['quality
           {selected.some(({ count }) => count > 0) ? (
             <ChartRenderer
               spec={qualitySpec}
-              rows={rows.map((row) => isVisible(row.label) ? row : { ...row, count: 0 })}
+              rows={selected}
+              categoryColors={categoryColors}
               hideTitle
               donutSummary={{
                 value: single ? formatCount(single.count) : formatRatio(quality.accuracy),

@@ -6,7 +6,8 @@
 .metric { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 43px; min-block-size: 52px; margin-block-start: 10px; }
 .metric strong { font: 400 41px/1.24 var(--font-heading); }
 .metric span { color: var(--text-secondary); font-size: 13px; }
-.plot { min-inline-size: 0; block-size: 180px; margin-block-start: 10px; }
+.plot { min-inline-size: 0; margin-block-start: 10px; --chart-canvas-height: 180px; }
+.plot[data-area='true'] { block-size: var(--chart-canvas-height); }
 
 @media (max-width: 700px) {
   .card { min-block-size: 0; padding: 16px; }

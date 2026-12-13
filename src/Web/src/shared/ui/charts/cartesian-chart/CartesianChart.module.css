@@ -8,7 +8,7 @@
 
 .canvas {
   inline-size: 100%;
-  block-size: 300px;
+  block-size: var(--chart-canvas-height, 300px);
   min-inline-size: 0;
 }
 
