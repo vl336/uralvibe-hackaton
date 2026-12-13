@@ -1,5 +1,5 @@
 using System.ComponentModel.DataAnnotations;
-using HrAssistant.Features.Reports.Models;
+using HrAssistant.Features.Reports.Contracts;
 
 namespace HrAssistant.Features.Reports.DTOs.Requests;
 

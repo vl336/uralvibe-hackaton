@@ -1,6 +1,6 @@
 using HrAssistant.Api.Features.Common.Validation;
 using HrAssistant.Data.Entities;
-using HrAssistant.Features.Reports.Models;
+using HrAssistant.Features.Reports.Contracts;
 using HrAssistant.Features.Reports.Services;
 
 namespace HrAssistant.Features.Reports.Validation;

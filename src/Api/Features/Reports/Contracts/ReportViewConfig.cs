@@ -1,7 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace HrAssistant.Features.Reports.Models;
+namespace HrAssistant.Features.Reports.Contracts;
 
 public sealed record ReportViewConfig(
     string DataSetId,
@@ -21,8 +21,3 @@ public sealed record ReportFilterRule(
 public sealed record ReportSortRule(
     string Column,
     string Direction);
-
-public sealed record ReportDataScope(
-    string SourceId,
-    string Classification = "synthetic",
-    IReadOnlyList<string>? AllowedRoles = null);

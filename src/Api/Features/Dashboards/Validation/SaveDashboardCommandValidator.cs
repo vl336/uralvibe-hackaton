@@ -22,6 +22,14 @@ internal sealed class SaveDashboardCommandValidator : AbstractValidator<SaveDash
             .NotNull().When(command => command.Id is not null)
             .WithMessage("При изменении дашборда укажите его версию.")
             .OverridePropertyName("version");
+        RuleFor(command => command.Request.ReportId)
+            .NotEmpty().When(command => command.Request.ReportVersion is not null || command.Request.ReportViewConfig is not null)
+            .WithMessage("Укажите отчёт текущего диалога.")
+            .OverridePropertyName("reportId");
+        RuleFor(command => command.Request.ReportVersion)
+            .NotNull().When(command => command.Request.ReportViewConfig is not null)
+            .WithMessage("Укажите версию редактируемого отчёта.")
+            .OverridePropertyName("reportVersion");
         RuleFor(command => command.Request.Widgets).Custom(ValidateWidgets);
     }
 

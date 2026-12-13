@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using HrAssistant.Api.Features.Common.Contracts;
@@ -9,6 +10,7 @@ using HrAssistant.Features.Common.Contracts;
 using HrAssistant.Features.Dashboards.DTOs.Requests;
 using HrAssistant.Features.Dashboards.DTOs.Responses;
 using HrAssistant.Features.Dashboards.Models;
+using HrAssistant.Features.Reports.DTOs.Responses;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -18,6 +20,106 @@ namespace Api.Tests;
 
 public sealed partial class ChatsAndReportsEndToEndTests
 {
+    [Fact]
+    public async Task Dashboard_SavesSelectedDraftOnceAndKeepsReportOnSubsequentEdits()
+    {
+        using var owner = CreateAccessClient(userAId);
+        var answer = await CompleteChartGridAsync(owner);
+        var request = await BuildDashboardRequestAsync(owner, answer);
+        var path = $"/api/reports/{answer.GetProperty("reportId").GetString()}";
+        var draft = await owner.GetFromJsonAsync<ReportResponse>(path);
+        Assert.NotNull(draft);
+        Assert.Equal("draft", draft.Status);
+        await AskAsync(owner, "Сравни с прошлым годом", answer);
+        Assert.Empty((await ListReportsAsync(owner)).Items);
+
+        var order = ChartIds(answer.GetProperty("charts")).Reverse().ToArray();
+        var view = GridConfig(order) with { DefaultTab = "table", VisibleColumns = ["month"] };
+        request = request with { ReportId = draft.Id, ReportVersion = draft.Version, ReportViewConfig = view };
+        var board = await CreateDashboardAsync(owner, request);
+        var listed = Assert.Single((await ListReportsAsync(owner)).Items);
+        Assert.Equal(draft.Id, board.ReportId);
+        Assert.Equal(draft.Id, listed.Id);
+        var saved = await owner.GetFromJsonAsync<ReportResponse>($"/api/reports/{listed.Id}");
+        Assert.NotNull(saved);
+        Assert.Equal("saved", saved.Status);
+        Assert.Equal(request.ConversationId, saved.ConversationId);
+        Assert.Equal(draft.Version + 1, saved.Version);
+        Assert.Equal(saved.Version, board.ReportVersion);
+        Assert.Equal("table", saved.ViewMode);
+        Assert.Equal(view.VisibleColumns, saved.ViewConfig?.VisibleColumns);
+        Assert.Equal(order, saved.ViewConfig?.ChartOrder);
+
+        using var edit = await owner.PutAsJsonAsync($"/api/dashboards/{board.Id}", request with
+        {
+            Title = "Новое название дашборда", Version = board.Version, ReportVersion = saved.Version
+        });
+        edit.EnsureSuccessStatusCode();
+        Assert.Equal(saved.Id, (await edit.Content.ReadFromJsonAsync<DashboardResponse>())?.ReportId);
+        Assert.Equal(saved.Id, Assert.Single((await ListReportsAsync(owner)).Items).Id);
+        var reopened = await owner.GetFromJsonAsync<ReportResponse>(path);
+        Assert.NotNull(reopened);
+        Assert.Equal(saved.Title, reopened.Title);
+        Assert.Equal(saved.Version, reopened.Version);
+    }
+
+    [Fact]
+    public async Task Dashboard_RejectsStaleReportVersionAndAnotherConversationWithoutSaving()
+    {
+        using var owner = CreateAccessClient(userAId);
+        var answer = await CompleteChartGridAsync(owner);
+        var request = await BuildDashboardRequestAsync(owner, answer);
+        var reportId = answer.GetProperty("reportId").GetString();
+        var draft = await owner.GetFromJsonAsync<ReportResponse>($"/api/reports/{reportId}");
+        Assert.NotNull(draft);
+        using var stale = await owner.PostAsJsonAsync("/api/dashboards",
+            request with { ReportId = draft.Id, ReportVersion = draft.Version + 1 });
+        Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
+
+        using var invalidLayout = await owner.PostAsJsonAsync("/api/dashboards", request with
+        {
+            ReportId = draft.Id, ReportVersion = draft.Version, ReportViewConfig = GridConfig(["unknown"])
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, invalidLayout.StatusCode);
+
+        var other = await CompleteChartGridAsync(owner);
+        Assert.NotEqual(request.ConversationId, other.GetProperty("conversationId").GetGuid());
+        using var mixed = await owner.PostAsJsonAsync("/api/dashboards",
+            request with { ReportId = other.GetProperty("reportId").GetString(), ReportVersion = draft.Version });
+        Assert.Equal(HttpStatusCode.BadRequest, mixed.StatusCode);
+        Assert.Empty(await owner.GetFromJsonAsync<DashboardSummary[]>("/api/dashboards") ?? []);
+        Assert.Empty((await ListReportsAsync(owner)).Items);
+        var unchanged = await owner.GetFromJsonAsync<ReportResponse>($"/api/reports/{reportId}");
+        Assert.NotNull(unchanged);
+        Assert.Equal("draft", unchanged.Status);
+        Assert.Equal(draft.Version, unchanged.Version);
+    }
+
+    [Fact]
+    public async Task Dashboard_CreatesReportForMarkdownTableWithoutDraft()
+    {
+        await using var app = new TestWebApplicationFactory(sqliteConnection, "Production");
+        await using var chartless = app.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+            services.AddSingleton<IAiAgent>(new ChartlessAgent())));
+        using var owner = chartless.CreateClient();
+        owner.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", IssueJwt(userAId));
+        var answer = await AskAsync(owner, "Сравни численность отделов в таблице");
+        Assert.False(answer.TryGetProperty("reportId", out _));
+        var request = await BuildDashboardRequestAsync(owner, answer);
+        var board = await CreateDashboardAsync(owner, request);
+        Assert.False(Assert.Single(board.Sources).CanRefresh);
+        var listed = Assert.Single((await ListReportsAsync(owner)).Items);
+        Assert.Equal(listed.Id, board.ReportId);
+        var report = await owner.GetFromJsonAsync<ReportResponse>($"/api/reports/{listed.Id}");
+        Assert.NotNull(report);
+        Assert.Equal(request.ConversationId, report.ConversationId);
+        Assert.Equal("saved", report.Status);
+        Assert.Equal(answer.GetProperty("answer").GetString(), report.SourceText);
+        Assert.Equal(request.Title, report.Title);
+        Assert.Equal("text", report.ViewMode);
+        Assert.Null(report.CurrentSnapshot);
+    }
+
     [Fact]
     public async Task DashboardList_FiltersByConversationWithinOwnerAndAccessScope()
     {
@@ -361,9 +463,9 @@ public sealed partial class ChatsAndReportsEndToEndTests
         Assert.Equal(HttpStatusCode.Forbidden, otherScope.StatusCode);
     }
 
-    private async Task<SaveDashboardRequest> BuildDashboardRequestAsync(HttpClient owner)
+    private async Task<SaveDashboardRequest> BuildDashboardRequestAsync(HttpClient owner, JsonElement? answer = null)
     {
-        var completed = await CompleteChartGridAsync(owner);
+        var completed = answer ?? await CompleteChartGridAsync(owner);
         var conversationId = completed.GetProperty("conversationId").GetGuid();
         var library = await owner.GetFromJsonAsync<DashboardSource[]>($"/api/dashboards/library/{conversationId}");
         Assert.NotNull(library);

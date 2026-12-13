@@ -1,7 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using HrAssistant.Api.Features.Common.Contracts;
-using HrAssistant.Features.Reports.Models;
+using HrAssistant.Features.Reports.Contracts;
 
 namespace HrAssistant.Features.Reports.DTOs.Responses;
 

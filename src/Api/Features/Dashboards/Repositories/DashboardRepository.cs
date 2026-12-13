@@ -6,6 +6,7 @@ using HrAssistant.Features.Common.Exceptions;
 using HrAssistant.Features.Dashboards.DTOs.Responses;
 using HrAssistant.Features.Dashboards.Models;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace HrAssistant.Features.Dashboards.Repositories;
 
@@ -91,7 +92,13 @@ internal sealed class DashboardRepository(
         catch (DbUpdateConcurrencyException exception)
         {
             throw new AgentException(
-                "Дашборд уже изменён. Откройте актуальную версию.", StatusCodes.Status409Conflict, exception);
+                "Дашборд или отчёт уже изменён. Откройте актуальную версию.", StatusCodes.Status409Conflict, exception);
+        }
+        catch (DbUpdateException exception) when (exception.InnerException is PostgresException
+            { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            throw new AgentException(
+                "Запись уже сохранена в другой вкладке. Обновите страницу.", StatusCodes.Status409Conflict, exception);
         }
     }
 

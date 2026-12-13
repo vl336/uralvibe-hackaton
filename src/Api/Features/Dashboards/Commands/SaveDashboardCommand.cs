@@ -7,13 +7,17 @@ using HrAssistant.Features.Dashboards.Helpers;
 using HrAssistant.Features.Dashboards.Models;
 using HrAssistant.Features.Dashboards.Repositories;
 using HrAssistant.Features.Dashboards.Validation;
+using HrAssistant.Features.Reports.Contracts;
 using MediatR;
 
 namespace HrAssistant.Features.Dashboards.Commands;
 
 internal sealed record SaveDashboardCommand(string? Id, SaveDashboardRequest Request) : IRequest<DashboardResponse>;
 
-internal sealed class SaveDashboardHandler(DashboardRepository repository, IDashboardSourceReader reader)
+internal sealed class SaveDashboardHandler(
+    DashboardRepository repository,
+    IDashboardSourceReader reader,
+    IDashboardReportWriter reports)
     : IRequestHandler<SaveDashboardCommand, DashboardResponse>
 {
     public async Task<DashboardResponse> Handle(SaveDashboardCommand command, CancellationToken cancellationToken)
@@ -27,11 +31,15 @@ internal sealed class SaveDashboardHandler(DashboardRepository repository, IDash
         var widgets = request.Widgets.Select(item => item with { Title = item.Title.Trim() }).ToArray();
         var sources = await SelectSourcesAsync(entry, widgets, cancellationToken);
 
+        var report = await reports.PrepareAsync(
+            board.ConversationId, sources.Select(source => source.ResultId).Distinct().ToArray(),
+            title, request.ReportId, request.ReportVersion, request.ReportViewConfig, cancellationToken);
+
         board.Title = title;
         board.WidgetsJson = JsonSerializer.Serialize(widgets, JsonSerializerOptions.Web);
         board.SourcesJson = JsonSerializer.Serialize(sources, JsonSerializerOptions.Web);
         await repository.SaveAsync(board, cancellationToken);
-        return entry.ToResponse(widgets, sources);
+        return entry.ToResponse(widgets, sources) with { ReportId = report.Id, ReportVersion = report.Version };
     }
 
     private async Task<DashboardEntry> GetCurrentAsync(
