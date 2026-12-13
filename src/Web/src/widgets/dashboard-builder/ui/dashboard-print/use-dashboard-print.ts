@@ -20,19 +20,6 @@ function needsAppendix(body: HTMLElement) {
     || Array.from(body.querySelectorAll('th, td')).some((cell) => cell.scrollWidth > cell.clientWidth);
 }
 
-// Ширина потока в колонках даёт число листов для текста с реальными шрифтами и переносами.
-function textSheets(root: HTMLElement, body: HTMLElement) {
-  const content = body.firstElementChild;
-  if (body.dataset.kind !== 'text' || !content) return 1;
-  const flow = document.createElement('div');
-  flow.dataset.printFlow = '';
-  flow.append(content.cloneNode(true));
-  root.append(flow);
-  const sheets = Math.max(1, Math.round(flow.scrollWidth / flow.clientWidth));
-  flow.remove();
-  return sheets;
-}
-
 function prepareGrid(root: HTMLElement): Map<string, Overflow> {
   const continued = new Map<string, Overflow>();
   for (const body of root.querySelectorAll<HTMLElement>('[data-print-body]')) {
@@ -48,7 +35,6 @@ function prepareGrid(root: HTMLElement): Map<string, Overflow> {
       row.hidden = true;
     }
     continued.set(body.dataset.printBody ?? '', {
-      sheets: textSheets(root, body),
       visibleRows: body.querySelectorAll('tbody tr:not([hidden])').length,
     });
   }

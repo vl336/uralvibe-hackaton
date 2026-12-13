@@ -13,10 +13,10 @@ function table(id: string, length: number, width = 3): DashboardSource {
   return { id, title: id, resultId: 'result', question: '', kind: 'table', columns, rows: Array(length).fill({}) };
 }
 
-function plan(widgets: DashboardWidget[], data: DashboardSource[], sheets = 1) {
+function plan(widgets: DashboardWidget[], data: DashboardSource[]) {
   const { pages } = printGrid(widgets);
   const sources = new Map(data.map(source => [source.id, source]));
-  const overflow = new Map(widgets.map(item => [item.id, { sheets, visibleRows: 4 }]));
+  const overflow = new Map(widgets.map(item => [item.id, { visibleRows: 4 }]));
   const items = [...planAppendices(pages, sources, overflow).values()];
   assert.ok(pages.length + items.reduce((sum, item) => sum + item.pages, 0) <= 10);
   return items;
@@ -65,11 +65,14 @@ test('широкая таблица повторяет те же строки д
   assert.equal(tableSlice(wide, 8).columns[0], '0');
 });
 
-test('длинный текст делит общий лимит с таблицей', () => {
-  const items = plan([widget('text'), widget('a', 2)], [
-    { id: 'text', resultId: 'result', title: 'Вывод', kind: 'text', question: '', text: 'Текст' },
+test('если KPI не помещается на карточке, PDF отводит ему один лист, остальные получает таблица', () => {
+  const [kpi, data] = plan([widget('kpi'), widget('a', 2)], [
+    { id: 'kpi', resultId: 'result', title: 'Численность', kind: 'kpi', question: '', value: '1284', unit: 'чел.' },
     table('a', 4000),
-  ], 50);
-  assert.deepEqual(items.map(item => item.pages), [5, 4]);
-  assert.equal(appendixNote(items[0]), 'Продолжение на дашборде');
+  ]);
+  assert.equal(kpi.totalPages, 1);
+  assert.equal(kpi.pages, 1);
+  assert.deepEqual(kpi.groups, []);
+  assert.equal(appendixNote(kpi), 'Подробнее в приложении');
+  assert.equal(data.pages, 8);
 });

@@ -1,3 +1,4 @@
+export { getChartViewMenuForData } from './model/chart-views';
 export { ChartRenderer } from './chart-renderer/ChartRenderer';
 export { ChartExportMenu } from './chart-export-menu/ChartExportMenu';
 export { ChartLegendButton } from './chart-legend-button/ChartLegendButton';

@@ -58,7 +58,8 @@
   --plot-height: clamp(180px, 100cqh, 560px);
 }
 
-.plot[data-print-plot='donut'] {
+.plot[data-print-plot='donut'],
+.plot[data-print-plot='pie'] {
   inline-size: max(550px, 100%);
   --plot-height: 240px;
 }
@@ -82,4 +83,3 @@
 @container (max-width: 216px) {
   .content[data-continued] + .note { block-size: 26px; }
 }
-.content[data-kind='text'][data-continued] { mask-image: linear-gradient(black 80%, transparent); }

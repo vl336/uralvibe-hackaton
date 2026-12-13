@@ -39,7 +39,7 @@ export function DashboardBuilder(props: Props) {
   const [dragging, setDragging] = useState<DashboardSource>();
   const sidebar = editing && !board.unavailable;
   const canRefresh = !editing && saved?.canEdit
-    && saved.sources.some(source => source.kind !== 'text' && source.canRefresh !== false);
+    && saved.sources.some(source => source.canRefresh !== false);
   const dialog = useRef<HTMLDialogElement>(null);
   const finishPrint = useCallback(() => setPrinting(false), []);
 

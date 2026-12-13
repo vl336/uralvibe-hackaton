@@ -1,9 +1,8 @@
-import type { AnalyticsChart } from '@/entities/analytics';
+import { isGradeCategory, type AnalyticsChart } from '@/entities/analytics';
 import { Button } from '@/shared/ui/button/Button';
 import { ChartRenderer, type ChartRow, type ChartView } from '@/shared/ui/charts';
 import { MarkdownText } from '@/shared/ui/markdown-text/MarkdownText';
 import type { ChartLayout } from '../../model/chart-layout';
-import { isGradeCategory } from '../../model/report-charts';
 import type { ReportView } from '../../model/use-workspace';
 import { ReportChartGrid } from '../report-chart-grid/ReportChartGrid';
 import { ResultTable } from '../result-table/ResultTable';

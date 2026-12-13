@@ -3,8 +3,8 @@ import type { DashboardSource, DashboardWidget } from '@/entities/dashboard';
 import { SourcePreview } from '../source-preview/SourcePreview';
 import styles from './SourceLibrary.module.css';
 
-const kinds = { chart: 'Графики', table: 'Таблицы', text: 'Текст', kpi: 'KPI' };
-const labels = { chart: 'График', table: 'Таблица', text: 'Текст', kpi: 'Показатель' };
+const kinds = { chart: 'Графики', table: 'Таблицы', kpi: 'KPI' };
+const labels = { chart: 'График', table: 'Таблица', kpi: 'Показатель' };
 
 type Props = {
   library: DashboardSource[];
@@ -21,7 +21,7 @@ export function SourceLibrary({ library, widgets, onAdd, onDrag }: Props) {
     const needle = search.toLowerCase().trim();
     for (const source of library) {
       if (kind !== 'all' && kind !== source.kind) continue;
-      if (needle && ![source.title, source.question, source.text].some(s => s?.toLowerCase().includes(needle))) continue;
+      if (needle && ![source.title, source.question].some(s => s.toLowerCase().includes(needle))) continue;
       const group = results.get(source.resultId) ?? [];
       group.push(source);
       results.set(source.resultId, group);
@@ -58,7 +58,9 @@ export function SourceLibrary({ library, widgets, onAdd, onDrag }: Props) {
           </button>;
         })}
       </section>)}
-      {!groups.length && <p>{library.length ? 'Ничего не найдено' : 'Задайте вопрос в чате, чтобы здесь появились виджеты.'}</p>}
+      {!groups.length && <p>{library.length
+        ? 'Ничего не найдено'
+        : 'В этом диалоге пока нет графиков, таблиц и показателей.'}</p>}
     </div>
   </div>;
 }

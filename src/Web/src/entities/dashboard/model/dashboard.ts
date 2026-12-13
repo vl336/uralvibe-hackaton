@@ -1,18 +1,17 @@
 import { z } from 'zod';
-import { chartSpecSchema } from '@/shared/ui/charts';
+import { chartSpecSchema, chartViewSchema } from '@/shared/ui/charts';
 
 export const sourceSchema = z.object({
   id: z.string(),
   resultId: z.string(),
   question: z.string(),
   title: z.string(),
-  kind: z.enum(['chart', 'table', 'text', 'kpi']),
+  kind: z.enum(['chart', 'table', 'kpi']),
   canRefresh: z.boolean().optional(),
   chartSpec: chartSpecSchema.nullish(),
   columns: z.array(z.string()).nullish(),
   rows: z.array(z.record(z.string(), z.unknown())).nullish(),
   truncated: z.boolean().nullish(),
-  text: z.string().nullish(),
   value: z.string().nullish(),
   unit: z.string().nullish(),
 });
@@ -20,6 +19,7 @@ export const sourceSchema = z.object({
 const widgetSchema = z.object({
   id: z.string(),
   sourceId: z.string(),
+  chartView: chartViewSchema.optional(),
   title: z.string(),
   x: z.number().int().nonnegative(),
   y: z.number().int().nonnegative(),

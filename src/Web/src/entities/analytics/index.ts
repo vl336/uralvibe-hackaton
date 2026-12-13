@@ -1,3 +1,4 @@
+export { isGradeCategory } from './model/category';
 export { streamingText, visibleAnswer } from './model/answer-text';
 export {
   deleteConversation,

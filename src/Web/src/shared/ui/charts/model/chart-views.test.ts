@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { ChartSpec } from './chart-spec.ts';
 import { DISPLAY_CATEGORY_KEY, prepareCartesianRows } from './chart-adaptation.ts';
-import { getChartViews } from './chart-views.ts';
+import { getChartViewMenuForData, getChartViews } from './chart-views.ts';
 
 const spec: ChartSpec = {
   version: 1, type: 'bar', title: 'Показатель', categoryKey: 'category',
@@ -39,4 +39,28 @@ test('ordered numeric categories offer a line and are sorted numerically', () =>
   assert.deepEqual(getChartViews(spec, [grades[0], grades[0]], false, true), bars);
   const { data } = prepareCartesianRows(grades, { ...spec, type: 'line' }, true);
   assert.deepEqual(data.map((row) => row[DISPLAY_CATEGORY_KEY]), ['1', '2', '10']);
+});
+
+test('chart view menu keeps a compatible selection and falls back when data changes', () => {
+  const saved = { ...spec, partsOfWhole: true };
+  const choices: string[] = [];
+  const onChange = (value: string) => choices.push(value);
+  const [whole] = getChartViewMenuForData(saved, months, false, false, 'pie', onChange);
+  assert.equal(whole.items.find(item => item.selected)?.id, 'pie');
+  whole.items.find(item => item.id === 'pie')?.onSelect();
+  whole.items.find(item => item.id === 'line')?.onSelect();
+  assert.deepEqual(choices, ['line']);
+
+  const [partial] = getChartViewMenuForData(saved, months, true, false, 'pie', onChange);
+  assert.equal(partial.items.find(item => item.selected)?.id, 'bar');
+  assert.equal(partial.items.some(item => item.id === 'pie'), false);
+  assert.deepEqual(getChartViewMenuForData(saved, [], false, false, 'pie', onChange), []);
+});
+
+test('chart view menu marks the actual automatic orientation and respects an explicit override', () => {
+  const horizontal = { ...spec, orientation: 'horizontal' as const };
+  const [automatic] = getChartViewMenuForData(horizontal, departments, false, false, undefined, () => {});
+  assert.equal(automatic.items.find(item => item.selected)?.id, 'horizontal-bar');
+  const [vertical] = getChartViewMenuForData(horizontal, departments, false, false, 'bar', () => {});
+  assert.equal(vertical.items.find(item => item.selected)?.id, 'bar');
 });

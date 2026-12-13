@@ -33,10 +33,11 @@ export function useDashboard({ id, conversationId: conversation, share, white, o
   const [history, setHistory] = useState<DashboardWidget[][]>([]);
   const conversationId = saved?.conversationId ?? conversation;
   const dirty = saved ? title !== saved.title || widgets !== saved.widgets : widgets.length > 0;
-  const sources = useMemo(() => {
+  const { sources, previews } = useMemo(() => {
     const all = new Map(library.map(item => [item.id, item]));
     saved?.sources.forEach(item => all.set(item.id, item));
-    return [...all.values()];
+    const previews = library.map(item => all.get(item.id) ?? item);
+    return { sources: [...all.values()], previews };
   }, [library, saved]);
 
   function reset(board: Dashboard) {
@@ -171,7 +172,7 @@ export function useDashboard({ id, conversationId: conversation, share, white, o
   }
 
   return {
-    saved, conversationId, title, setTitle, widgets, sources, library, editing, notice, setNotice,
+    saved, conversationId, title, setTitle, widgets, sources, library: previews, editing, notice, setNotice,
     dirty, loading, error, save, edit, refresh, link, setLink, openLink, revoke, change, reload, remove,
     busy: Boolean(pending), refreshing: pending === 'refresh', refreshedAt,
     unavailable, canUndo: Boolean(history.length), undo, cancel: () => saved && reset(saved),

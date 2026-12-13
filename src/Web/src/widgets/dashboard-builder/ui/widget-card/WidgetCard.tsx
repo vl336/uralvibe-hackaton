@@ -1,8 +1,8 @@
 import { useState, type KeyboardEvent } from 'react';
-import { type DashboardSource, type DashboardWidget } from '@/entities/dashboard';
+import { isGradeCategory } from '@/entities/analytics';
+import { formatKpi, type DashboardSource, type DashboardWidget } from '@/entities/dashboard';
 import { ActionMenu } from '@/shared/ui/action-menu/ActionMenu';
-import { ChartRenderer } from '@/shared/ui/charts';
-import { MarkdownText } from '@/shared/ui/markdown-text/MarkdownText';
+import { ChartRenderer, getChartViewMenuForData } from '@/shared/ui/charts';
 import { columns } from '../../model/layout';
 import { WidgetTable } from '../widget-table/WidgetTable';
 import { WidgetPosition } from '../widget-position/WidgetPosition';
@@ -17,20 +17,28 @@ type Props = {
   onDelete: () => void;
 };
 
-function Content({ source }: { source?: DashboardSource }) {
+function Content({ source, chartView }: { source?: DashboardSource; chartView: DashboardWidget['chartView'] }) {
   if (!source) return <p>Данные недоступны</p>;
   if (source.kind === 'chart' && source.chartSpec) {
-    return <ChartRenderer spec={source.chartSpec} rows={source.rows ?? []} fitContainer hideTitle hideActions disableAnimation />;
+    return <ChartRenderer spec={source.chartSpec} rows={source.rows ?? []} chartView={chartView}
+      numericCategoryOrder={isGradeCategory(source.chartSpec.categoryKey)} truncated={source.truncated ?? false}
+      fitContainer hideTitle hideActions disableAnimation />;
   }
   if (source.kind === 'table') return <WidgetTable source={source} />;
-  if (source.kind === 'kpi') return <div className={styles.kpi}>{source.value} <small>{source.unit}</small></div>;
-  return <MarkdownText content={source.text ?? ''} compact />;
+  if (source.kind === 'kpi') return <div className={styles.kpi}>{formatKpi(source.value)} <small>{source.unit}</small></div>;
+  return <p>Данные недоступны</p>;
 }
 
 export function WidgetCard({ widget, source, editing, onChange, onDuplicate, onDelete }: Props) {
   const [renaming, setRenaming] = useState(false);
   const [sizing, setSizing] = useState(false);
-  const { w, h, x, y, title } = widget;
+  const { w, h, x, y, title, chartView } = widget;
+  const typeMenu = editing && source?.kind === 'chart' && source.chartSpec
+    ? getChartViewMenuForData(
+        source.chartSpec, source.rows ?? [], source.truncated ?? false, isGradeCategory(source.chartSpec.categoryKey),
+        chartView, view => onChange({ ...widget, chartView: view }),
+      )
+    : [];
 
   function move(event: KeyboardEvent) {
     const dx = Number(event.key === 'ArrowRight') - Number(event.key === 'ArrowLeft');
@@ -68,6 +76,7 @@ export function WidgetCard({ widget, source, editing, onChange, onDuplicate, onD
               }} />
           : <h2 title={title} data-drag={editing ? '' : undefined} onDoubleClick={() => editing && setRenaming(true)}>{title}</h2>}
         {editing && <ActionMenu compact align="end" label={`Действия с виджетом «${title}»`} items={[
+          ...typeMenu,
           { id: 'rename', label: 'Переименовать', onSelect: () => setRenaming(true) },
           { id: 'position', label: 'Размер и положение', hint: `${w} × ${h}`, onSelect: () => setSizing(true) },
           { id: 'copy', label: 'Дублировать', onSelect: onDuplicate },
@@ -78,7 +87,7 @@ export function WidgetCard({ widget, source, editing, onChange, onDuplicate, onD
           { id: 'delete', label: 'Удалить виджет', onSelect: onDelete },
         ]} />}
       </header>
-      <div className={styles.content}><Content source={source} /></div>
+      <div className={styles.content}><Content source={source} chartView={chartView} /></div>
       {editing && sizing && <WidgetPosition widget={widget} onApply={onChange} onClose={() => setSizing(false)} />}
     </article>
   );
