@@ -1,0 +1,23 @@
+.corner {
+  position: absolute;
+  inset: auto 0 0 auto;
+  display: grid;
+  place-items: end;
+  inline-size: 30px;
+  block-size: 30px;
+  padding: 4px;
+  color: var(--text-secondary);
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  touch-action: none;
+  cursor: ew-resize;
+}
+
+.corner[data-slot='right'] { inset-inline: 0 auto; transform: scaleX(-1); }
+.corner:hover, .corner:focus-visible, .corner[data-preview='true'] { color: var(--accent-primary); }
+.corner:focus-visible { outline: 2px solid currentColor; }
+
+@container chart-grid (width < 516px) {
+  .corner { display: none; }
+}

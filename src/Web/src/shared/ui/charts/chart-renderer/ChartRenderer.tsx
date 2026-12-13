@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { CartesianChart } from '../cartesian-chart/CartesianChart';
 import { ChartExportMenu } from '../chart-export-menu/ChartExportMenu';
 import { ChartLegend } from '../chart-legend/ChartLegend';
@@ -22,6 +22,7 @@ type Props = {
   spec: ChartSpec;
   rows: readonly ChartRow[];
   hideTitle?: boolean;
+  titleContent?: ReactNode;
   donutSummary?: DonutSummary;
 };
 
@@ -47,7 +48,7 @@ function usePrefersReducedMotion(): boolean {
   return reduced;
 }
 
-export function ChartRenderer({ spec, rows, hideTitle = false, donutSummary }: Props) {
+export function ChartRenderer({ spec, rows, hideTitle = false, titleContent, donutSummary }: Props) {
   const [donutOverride, setDonutOverride] = useState<DonutOverride>('auto');
   const chartRef = useRef<HTMLDivElement>(null);
   const prefersReducedMotion = usePrefersReducedMotion();
@@ -100,26 +101,16 @@ export function ChartRenderer({ spec, rows, hideTitle = false, donutSummary }: P
     return prepareCartesianRows(rows, { ...spec, series });
   }, [hasNumbers, showBarFromDonut, rows, spec, series]);
 
-  if (!isKnownType) {
-    return (
-      <div className={styles.root}>
-        <p className={styles.empty}>Неизвестный тип графика.</p>
-      </div>
-    );
-  }
-
-  if (rows.length === 0 || spec.series.length === 0) {
-    return (
-      <div className={styles.root}>
-        <p className={styles.empty}>Нет данных для построения графика.</p>
-      </div>
-    );
-  }
-
   if (!hasNumbers || !cartesian) {
+    const message = !isKnownType
+      ? 'Неизвестный тип графика.'
+      : rows.length === 0 || spec.series.length === 0
+        ? 'Нет данных для построения графика.'
+        : 'Нет числовых данных для построения графика.';
     return (
       <div className={styles.root}>
-        <p className={styles.empty}>Нет числовых данных для построения графика.</p>
+        {!hideTitle && <h2 className={styles.title}>{titleContent ?? spec.title}</h2>}
+        <p className={styles.empty}>{message}</p>
       </div>
     );
   }
@@ -145,7 +136,7 @@ export function ChartRenderer({ spec, rows, hideTitle = false, donutSummary }: P
     }
   }
 
-  const showHeader = !hideTitle && Boolean(spec.title || spec.subtitle || canToggleDonutView);
+  const showHeader = !hideTitle && Boolean(titleContent || spec.title || spec.subtitle || canToggleDonutView);
   const pie = !showBarFromDonut && donut?.kind === 'pie' ? donut : null;
   const horizontal = showBarFromDonut || (spec.type === 'bar' && shouldUseHorizontalBar(spec, cartesian.data));
   const chartKind = pie ? 'donut' : horizontal ? 'horizontal-bar' : spec.type;
@@ -162,7 +153,7 @@ export function ChartRenderer({ spec, rows, hideTitle = false, donutSummary }: P
         <div className={styles.headerRow}>
           {showHeader && (
             <div className={styles.titles}>
-              {spec.title && <h2 className={styles.title}>{spec.title}</h2>}
+              {(spec.title || titleContent) && <h2 className={styles.title}>{titleContent ?? spec.title}</h2>}
               {spec.subtitle && <p className={styles.subtitle}>{spec.subtitle}</p>}
             </div>
           )}

@@ -1,16 +1,5 @@
 import { z } from 'zod';
-import { chartSpecSchema, type ChartSpec } from '@/shared/ui/charts';
-
-export const chartDataSchema = z.object({
-  rows: z.array(z.record(z.string(), z.unknown())),
-  truncated: z.boolean(),
-});
-
-export const chartResponseSchema = z.object({
-  id: z.string(),
-  chartSpec: chartSpecSchema,
-  data: chartDataSchema,
-});
+import { chartDataSchema, chartResponseSchema, chartSpecSchema, type ChartSpec } from '@/shared/ui/charts';
 
 const clarificationOptionsSchema = z.array(z.string().trim())
   .nullish()

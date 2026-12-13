@@ -1,0 +1,78 @@
+.slot {
+  position: relative;
+  min-inline-size: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.slot:is([data-slot='wide'], [data-slot='single']) { grid-column: 1 / -1; }
+.slot[data-slot='single'] .card { inline-size: calc(50% - 6px); }
+
+.card {
+  position: relative;
+  min-inline-size: 0;
+  padding: 18px 16px;
+  border: 1px solid var(--border-card);
+  border-radius: 8px;
+  background: var(--surface-card);
+}
+
+.card[data-dragging='true'] { opacity: .42; }
+
+.slot[data-drop]::after, .slot:has([data-preview='true'])::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  border: 2px dashed var(--accent-primary);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--accent-primary) 12%, transparent);
+}
+
+.slot[data-slot='wide']:has([data-preview='true'])::after,
+.slot[data-drop='left']::after { inset-inline-end: calc(50% + 6px); }
+.slot[data-slot='left']:has([data-preview='true'])::after { inset-inline-end: calc(-100% - 12px); }
+.slot[data-slot='right']:has([data-preview='true'])::after { inset-inline-start: calc(-100% - 12px); }
+.slot[data-drop='right']::after { inset-inline-start: calc(50% + 6px); }
+.slot[data-drop='before']::after { inset-block-end: auto; }
+.slot[data-drop='after']::after { inset-block-start: auto; }
+.slot:is([data-drop='before'], [data-drop='after'])::after {
+  block-size: 5px;
+  border: none;
+  background: var(--accent-primary);
+}
+
+@container chart-grid (width >= 516px) {
+  .slot[data-slot='left']:is([data-drop='before'], [data-drop='after'])::after { inset-inline-end: calc(-100% - 12px); }
+  .slot[data-slot='right']:is([data-drop='before'], [data-drop='after'])::after { inset-inline-start: calc(-100% - 12px); }
+}
+
+.handle {
+  display: flex;
+  align-items: flex-start;
+  inline-size: 100%;
+  gap: 12px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.handle svg { flex: none; margin-block-start: 3px; color: var(--text-secondary); }
+.handle:hover svg, .handle:focus-visible svg { color: var(--accent-primary); }
+.handle:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 3px; }
+.handle:active { cursor: grabbing; }
+.note { margin: 8px 0 0; color: var(--text-secondary); font-size: 12px; }
+
+@container chart-grid (width < 516px) {
+  .slot { grid-column: 1 / -1; }
+  .slot[data-slot='single'] .card { inline-size: 100%; }
+}
