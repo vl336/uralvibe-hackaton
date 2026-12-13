@@ -9,6 +9,7 @@
 | `GET /api/users/me` | `{id, email, name, role, permissions, allOrganizations, organizationScopes}` для текущего аккаунта. |
 | `PATCH /api/users/me` с телом `{"name":"Новое имя"}` | Обновлённый профиль. Имя обрезается по краям и должно содержать от 1 до 160 символов. |
 | `GET /api/users/me/access` | `{role, allOrganizations, organizationScopes}`. В `role` входят `code`, `name`, `permissions` и `dataGrants`. Каждый элемент `organizationScopes` содержит `organizationUnitId` и `includeChildren`. |
+| `GET /api/usage/me?timeZone=Asia/Yekaterinburg` | `{from, through, totalRequests, totalTokens, days}`. Общие счётчики охватывают всю сохранённую активность аккаунта. `days` содержит записи `{date, requests, tokens}` для активных дат за последние 12 месяцев, включая текущий день. Без `timeZone` используется UTC. |
 
 Экран показывает назначения из базы приложения. Проверки доступа выполняет сервер в соответствующих сценариях.
 

@@ -1,5 +1,6 @@
 import { getUserRoleLabel, type User } from '@/entities/user';
 import paper from '../../assets/access-paper.png';
+import { ProfileCard } from '../profile-card/ProfileCard';
 import styles from './ProfileAccess.module.css';
 
 const permissionLabels = new Map([
@@ -12,9 +13,7 @@ export function ProfileAccess({ user }: { user: User }) {
   const { access } = user;
 
   return (
-    <section className={styles.card} aria-labelledby="profile-access-title">
-      <div className={styles.paper} aria-hidden="true"><img src={paper} alt="" /></div>
-      <h2 id="profile-access-title">Мои права доступа</h2>
+    <ProfileCard title="Мои права доступа" paper={paper} className={styles.card}>
       <dl className={styles.fields}>
         <div className={styles.field}>
           <dt>Роль</dt>
@@ -60,6 +59,6 @@ export function ProfileAccess({ user }: { user: User }) {
         )}
       </dl>
       {!access && <p className={styles.status} role="status">Сведения о разрешениях и подразделениях недоступны.</p>}
-    </section>
+    </ProfileCard>
   );
 }
