@@ -9,7 +9,7 @@ import {
 } from '@/entities/analytics';
 import { useAuth } from '@/features/auth';
 import { ApiError } from '@/shared/api';
-import { stripRechartsBlocks } from '../lib/export-report';
+import { streamingText, visibleAnswer } from '../lib/answer-text';
 
 type Options = {
   conversationId: string;
@@ -22,7 +22,7 @@ function assistantMessage(result: CompletedAnalyticsResult | ConversationEntry):
   return {
     id: result.resultId,
     role: 'assistant',
-    text: stripRechartsBlocks(result.answer),
+    text: visibleAnswer(result.answer, result.charts),
     needsClarification: result.needsClarification,
     clarificationOptions: result.clarificationOptions,
     resultId: result.resultId,
@@ -144,7 +144,7 @@ export function useWorkspaceChat({ conversationId, onHistory, onCompleted, onNot
   return {
     messages: pendingQuestion ? [...messages, pendingQuestion] : messages,
     isStreaming,
-    streamingAnswer,
+    streamingAnswer: streamingText(streamingAnswer),
     activeTool,
     loadingHistory,
     loadHistory,

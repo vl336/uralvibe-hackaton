@@ -9,9 +9,9 @@ import {
   exportReportFile,
   inferColumns,
   isReportView,
-  stripRechartsBlocks,
   type ReportView,
 } from '../lib/export-report';
+import { visibleAnswer } from '../lib/answer-text';
 import { hasLayoutChanged, type ChartLayout } from './chart-layout';
 import { filterRows, orderCharts, reportCharts } from './report-charts';
 import { useWorkspaceChat } from './use-workspace-chat';
@@ -383,7 +383,7 @@ export function useWorkspace() {
   const chartViewsChanged = Object.entries(chartViews).some(([id, type]) => savedChartViews?.[id] !== type);
 
   const executedSql = activeReport?.currentSnapshot?.executedSql || activeReport?.executedSql || lastExecutedSql || '';
-  const answerText = stripRechartsBlocks(activeReport?.sourceText || lastAnswerText);
+  const answerText = visibleAnswer(activeReport?.sourceText || lastAnswerText, charts);
   const title =
     reportState.report?.title ??
     reportState.report?.suggestedTitle ??

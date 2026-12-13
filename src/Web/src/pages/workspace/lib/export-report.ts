@@ -7,10 +7,6 @@ export function isReportView(value: string | null | undefined): value is ReportV
   return value === 'table' || value === 'chart' || value === 'text' || value === 'sql';
 }
 
-export function stripRechartsBlocks(text: string): string {
-  return text.replace(/```recharts[\s\S]*?```/g, '').trim();
-}
-
 export function inferColumns(rows: readonly ChartRow[]): string[] {
   const keys = new Set<string>();
   for (const row of rows) {
