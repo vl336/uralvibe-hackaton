@@ -28,10 +28,19 @@ internal sealed class AnalyticsResultRepository(
     public async Task<SavedChart?> FindAsync(string resultId, string chartId, CancellationToken cancellationToken)
     {
         var scopeKey = await access.RequireScopeKeyAsync(cancellationToken);
-        return await Owned(resultId, scopeKey)
-            .SelectMany(result => result.ResultCharts)
-            .Where(chart => chart.Id == chartId)
-            .Select(chart => new SavedChart(chart.ChartSpec, chart.SourceId, chart.Sql))
-            .SingleOrDefaultAsync(cancellationToken);
+        return await Charts(resultId, scopeKey, chartId).SingleOrDefaultAsync(cancellationToken);
     }
+
+    public async Task<IReadOnlyList<SavedChart>> ListAsync(string resultId, CancellationToken cancellationToken)
+    {
+        var scopeKey = await access.RequireScopeKeyAsync(cancellationToken);
+        return await Charts(resultId, scopeKey).ToListAsync(cancellationToken);
+    }
+
+    private IQueryable<SavedChart> Charts(string resultId, string scopeKey, string? chartId = null) =>
+        Owned(resultId, scopeKey)
+            .SelectMany(result => result.ResultCharts)
+            .Where(chart => chartId == null || chart.Id == chartId)
+            .OrderBy(chart => chart.Position)
+            .Select(chart => new SavedChart(chart.Id, chart.DataSetId, chart.ChartSpec, chart.SourceId, chart.Sql));
 }

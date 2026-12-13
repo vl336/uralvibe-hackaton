@@ -3,6 +3,9 @@ using HrAssistant.Features.Common.Contracts;
 
 namespace HrAssistant.Api.Features.Common.Contracts;
 
+/// <summary>График результата агента. Идентификатор сохраняется при обновлении отчёта.</summary>
+public sealed record ChartResponse(string Id, ChartSpec ChartSpec, ChartData Data);
+
 /// <summary>Строки графика с признаком ограничения объёма результата.</summary>
 public sealed record ChartData(
     IReadOnlyList<IReadOnlyDictionary<string, JsonElement>> Rows,

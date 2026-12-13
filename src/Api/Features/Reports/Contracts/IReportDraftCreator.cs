@@ -12,7 +12,7 @@ public interface IReportDraftCreator
         string resultId,
         string formattedAnswer,
         string? suggestedReportTitle,
-        ChartSpec? primaryChartSpec,
+        IReadOnlyList<ChartResponse> charts,
         QueryDataSet dataSet,
         CancellationToken cancellationToken);
 }

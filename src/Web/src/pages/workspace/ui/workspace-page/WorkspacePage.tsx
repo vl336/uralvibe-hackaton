@@ -22,7 +22,7 @@ export function WorkspacePage() {
   const workspace = useWorkspace();
   const { hash } = useLocation();
 
-  const [parametersOpen, setParametersOpen] = useState(true);
+  const [parametersOverride, setParametersOverride] = useState<boolean | null>(null);
   const [chatOpen, setChatOpen] = useState(true);
   const [shareUrl, setShareUrl] = useState('');
   const [isShareBusy, setIsShareBusy] = useState(false);
@@ -34,7 +34,8 @@ export function WorkspacePage() {
   const workspaceRegion = useRef<HTMLElement>(null);
   const shareAfterSave = useRef(false);
 
-  const hasResult = workspace.rawRows.length > 0 || Boolean(workspace.executedSql);
+  const hasResult = workspace.rawRows.length > 0 || Boolean(workspace.executedSql) || workspace.charts.length > 0;
+  const parametersOpen = parametersOverride ?? (workspace.view !== 'chart' || workspace.charts.length < 2);
   const parametersVisible = hasResult && parametersOpen;
   const chatSize = useChatWidth(workspaceRegion, parametersVisible);
   const workspaceStyle: CSSProperties & { '--chat-width': string } = { '--chat-width': `${chatSize.width}px` };
@@ -137,11 +138,12 @@ export function WorkspacePage() {
           </div>
           <div className={styles.toolbar}>
             <ReportToolbar
+              chartCount={workspace.charts.length}
               parametersOpen={parametersOpen}
               view={workspace.view}
               canRefresh={workspace.canRefresh}
               isRefreshing={workspace.isRefreshing}
-              onToggleParameters={() => setParametersOpen((open) => !open)}
+              onToggleParameters={() => setParametersOverride(!parametersOpen)}
               onView={workspace.setView}
               onRefresh={() => void workspace.refreshCurrentReport()}
             />
@@ -164,7 +166,9 @@ export function WorkspacePage() {
               rows={workspace.filteredRows}
               totalRowsCount={workspace.rawRows.length}
               visibleColumns={workspace.visibleColumns}
-              chartSpec={workspace.activeChartSpec}
+              charts={workspace.charts}
+              fullWidthChartIds={workspace.fullWidthChartIds}
+              onLayoutChange={workspace.canEdit && !workspace.isSaving ? workspace.setChartLayout : undefined}
               answerText={workspace.answerText}
               executedSql={workspace.executedSql}
               truncated={workspace.truncated}

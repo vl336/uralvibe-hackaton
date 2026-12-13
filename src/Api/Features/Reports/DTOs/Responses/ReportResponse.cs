@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using HrAssistant.Api.Features.Common.Contracts;
 using HrAssistant.Features.Reports.Models;
 
@@ -36,7 +37,8 @@ public sealed record ReportSnapshotDto(
     IReadOnlyList<IReadOnlyDictionary<string, JsonElement>> Rows,
     bool Truncated,
     string? ExecutedSql,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<ChartResponse>? Charts = null);
 
 public sealed record ReportCapabilitiesDto(
     bool CanEdit,

@@ -19,6 +19,17 @@ export const chartSpecSchema = z.object({
   subtitle: z.string().nullable().optional(),
 });
 
+export const chartDataSchema = z.object({
+  rows: z.array(z.record(z.string(), z.unknown())),
+  truncated: z.boolean(),
+});
+
+export const chartResponseSchema = z.object({
+  id: z.string(),
+  chartSpec: chartSpecSchema,
+  data: chartDataSchema,
+});
+
 export type ChartType = z.infer<typeof chartTypeSchema>;
 export type ChartOrientation = z.infer<typeof chartOrientationSchema>;
 export type ChartSeries = z.infer<typeof chartSeriesSchema>;

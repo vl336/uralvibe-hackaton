@@ -1,5 +1,6 @@
 using HrAssistant.Features.AnalyticsAgent.Constants;
 using HrAssistant.Features.AnalyticsAgent.Helpers;
+using HrAssistant.Features.AnalyticsAgent.Models;
 using HrAssistant.Features.AnalyticsAgent.Services;
 using HrAssistant.Features.AnalyticsAgent.Tools;
 using Microsoft.Extensions.DependencyInjection;
@@ -67,8 +68,12 @@ internal static class ToolConfigurator
         registry.Register(
             "get_chart_instructions",
             "Получить инструкцию по выбору графика, JSON-описанию и оформлению в Recharts. " +
-            "Используй, когда пользователь просит график или данные уместно представить в виде графика.",
-            static () => new { instructions = ChartInstructions.Recharts });
+            "Вызови один раз для нескольких графиков или нестандартного графика.",
+            static (ToolExecutionContext context) =>
+            {
+                context.ChartInstructionsRequested = true;
+                return new { instructions = ChartInstructions.Recharts };
+            });
         return registry;
     }
 }

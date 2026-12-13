@@ -70,21 +70,17 @@ export function CartesianChart({
   prefersReducedMotion,
 }: Props) {
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const [isCompact, setIsCompact] = useState(false);
+  const [width, setWidth] = useState(0);
+  const isCompact = width > 0 && width < 480;
 
   useEffect(() => {
     const el = containerRef.current;
     if (!el || typeof ResizeObserver === 'undefined') {
       return;
     }
-    const update = (width: number) => {
-      setIsCompact(width > 0 && width < 480);
-    };
-    update(el.getBoundingClientRect().width);
+    setWidth(el.clientWidth);
     const observer = new ResizeObserver((entries) => {
-      for (const entry of entries) {
-        update(entry.contentRect.width);
-      }
+      for (const entry of entries) setWidth(Math.floor(entry.contentRect.width));
     });
     observer.observe(el);
     return () => observer.disconnect();
@@ -136,7 +132,10 @@ export function CartesianChart({
     };
   };
 
-  if (kind === 'bar' && horizontal) {
+  const crowdedLabels = isCompact && kind === 'bar' && categoryLabels.some(
+    (label) => (Math.min(label.length, maxLabelChars) * 7 + 10) * data.length > width - verticalYAxisWidth - 24,
+  );
+  if (kind === 'bar' && (horizontal || crowdedLabels)) {
     const dynamicHeight = computeHorizontalBarHeight(data.length);
     return (
       <div ref={containerRef} className={styles.wrapper}>

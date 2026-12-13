@@ -8,6 +8,11 @@
   background: var(--surface-card);
 }
 
+.result[data-grid='true'] {
+  border: 0;
+  background: transparent;
+}
+
 .inner {
   min-inline-size: 0;
   min-block-size: 0;

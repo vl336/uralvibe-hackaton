@@ -24,7 +24,7 @@ internal sealed class ReportDraftService(
         string resultId,
         string formattedAnswer,
         string? suggestedReportTitle,
-        ChartSpec? primaryChartSpec,
+        IReadOnlyList<ChartResponse> charts,
         QueryDataSet dataSet,
         CancellationToken cancellationToken)
     {
@@ -46,13 +46,16 @@ internal sealed class ReportDraftService(
             ? "Аналитический отчёт"
             : suggestedReportTitle.Trim();
 
+        var primaryChartSpec = charts.FirstOrDefault()?.ChartSpec;
         var viewMode = primaryChartSpec is null ? "table" : "chart";
         var viewConfig = new ReportViewConfig(
             dataSet.DataSetId,
             viewMode,
             dataSet.Columns,
             [],
-            []);
+            [],
+            ChartOrder: charts.Count > 0 ? charts.Select(chart => chart.Id).ToArray() : null,
+            FullWidthChartIds: charts.Count > 1 && charts.Count % 2 == 1 ? [charts[^1].Id] : null);
 
         var chartSpecJson = primaryChartSpec is not null
             ? JsonSerializer.Serialize(primaryChartSpec, JsonOptions)
@@ -94,17 +97,7 @@ internal sealed class ReportDraftService(
             CreatedAt = now
         };
 
-        var snapshot = new ReportSnapshot
-        {
-            Id = $"snp_{Guid.NewGuid():N}",
-            ReportId = reportId,
-            SnapshotNo = 1,
-            ColumnsJson = JsonSerializer.Serialize(dataSet.Columns, JsonOptions),
-            RowsJson = JsonSerializer.Serialize(dataSet.Rows, JsonOptions),
-            Truncated = dataSet.Truncated,
-            Sql = dataSet.Sql,
-            CreatedAt = now
-        };
+        var snapshot = ReportSnapshotMapper.Create(reportId, 1, dataSet, charts, now);
 
         dbContext.Reports.Add(report);
         dbContext.ReportTemplates.Add(template);

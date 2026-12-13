@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace HrAssistant.Features.Reports.Models;
 
@@ -7,7 +8,9 @@ public sealed record ReportViewConfig(
     string DefaultTab,
     IReadOnlyList<string> VisibleColumns,
     IReadOnlyList<ReportFilterRule> Filters,
-    IReadOnlyList<ReportSortRule> Sorting);
+    IReadOnlyList<ReportSortRule> Sorting,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? ChartOrder = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? FullWidthChartIds = null);
 
 public sealed record ReportFilterRule(
     string Column,

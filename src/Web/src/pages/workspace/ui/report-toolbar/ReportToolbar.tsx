@@ -2,11 +2,11 @@ import { Button } from '@/shared/ui/button/Button';
 import { SegmentedControl } from '@/shared/ui/segmented-control/SegmentedControl';
 import chevron from '../../assets/chevron-left.svg';
 import type { ReportView } from '../../model/use-workspace';
-import { reportViews } from '../report-result/ReportResult';
 import styles from './ReportToolbar.module.css';
 
 type Props = {
   parametersOpen: boolean;
+  chartCount: number;
   view: ReportView;
   canRefresh: boolean;
   isRefreshing: boolean;
@@ -17,6 +17,7 @@ type Props = {
 
 export function ReportToolbar({
   parametersOpen,
+  chartCount,
   view,
   canRefresh,
   isRefreshing,
@@ -24,6 +25,13 @@ export function ReportToolbar({
   onView,
   onRefresh,
 }: Props) {
+  const reportViews = [
+    { value: 'table', label: 'Таблица' },
+    { value: 'chart', label: chartCount > 1 ? 'Графики' : 'График' },
+    { value: 'text', label: 'Текст' },
+    { value: 'sql', label: 'SQL' },
+  ] as const;
+
   return (
     <div className={styles.toolbar} data-expanded={parametersOpen}>
       <Button

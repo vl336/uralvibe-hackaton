@@ -1,4 +1,3 @@
-using System.Text.Json;
 using HrAssistant.Features.Reports.DTOs.Requests;
 using HrAssistant.Features.Reports.DTOs.Responses;
 using HrAssistant.Features.Reports.Exceptions;
@@ -19,7 +18,6 @@ internal sealed class UpdateReportHandler(
     TimeProvider timeProvider)
     : IRequestHandler<UpdateReportCommand, ReportResponse>
 {
-    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private static readonly HashSet<string> AllowedViewModes = new(StringComparer.Ordinal) { "text", "table", "chart" };
 
     public async Task<ReportResponse> Handle(UpdateReportCommand command, CancellationToken cancellationToken)
@@ -57,16 +55,12 @@ internal sealed class UpdateReportHandler(
             validatedViewMode = newViewMode;
         }
 
-        var viewConfigJson = command.Request.ViewConfig is { } newViewConfig
-            ? JsonSerializer.Serialize(newViewConfig, JsonOptions)
-            : null;
-
         await reports.ApplyResultAndSaveAsync(
             report,
             command.Request.ResultId,
             validatedTitle,
             validatedViewMode,
-            viewConfigJson,
+            command.Request.ViewConfig,
             timeProvider.GetUtcNow(),
             cancellationToken);
         return GetReportHandler.MapReport(report, evaluation.Capabilities);

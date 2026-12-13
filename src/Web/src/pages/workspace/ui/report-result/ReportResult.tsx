@@ -1,23 +1,21 @@
+import type { AnalyticsChart } from '@/entities/analytics';
 import { Button } from '@/shared/ui/button/Button';
-import { ChartRenderer, type ChartRow, type ChartSpec } from '@/shared/ui/charts';
+import { ChartRenderer, type ChartRow } from '@/shared/ui/charts';
 import { MarkdownText } from '@/shared/ui/markdown-text/MarkdownText';
+import type { ChartLayout } from '../../model/chart-layout';
 import type { ReportView } from '../../model/use-workspace';
+import { ReportChartGrid } from '../report-chart-grid/ReportChartGrid';
 import { ResultTable } from '../result-table/ResultTable';
 import styles from './ReportResult.module.css';
-
-export const reportViews = [
-  { value: 'table', label: 'Таблица' },
-  { value: 'chart', label: 'График' },
-  { value: 'text', label: 'Текст' },
-  { value: 'sql', label: 'SQL' },
-] as const;
 
 type Props = {
   view: ReportView;
   rows: readonly ChartRow[];
   totalRowsCount: number;
   visibleColumns: readonly string[];
-  chartSpec: ChartSpec | null;
+  charts: readonly AnalyticsChart[];
+  fullWidthChartIds: string[];
+  onLayoutChange?: (layout: ChartLayout) => void;
   answerText: string;
   executedSql: string;
   truncated?: boolean;
@@ -29,14 +27,16 @@ export function ReportResult({
   rows,
   totalRowsCount,
   visibleColumns,
-  chartSpec,
+  charts,
+  fullWidthChartIds,
+  onLayoutChange,
   answerText,
   executedSql,
   truncated = false,
   onCopySql,
 }: Props) {
   return (
-    <section className={styles.result} aria-label="Результат отчёта">
+    <section className={styles.result} data-grid={view === 'chart' && charts.length > 1} aria-label="Результат отчёта">
       {view === 'table' && (
         <ResultTable
           rows={rows}
@@ -45,10 +45,13 @@ export function ReportResult({
           truncated={truncated}
         />
       )}
-      {view === 'chart' && (
+      {view === 'chart' && charts.length > 1 && (
+        <ReportChartGrid charts={charts} fullWidthChartIds={fullWidthChartIds} onLayoutChange={onLayoutChange} />
+      )}
+      {view === 'chart' && charts.length <= 1 && (
         <div className={styles.inner}>
-          {chartSpec ? (
-            <ChartRenderer spec={chartSpec} rows={rows} />
+          {charts[0] ? (
+            <ChartRenderer key={charts[0].id} spec={charts[0].chartSpec} rows={charts[0].data.rows} />
           ) : (
             <p>Для этого ответа график не сформирован. Посмотрите вкладки «Таблица» или «Текст».</p>
           )}
