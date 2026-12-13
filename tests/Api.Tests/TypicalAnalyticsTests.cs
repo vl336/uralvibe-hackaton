@@ -68,6 +68,52 @@ public sealed partial class TypicalAnalyticsTests
     }
 
     [Fact]
+    public async Task ShareChartUsesPercent()
+    {
+        var answer = await ChartAnswer(Workforce(breakdown: "PersonnelCategory", measure: "HeadcountShare", presentation: "Chart"));
+        using var chart = ReadChart(answer.Answer);
+        var series = chart.RootElement.GetProperty("chartSpec").GetProperty("series")[0];
+        Assert.Equal("share_pct", series.GetProperty("dataKey").GetString());
+        Assert.Contains("%", series.GetProperty("label").GetString());
+        var workers = Assert.Single(Assert.Single(answer.DataSets).Rows, row => row["personnel_category"].GetString() == "Рабочие");
+        Assert.Equal(49.6m, workers["share_pct"].GetDecimal());
+    }
+
+    [Theory]
+    [InlineData("YearEnds", "2024-01-01", "2024 — 2025", "2026")]
+    [InlineData("Monthly", "2026-01-01", "2026-01-31 — 2026-11-30", "2026-12-31")]
+    public async Task MissingSnapshotsAreExplicit(string breakdown, string start, string period, string missing)
+    {
+        var answer = await ChartAnswer(Workforce(breakdown: breakdown, start: start, end: "2026-12-31", presentation: "Chart"));
+        using var json = ReadChart(answer.Answer);
+        var spec = json.RootElement.GetProperty("chartSpec");
+        Assert.Contains(period, spec.GetProperty("title").GetString());
+        Assert.Contains($"Нет снимков за {missing}", spec.GetProperty("subtitle").GetString());
+        Assert.Contains($"Нет снимков за {missing}", answer.Answer.Split('`')[0]);
+    }
+
+    [Fact]
+    public async Task CompleteYearRetainsAllMonths()
+    {
+        var answer = await ChartAnswer(Workforce(breakdown: "Monthly", start: "2025-01-01", end: "2025-12-31", presentation: "Chart"));
+        using var json = ReadChart(answer.Answer);
+        var spec = json.RootElement.GetProperty("chartSpec");
+        Assert.Equal(12, Assert.Single(answer.DataSets).Rows.Count);
+        Assert.False(spec.TryGetProperty("subtitle", out _));
+        Assert.Equal("headcount", spec.GetProperty("series")[0].GetProperty("dataKey").GetString());
+    }
+
+    private static JsonDocument ReadChart(string answer) =>
+        JsonDocument.Parse(answer.Split("```recharts")[1].Split("```")[0]);
+
+    private static async Task<AiAgentResult> ChartAnswer(object args)
+    {
+        using var provider = Container(new ToolChoice("get_workforce", args));
+        using var scope = provider.CreateScope();
+        return await scope.ServiceProvider.GetRequiredService<IAiAgent>().AskAsync("Построй график", [], default);
+    }
+
+    [Fact]
     public async Task SpecializedToolsHonorScopeAndGrants()
     {
         var (tool, args, _) = CallFor("Q01");
