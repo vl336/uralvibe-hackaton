@@ -16,15 +16,14 @@ namespace Api.Tests;
 
 public sealed class SpeechStreamingTests
 {
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+
     [Fact]
     public async Task HandleAsync_StreamsAudioAndForwardsPartialAndFinalEvents()
     {
         var session = new FakeSpeechStreamingSession();
         var client = new FakeSpeechStreamingClient(session);
-        var handler = new SpeechWebSocketHandler(
-            client,
-            Options.Create(new SpeechConfig { MaxStreamSeconds = 30 }),
-            NullLogger<SpeechWebSocketHandler>.Instance);
+        var handler = CreateHandler(client);
 
         var socket = new FakeWebSocket();
         socket.EnqueueIncomingBinary([1, 2, 3, 4]);
@@ -38,7 +37,7 @@ public sealed class SpeechStreamingTests
         Assert.True(session.Disposed);
 
         var events = socket.SentTextMessages
-            .Select(json => JsonSerializer.Deserialize<SpeechStreamEvent>(json, new JsonSerializerOptions(JsonSerializerDefaults.Web))!)
+            .Select(json => JsonSerializer.Deserialize<SpeechStreamEvent>(json, JsonOptions)!)
             .ToList();
 
         Assert.Collection(
@@ -61,22 +60,77 @@ public sealed class SpeechStreamingTests
     {
         var client = new FailingSpeechStreamingClient(
             new SpeechRecognitionException(StatusCodes.Status503ServiceUnavailable, "Сервис распознавания речи не настроен."));
-        var handler = new SpeechWebSocketHandler(
-            client,
-            Options.Create(new SpeechConfig { MaxStreamSeconds = 30 }),
-            NullLogger<SpeechWebSocketHandler>.Instance);
+        var handler = CreateHandler(client);
 
         var socket = new FakeWebSocket();
         await handler.HandleAsync(socket, CancellationToken.None);
 
         Assert.Single(socket.SentTextMessages);
-        var errorEvent = JsonSerializer.Deserialize<SpeechStreamEvent>(
-            socket.SentTextMessages[0],
-            new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        var errorEvent = JsonSerializer.Deserialize<SpeechStreamEvent>(socket.SentTextMessages[0], JsonOptions);
         Assert.NotNull(errorEvent);
         Assert.Equal("error", errorEvent.Type);
         Assert.Equal("Сервис распознавания речи не настроен.", errorEvent.Message);
     }
+
+    [Fact]
+    public async Task HandleAsync_CancelsReceiveImmediatelyWhenReadEventsFailsMidStream()
+    {
+        var session = new MidStreamFailingSession();
+        var client = new FakeSpeechStreamingClient(session);
+        var handler = CreateHandler(client, maxStreamSeconds: 30);
+
+        var socket = new FakeWebSocket { BlockWhenQueueEmpty = true };
+
+        using var guardCts = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+        await handler.HandleAsync(socket, guardCts.Token);
+
+        Assert.True(session.Disposed);
+        Assert.Single(socket.SentTextMessages);
+        var errorEvent = JsonSerializer.Deserialize<SpeechStreamEvent>(socket.SentTextMessages[0], JsonOptions);
+        Assert.NotNull(errorEvent);
+        Assert.Equal("error", errorEvent.Type);
+        Assert.Equal("Сервис распознавания речи вернул ошибку.", errorEvent.Message);
+    }
+
+    [Fact]
+    public async Task HandleAsync_RejectsOversizedFrameWithErrorEvent()
+    {
+        var session = new FakeSpeechStreamingSession();
+        var client = new FakeSpeechStreamingClient(session);
+        var handler = CreateHandler(client);
+
+        var socket = new FakeWebSocket();
+        socket.EnqueueIncomingBinary(new byte[300 * 1024]);
+
+        await handler.HandleAsync(socket, CancellationToken.None);
+
+        Assert.True(session.Disposed);
+        Assert.Single(socket.SentTextMessages);
+        var errorEvent = JsonSerializer.Deserialize<SpeechStreamEvent>(socket.SentTextMessages[0], JsonOptions);
+        Assert.NotNull(errorEvent);
+        Assert.Equal("error", errorEvent.Type);
+        Assert.Equal("Размер аудиофрейма превышает допустимый предел.", errorEvent.Message);
+    }
+
+    [Fact]
+    public async Task HandleAsync_CompletesSessionWhenClientClosesSocket()
+    {
+        var session = new FakeSpeechStreamingSession();
+        var client = new FakeSpeechStreamingClient(session);
+        var handler = CreateHandler(client);
+
+        var socket = new FakeWebSocket();
+        await handler.HandleAsync(socket, CancellationToken.None);
+
+        Assert.True(session.Completed);
+        Assert.True(session.Disposed);
+    }
+
+    private static SpeechWebSocketHandler CreateHandler(ISpeechStreamingClient client, int maxStreamSeconds = 30) =>
+        new(
+            client,
+            Options.Create(new SpeechConfig { MaxStreamSeconds = maxStreamSeconds }),
+            NullLogger<SpeechWebSocketHandler>.Instance);
 
     private sealed class FailingSpeechStreamingClient(Exception exception) : ISpeechStreamingClient
     {
@@ -88,6 +142,33 @@ public sealed class SpeechStreamingTests
     {
         public Task<ISpeechStreamingSession> StartSessionAsync(CancellationToken cancellationToken) =>
             Task.FromResult(session);
+    }
+
+    private sealed class MidStreamFailingSession : ISpeechStreamingSession
+    {
+        public bool Disposed { get; private set; }
+
+        public Task SendAudioAsync(ReadOnlyMemory<byte> pcmChunk, CancellationToken cancellationToken) =>
+            Task.CompletedTask;
+
+        public Task CompleteAudioAsync(CancellationToken cancellationToken) =>
+            Task.CompletedTask;
+
+        public async IAsyncEnumerable<SpeechStreamEvent> ReadEventsAsync(
+            [EnumeratorCancellation] CancellationToken cancellationToken)
+        {
+            await Task.Yield();
+            throw new SpeechRecognitionException(StatusCodes.Status502BadGateway, "Сервис распознавания речи вернул ошибку.");
+#pragma warning disable CS0162
+            yield break;
+#pragma warning restore CS0162
+        }
+
+        public ValueTask DisposeAsync()
+        {
+            Disposed = true;
+            return ValueTask.CompletedTask;
+        }
     }
 
     private sealed class FakeSpeechStreamingSession : ISpeechStreamingSession
@@ -134,6 +215,7 @@ public sealed class SpeechStreamingTests
         private readonly Queue<(WebSocketMessageType Type, byte[] Payload)> _incoming = new();
         private WebSocketState _state = WebSocketState.Open;
 
+        public bool BlockWhenQueueEmpty { get; init; }
         public List<string> SentTextMessages { get; } = [];
 
         public void EnqueueIncomingBinary(byte[] payload) =>
@@ -163,17 +245,29 @@ public sealed class SpeechStreamingTests
 
         public override void Dispose() => _state = WebSocketState.Closed;
 
-        public override Task<WebSocketReceiveResult> ReceiveAsync(ArraySegment<byte> buffer, CancellationToken cancellationToken)
+        public override async Task<WebSocketReceiveResult> ReceiveAsync(ArraySegment<byte> buffer, CancellationToken cancellationToken)
         {
             if (_incoming.Count == 0)
             {
+                if (BlockWhenQueueEmpty)
+                {
+                    await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+                }
+
                 _state = WebSocketState.CloseReceived;
-                return Task.FromResult(new WebSocketReceiveResult(0, WebSocketMessageType.Close, endOfMessage: true));
+                return new WebSocketReceiveResult(0, WebSocketMessageType.Close, endOfMessage: true);
             }
 
             var (type, payload) = _incoming.Dequeue();
-            payload.CopyTo(buffer.Array!, buffer.Offset);
-            return Task.FromResult(new WebSocketReceiveResult(payload.Length, type, endOfMessage: true));
+            var chunkSize = Math.Min(payload.Length, buffer.Count);
+            Array.Copy(payload, 0, buffer.Array!, buffer.Offset, chunkSize);
+            if (chunkSize < payload.Length)
+            {
+                _incoming.Enqueue((type, payload[chunkSize..]));
+                return new WebSocketReceiveResult(chunkSize, type, endOfMessage: false);
+            }
+
+            return new WebSocketReceiveResult(chunkSize, type, endOfMessage: true);
         }
 
         public override Task SendAsync(ArraySegment<byte> buffer, WebSocketMessageType messageType, bool endOfMessage, CancellationToken cancellationToken)

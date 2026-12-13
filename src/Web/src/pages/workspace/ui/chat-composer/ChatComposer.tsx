@@ -50,6 +50,7 @@ export function ChatComposer({ white, disabled = false, isStreaming, onSend, onC
         aria-label="Уточнить запрос"
         placeholder={placeholder}
         value={text}
+        readOnly={dictation.recording}
         disabled={busy}
         onChange={(event) => setText(event.target.value)}
         onKeyDown={(event) => {

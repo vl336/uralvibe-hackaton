@@ -14,7 +14,7 @@ internal sealed class AccountAuthenticationEvents(
 {
     public override Task MessageReceived(MessageReceivedContext context)
     {
-        var accessToken = context.Request.Query["access_token"];
+        var accessToken = context.Request.Query["access_token"].FirstOrDefault();
         if (!string.IsNullOrWhiteSpace(accessToken)
             && context.HttpContext.Request.Path.StartsWithSegments("/api/speech/stream"))
         {

@@ -1,5 +1,4 @@
 using System.Net.WebSockets;
-using System.Text;
 using System.Text.Json;
 using HrAssistant.Features.Speech.Configs;
 using HrAssistant.Features.Speech.Exceptions;
@@ -28,8 +27,8 @@ public sealed class SpeechWebSocketHandler(
         {
             session = await streamingClient.StartSessionAsync(sessionCts.Token);
 
-            var receiveTask = ReceiveClientAudioAsync(webSocket, session, sessionCts);
-            var forwardTask = ForwardSpeechEventsAsync(webSocket, session, sessionCts.Token);
+            var receiveTask = RunReceiveClientAudioAsync(webSocket, session, sessionCts);
+            var forwardTask = RunForwardSpeechEventsAsync(webSocket, session, sessionCts);
 
             await Task.WhenAll(receiveTask, forwardTask);
             await CloseGracefullyAsync(webSocket, WebSocketCloseStatus.NormalClosure, "Распознавание завершено.");
@@ -58,12 +57,52 @@ public sealed class SpeechWebSocketHandler(
         {
             logger.LogDebug(ex, "WebSocket-соединение распознавания речи прервано клиентом.");
         }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Непредвиденная ошибка в потоковом распознавании речи.");
+            await SendEventSafeAsync(
+                webSocket,
+                new SpeechStreamEvent("error", Message: "Внутренняя ошибка сервиса распознавания речи."),
+                CancellationToken.None);
+            await CloseGracefullyAsync(webSocket, WebSocketCloseStatus.InternalServerError, "Внутренняя ошибка.");
+        }
         finally
         {
             if (session is not null)
             {
                 await session.DisposeAsync();
             }
+        }
+    }
+
+    private async Task RunReceiveClientAudioAsync(
+        WebSocket webSocket,
+        ISpeechStreamingSession session,
+        CancellationTokenSource sessionCts)
+    {
+        try
+        {
+            await ReceiveClientAudioAsync(webSocket, session, sessionCts);
+        }
+        catch
+        {
+            await sessionCts.CancelAsync();
+            throw;
+        }
+    }
+
+    private static async Task RunForwardSpeechEventsAsync(
+        WebSocket webSocket,
+        ISpeechStreamingSession session,
+        CancellationTokenSource sessionCts)
+    {
+        try
+        {
+            await ForwardSpeechEventsAsync(webSocket, session, sessionCts.Token);
+        }
+        finally
+        {
+            await sessionCts.CancelAsync();
         }
     }
 

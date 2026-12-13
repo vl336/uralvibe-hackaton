@@ -41,6 +41,7 @@ export function QueryComposer({ onSubmit }: QueryComposerProps) {
           aria-label="Вопрос для Metron"
           placeholder={dictation.transcribing ? 'Распознавание речи…' : 'Спросите о численности, движении, структуре или грейдах…'}
           value={text}
+          readOnly={dictation.recording}
           disabled={dictation.transcribing}
           onChange={(event) => setText(event.target.value)}
           required

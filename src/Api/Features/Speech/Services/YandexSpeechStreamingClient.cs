@@ -1,11 +1,8 @@
-using System.Runtime.CompilerServices;
-using Google.Protobuf;
 using Grpc.Core;
 using Grpc.Net.Client;
 using GrpcStatusCode = Grpc.Core.StatusCode;
 using HrAssistant.Features.Speech.Configs;
 using HrAssistant.Features.Speech.Exceptions;
-using HrAssistant.Features.Speech.Models;
 using Microsoft.Extensions.Options;
 using Speechkit.Stt.V3;
 
@@ -81,6 +78,13 @@ public sealed class YandexSpeechStreamingClient(
 
             return new YandexSpeechStreamingSession(channel, call, logger);
         }
+        catch (RpcException ex) when (cancellationToken.IsCancellationRequested && ex.StatusCode == GrpcStatusCode.Cancelled)
+        {
+            call?.Dispose();
+            await channel.ShutdownAsync().ConfigureAwait(false);
+            channel.Dispose();
+            throw new OperationCanceledException(cancellationToken);
+        }
         catch (RpcException ex)
         {
             call?.Dispose();
@@ -115,7 +119,7 @@ public sealed class YandexSpeechStreamingClient(
             "Сервис распознавания речи не настроен.");
     }
 
-    private static SpeechRecognitionException MapRpcException(RpcException ex) =>
+    internal static SpeechRecognitionException MapRpcException(RpcException ex) =>
         ex.StatusCode switch
         {
             GrpcStatusCode.DeadlineExceeded => new SpeechRecognitionException(
@@ -131,152 +135,4 @@ public sealed class YandexSpeechStreamingClient(
                 "Сервис распознавания речи вернул ошибку.",
                 ex)
         };
-
-    private sealed class YandexSpeechStreamingSession(
-        GrpcChannel channel,
-        AsyncDuplexStreamingCall<StreamingRequest, StreamingResponse> call,
-        ILogger logger) : ISpeechStreamingSession
-    {
-        private readonly SemaphoreSlim _writeLock = new(1, 1);
-        private bool _completed;
-
-        public async Task SendAudioAsync(ReadOnlyMemory<byte> pcmChunk, CancellationToken cancellationToken)
-        {
-            if (pcmChunk.IsEmpty)
-            {
-                return;
-            }
-
-            await _writeLock.WaitAsync(cancellationToken);
-            try
-            {
-                if (_completed)
-                {
-                    return;
-                }
-
-                await call.RequestStream.WriteAsync(new StreamingRequest
-                {
-                    Chunk = new AudioChunk
-                    {
-                        Data = ByteString.CopyFrom(pcmChunk.Span)
-                    }
-                }, cancellationToken);
-            }
-            catch (RpcException ex) when (cancellationToken.IsCancellationRequested && ex.StatusCode == GrpcStatusCode.Cancelled)
-            {
-                throw new OperationCanceledException(cancellationToken);
-            }
-            catch (RpcException ex)
-            {
-                logger.LogWarning(ex, "Ошибка отправки аудиофрагмента в Yandex SpeechKit ({StatusCode}).", ex.StatusCode);
-                throw MapRpcException(ex);
-            }
-            finally
-            {
-                _writeLock.Release();
-            }
-        }
-
-        public async Task CompleteAudioAsync(CancellationToken cancellationToken)
-        {
-            await _writeLock.WaitAsync(cancellationToken);
-            try
-            {
-                if (_completed)
-                {
-                    return;
-                }
-
-                _completed = true;
-                await call.RequestStream.CompleteAsync();
-            }
-            catch (RpcException ex) when (ex.StatusCode == GrpcStatusCode.Cancelled)
-            {
-                // Стрим уже закрыт сервером или отменён.
-            }
-            finally
-            {
-                _writeLock.Release();
-            }
-        }
-
-        public async IAsyncEnumerable<SpeechStreamEvent> ReadEventsAsync(
-            [EnumeratorCancellation] CancellationToken cancellationToken)
-        {
-            await using var enumerator = call.ResponseStream.ReadAllAsync(cancellationToken).GetAsyncEnumerator(cancellationToken);
-            while (true)
-            {
-                bool hasNext;
-                try
-                {
-                    hasNext = await enumerator.MoveNextAsync();
-                }
-                catch (RpcException ex) when (cancellationToken.IsCancellationRequested && ex.StatusCode == GrpcStatusCode.Cancelled)
-                {
-                    yield break;
-                }
-                catch (RpcException ex)
-                {
-                    logger.LogWarning(ex, "Ошибка чтения потока распознавания Yandex SpeechKit ({StatusCode}).", ex.StatusCode);
-                    throw MapRpcException(ex);
-                }
-
-                if (!hasNext)
-                {
-                    yield break;
-                }
-
-                var response = enumerator.Current;
-                var mapped = MapResponse(response);
-                if (mapped is not null)
-                {
-                    yield return mapped;
-                }
-            }
-        }
-
-        private static SpeechStreamEvent? MapResponse(StreamingResponse response)
-        {
-            switch (response.EventCase)
-            {
-                case StreamingResponse.EventOneofCase.Partial:
-                {
-                    var text = response.Partial.Alternatives.FirstOrDefault()?.Text?.Trim();
-                    return string.IsNullOrEmpty(text)
-                        ? null
-                        : new SpeechStreamEvent("partial", text, response.AudioCursors?.FinalIndex);
-                }
-                case StreamingResponse.EventOneofCase.Final:
-                {
-                    var text = response.Final.Alternatives.FirstOrDefault()?.Text?.Trim();
-                    return string.IsNullOrEmpty(text)
-                        ? null
-                        : new SpeechStreamEvent("final", text, response.AudioCursors?.FinalIndex ?? 0);
-                }
-                case StreamingResponse.EventOneofCase.FinalRefinement:
-                {
-                    if (response.FinalRefinement.TypeCase != FinalRefinement.TypeOneofCase.NormalizedText)
-                    {
-                        return null;
-                    }
-
-                    var text = response.FinalRefinement.NormalizedText.Alternatives.FirstOrDefault()?.Text?.Trim();
-                    return string.IsNullOrEmpty(text)
-                        ? null
-                        : new SpeechStreamEvent("final", text, response.FinalRefinement.FinalIndex);
-                }
-                default:
-                    return null;
-            }
-        }
-
-        public async ValueTask DisposeAsync()
-        {
-            _writeLock.Dispose();
-            call.Dispose();
-            await channel.ShutdownAsync().ConfigureAwait(false);
-            channel.Dispose();
-        }
-    }
 }

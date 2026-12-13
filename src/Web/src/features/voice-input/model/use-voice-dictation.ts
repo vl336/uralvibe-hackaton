@@ -112,6 +112,7 @@ export function useVoiceDictation(
     fallbackIndexRef.current = 0;
 
     isStarting.current = true;
+    let abortedDuringStart = false;
     let stream: SpeechStreamConnection | null = null;
     let recorder: PcmStreamingSession | null = null;
 
@@ -139,6 +140,7 @@ export function useVoiceDictation(
           }
 
           if (event.type === 'error') {
+            abortedDuringStart = true;
             hasErrorRef.current = true;
             setError(event.message);
             cleanupSession();
@@ -147,6 +149,7 @@ export function useVoiceDictation(
           }
         },
         onClose: () => {
+          abortedDuringStart = true;
           if (!mounted.current || isStopping.current) return;
           if (activeRecording.current) {
             activeRecording.current.abort();
@@ -155,25 +158,31 @@ export function useVoiceDictation(
             setRecording(false);
           }
           activeStream.current = null;
+          if (!hasErrorRef.current) {
+            hasErrorRef.current = true;
+            setError('Соединение с сервисом распознавания речи прервано.');
+          }
         },
       });
 
-      if (!mounted.current) {
-        stream.close();
-        return;
-      }
-
-      recorder = await startPcmStreaming((pcmChunk) => {
-        stream?.sendAudio(pcmChunk);
-      });
-
-      if (!mounted.current) {
-        recorder.abort();
+      if (!mounted.current || abortedDuringStart) {
         stream.close();
         return;
       }
 
       activeStream.current = stream;
+
+      recorder = await startPcmStreaming((pcmChunk) => {
+        stream?.sendAudio(pcmChunk);
+      });
+
+      if (!mounted.current || abortedDuringStart) {
+        recorder.abort();
+        stream.close();
+        activeStream.current = null;
+        return;
+      }
+
       activeRecording.current = recorder;
       setRecording(true);
 
@@ -183,7 +192,10 @@ export function useVoiceDictation(
     } catch (err) {
       recorder?.abort();
       stream?.close();
-      if (mounted.current) {
+      if (activeStream.current === stream) {
+        activeStream.current = null;
+      }
+      if (mounted.current && !hasErrorRef.current) {
         setError(resolveMicrophoneError(err));
       }
     } finally {
