@@ -7,13 +7,13 @@ import { ApiError } from '@/shared/api';
 import type { ChartRow, ChartView } from '@/shared/ui/charts';
 import {
   exportReportFile,
-  inferColumns,
   isReportView,
   type ReportView,
 } from '../lib/export-report';
+import { inferColumns } from '../lib/report-sheets';
 import { visibleAnswer } from '../lib/answer-text';
 import { hasLayoutChanged, type ChartLayout } from './chart-layout';
-import { filterRows, orderCharts, reportCharts } from './report-charts';
+import { filterChart, filterRows, orderCharts, reportCharts } from './report-charts';
 import { useWorkspaceChat } from './use-workspace-chat';
 import { useWorkspaceReport } from './use-workspace-report';
 
@@ -361,13 +361,11 @@ export function useWorkspace() {
   }, [allColumns, visibleColumnsOverride]);
 
   const filteredRows = useMemo(() => filterRows(rawRows, filterColumn, filterValue), [rawRows, filterColumn, filterValue]);
-  const savedCharts = useMemo(() => orderCharts(
-    reportCharts(activeReport, lastCompletedCharts), activeReport?.viewConfig?.chartOrder,
-  ), [activeReport, lastCompletedCharts]);
-  const filteredCharts = useMemo(() => savedCharts.map((chart) => ({
-    ...chart,
-    data: { ...chart.data, rows: filterRows(chart.data.rows, filterColumn, filterValue) },
-  })), [savedCharts, filterColumn, filterValue]);
+  const sourceCharts = useMemo(() => reportCharts(activeReport, lastCompletedCharts), [activeReport, lastCompletedCharts]);
+  const savedCharts = useMemo(() => orderCharts(sourceCharts, activeReport?.viewConfig?.chartOrder),
+    [sourceCharts, activeReport]);
+  const filteredCharts = useMemo(() => savedCharts.map((chart) => filterChart(chart, filterColumn, filterValue)),
+    [savedCharts, filterColumn, filterValue]);
   const savedLayout = {
     chartOrder: savedCharts.map(({ id }) => id),
     fullWidthChartIds: activeReport?.viewConfig?.fullWidthChartIds ?? [],
@@ -522,6 +520,8 @@ export function useWorkspace() {
         allColumns,
         visibleColumns,
         rows: filteredRows,
+        charts,
+        primaryChartId: sourceCharts[0]?.id,
         onNotice: setNotice,
       }),
   };

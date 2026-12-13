@@ -32,11 +32,27 @@ export function orderCharts(charts: AnalyticsChart[], order?: string[] | null): 
   return [...sorted, ...remaining.values()];
 }
 
+function canFilter(rows: ChartRow[], column: string): boolean {
+  return rows.some((row) => Object.hasOwn(row, column));
+}
+
 export function filterRows(rows: ChartRow[], column: string, value: string): ChartRow[] {
   const needle = value.trim().toLowerCase();
-  if (!column || !needle || !rows.some((row) => Object.hasOwn(row, column))) return rows;
+  if (!column || !needle || !canFilter(rows, column)) return rows;
   return rows.filter((row) => {
     const cell = row[column];
     return cell != null && String(cell).toLowerCase().includes(needle);
   });
+}
+
+export function filterChart(chart: AnalyticsChart, column: string, value: string): AnalyticsChart {
+  if (!column || !value.trim()) return chart;
+  if (canFilter(chart.data.rows, column)) {
+    const rows = filterRows(chart.data.rows, column, value);
+    return { ...chart, data: { ...chart.data, rows } };
+  }
+
+  const warning = `Фильтр не применён. В данных нет столбца «${column}».`;
+  const subtitle = [warning, chart.chartSpec.subtitle].filter(Boolean).join(' ');
+  return { ...chart, chartSpec: { ...chart.chartSpec, subtitle } };
 }
