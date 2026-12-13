@@ -1,6 +1,6 @@
 # Тестовый деплой HR Assistant в Yandex Cloud
 
-На VM `89.169.151.14` Docker Compose запускает Caddy, API, Redis и полный Langfuse 4. Redis доступен только внутри Docker-сети. Caddy отдаёт Vite SPA, передаёт `/api/*` на API, а `/langfuse/*` — в Langfuse, сохраняя исходный путь. HTTP перенаправляется на HTTPS. Публичный IP обслуживается сертификатом Let's Encrypt профиля `shortlived`; его данные хранятся в `caddy_data`.
+На VM `62.84.116.248` Docker Compose запускает Caddy, API, Redis и полный Langfuse 4. Redis доступен только внутри Docker-сети. Caddy отдаёт Vite SPA, передаёт `/api/*` на API, а `/langfuse/*` — в Langfuse, сохраняя исходный путь. HTTP перенаправляется на HTTPS. Публичный IP обслуживается сертификатом Let's Encrypt профиля `shortlived`; его данные хранятся в `caddy_data`.
 
 API использует `hr_app` на Yandex Managed PostgreSQL. Аналитический агент читает `Data/hr_synthetic.sqlite`, включённый в образ API, и обращается к DeepSeek через Yandex AI Studio.
 
@@ -19,7 +19,7 @@ API использует `hr_app` на Yandex Managed PostgreSQL. Аналити
 | `YC_REGISTRY_PUSH_KEY_JSON` | JSON ключ сервисного аккаунта с `container-registry.images.pusher` на реестре образов API, Caddy и Langfuse. Используется только при публикации из `master`. |
 | `YC_REGISTRY_PULL_KEY_JSON` | Ключ сервисного аккаунта с `container-registry.images.puller` на те же образы. Передаётся на VM через SSH на время скачивания. |
 | `DEPLOY_SSH_KEY` | Отдельный приватный ключ для пользователя `metron-deploy` на VM. |
-| `DEPLOY_KNOWN_HOSTS` | Строка `known_hosts` для `89.169.151.14` с проверенным публичным SSH host key VM. Сверьте его отпечаток через доверенную консоль VM. |
+| `DEPLOY_KNOWN_HOSTS` | Строка `known_hosts` для `62.84.116.248` с проверенным публичным SSH host key VM. Сверьте его отпечаток через доверенную консоль VM. |
 
 Формат Registry credentials указан в [документации Yandex Cloud](https://yandex.cloud/en/docs/managed-kubernetes/operations/private-registries). Выдавайте роли только на нужные репозитории или на этот выделенный реестр. `Identity__SigningKey`, `AnalyticsAgent__OpenAIApiKey` и строки подключения PostgreSQL остаются в `~/metron/.env` на VM.
 
@@ -89,8 +89,8 @@ docker compose --env-file .env.example --profile migration config --quiet
 Для первого выпуска создайте каталог и передайте только Compose-файл из репозитория.
 
 ```powershell
-ssh tima@89.169.151.14 'mkdir -m 700 -p ~/metron'
-scp compose.yaml tima@89.169.151.14:metron/compose.yaml
+ssh tima@62.84.116.248 'mkdir -m 700 -p ~/metron'
+scp compose.yaml tima@62.84.116.248:metron/compose.yaml
 ```
 
 На VM получите CA Managed PostgreSQL. У файла CA должны быть права чтения для пользователя контейнера. В каталоге `~/metron` ограничьте доступ к `.env` владельцем.
@@ -105,14 +105,14 @@ chmod 600 .env
 nano .env
 ```
 
-Заполните `.env` по образцу [.env.example](../.env.example). Укажите `PUBLIC_HOST=89.169.151.14` или домен, который указывает на VM, без схемы, порта и пути. Откройте извне TCP 80 и 443. Установите `COMPOSE_PROFILES=observability`, задайте `IMAGE_TAG`, `Identity__SigningKey`, строки подключения к `hr_app`, `AnalyticsAgent__OpenAIApiKey` и все `LANGFUSE_*` секреты. `Langfuse__ProjectId` и `Langfuse__SecretKey` должны совпадать с начальными ключами проекта Langfuse. Оставьте `SSL Mode=VerifyFull` и `Root Certificate=/etc/metron/postgresql-ca.pem` в строках подключения. Для паролей, соли, ключа шифрования и `NEXTAUTH_SECRET` сгенерируйте независимые криптографически стойкие значения. Не используйте примерные значения из `.env.example`.
+Заполните `.env` по образцу [.env.example](../.env.example). Укажите `PUBLIC_HOST=62.84.116.248` или домен, который указывает на VM, без схемы, порта и пути. Откройте извне TCP 80 и 443. Установите `COMPOSE_PROFILES=observability`, задайте `IMAGE_TAG`, `Identity__SigningKey`, строки подключения к `hr_app`, `AnalyticsAgent__OpenAIApiKey` и все `LANGFUSE_*` секреты. `Langfuse__ProjectId` и `Langfuse__SecretKey` должны совпадать с начальными ключами проекта Langfuse. Оставьте `SSL Mode=VerifyFull` и `Root Certificate=/etc/metron/postgresql-ca.pem` в строках подключения. Для паролей, соли, ключа шифрования и `NEXTAUTH_SECRET` сгенерируйте независимые криптографически стойкие значения. Не используйте примерные значения из `.env.example`.
 
 Для Yandex AI Studio и DeepSeek V4.1 Flash оставьте ставки в `AnalyticsAgent__Pricing__*` пустыми для автоматического расчёта в рублях. Если организаторы установили бюджет, укажите его в `AnalyticsAgent__Pricing__LimitPerQuestion`. Для другой модели заполните [ставки и единицу тарифа](../docs/engineering/answer-usage.md). Для отключения фоновых оценок задайте `Usage__Judge__Enabled=false`.
 
 С рабочей машины передайте короткоживущий IAM-токен через SSH на stdin. Временный каталог Docker удаляется после `pull`. При отсутствии ключа DeepSeek можно проверить веб и health endpoints. JWT-ключ обязателен для старта API.
 
 ```powershell
-yc iam create-token | ssh tima@89.169.151.14 'set -eu; cd ~/metron; export DOCKER_CONFIG=$(mktemp -d); trap ''rm -f -- "$DOCKER_CONFIG/config.json"; rmdir -- "$DOCKER_CONFIG"'' EXIT; tr -d "\r" | docker login cr.yandex --username iam --password-stdin; docker compose pull'
+yc iam create-token | ssh tima@62.84.116.248 'set -eu; cd ~/metron; export DOCKER_CONFIG=$(mktemp -d); trap ''rm -f -- "$DOCKER_CONFIG/config.json"; rmdir -- "$DOCKER_CONFIG"'' EXIT; tr -d "\r" | docker login cr.yandex --username iam --password-stdin; docker compose pull'
 ```
 
 ## Миграции и запуск
@@ -132,11 +132,11 @@ docker compose logs --tail=80 api caddy answer-cache
 Сверьте в `public.changelog` версии и `success`. Проверьте таблицы `user_accounts`, `refresh_sessions`, `access_roles`, `conversations` и `reports`. При ошибке миграции остановитесь до обновления API.
 
 ```bash
-curl -sSI http://89.169.151.14/
-curl -fsS https://89.169.151.14/ -o /dev/null
-curl -fsS https://89.169.151.14/workspace -o /dev/null
-curl -fsS https://89.169.151.14/api/health/live
-curl -fsS https://89.169.151.14/api/health/ready
+curl -sSI http://62.84.116.248/
+curl -fsS https://62.84.116.248/ -o /dev/null
+curl -fsS https://62.84.116.248/workspace -o /dev/null
+curl -fsS https://62.84.116.248/api/health/live
+curl -fsS https://62.84.116.248/api/health/ready
 ```
 
 Первый HTTP-запрос должен вернуть перенаправление на HTTPS. Если HTTPS ещё не отвечает, проверьте выдачу сертификата в `docker compose logs caddy`. Readiness проверяет подключение к PostgreSQL. По HTTPS проверьте login, refresh и SSE с тестовым пользователем, которому выданы права на аналитику. Refresh-cookie требует `Secure`, `HttpOnly`, `SameSite=Strict` и префикс `__Host-`.
