@@ -31,6 +31,12 @@ export type NormalizedCartesianRow = Record<string, string | number | null> & {
   [DISPLAY_CATEGORY_KEY]: string;
 };
 
+export function visibleChartSeries(series: readonly ChartSeries[], isVisible: (key: string) => boolean) {
+  return series
+    .map((item, index) => ({ ...item, styleIndex: index }))
+    .filter((item) => isVisible(item.dataKey));
+}
+
 export function hasNumericData(
   rows: readonly ChartRow[],
   series: readonly ChartSeries[],
@@ -211,6 +217,15 @@ export type DonutSlice = {
   isOther?: boolean;
 };
 
+export function visibleDonutData(slices: readonly DonutSlice[], isVisible: (id: string) => boolean) {
+  const total = slices.reduce((sum, slice) => isVisible(slice.id) ? sum + slice.value : sum, 0);
+  const legend = slices.map((slice) => ({
+    ...slice,
+    share: total > 0 && isVisible(slice.id) ? slice.value / total : 0,
+  }));
+  return { total, legend, visible: legend.filter((slice) => isVisible(slice.id)) };
+}
+
 export type DonutAdaptationResult =
   | {
       kind: 'pie';
@@ -284,7 +299,7 @@ export function prepareDonutData(
       groupedOtherCount: 0,
       canSwitchToBar: false,
       slices: positiveEntries.map((entry) => ({
-        id: `slice-${entry.colorIndex}`,
+        id: `slice-${entry.name}`,
         name: entry.name,
         value: entry.value,
         share: entry.value / total,
@@ -308,7 +323,7 @@ export function prepareDonutData(
       groupedOtherCount: 0,
       canSwitchToBar: positiveEntries.length > 3,
       slices: positiveEntries.map((entry) => ({
-        id: `slice-${entry.colorIndex}`,
+        id: `slice-${entry.name}`,
         name: entry.name,
         value: entry.value,
         share: entry.value / total,
@@ -323,7 +338,7 @@ export function prepareDonutData(
   const restTotal = rest.reduce((sum, item) => sum + item.value, 0);
 
   const slices: DonutSlice[] = top.map((entry, idx) => ({
-    id: `slice-${entry.colorIndex}`,
+    id: `slice-${entry.name}`,
     name: entry.name,
     value: entry.value,
     share: entry.value / total,

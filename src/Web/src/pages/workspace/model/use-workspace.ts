@@ -283,6 +283,7 @@ export function useWorkspace() {
       setFilterValue(value);
     },
     activeChartSpec,
+    resultKey: reportState.report?.id ?? lastResultId ?? conversationId,
     executedSql,
     answerText,
     truncated:

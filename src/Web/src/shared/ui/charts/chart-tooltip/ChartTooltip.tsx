@@ -46,6 +46,7 @@ export function ChartTooltip({
       }
       const dataKey = entry.dataKey != null ? String(entry.dataKey) : '';
       const matchedSeries = isDonut ? series[0] : seriesByKey.get(dataKey);
+      if (!isDonut && !matchedSeries) return null;
       const itemLabel = isDonut
         ? matchedSeries?.label ?? 'Значение'
         : matchedSeries?.label ?? entry.name ?? dataKey;

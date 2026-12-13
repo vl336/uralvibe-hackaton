@@ -2,7 +2,7 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 8px 18px;
+  gap: 4px 10px;
   margin: 4px 0 0;
   padding: 0;
   list-style: none;
@@ -10,16 +10,22 @@
   color: var(--chart-text);
 }
 
+.seriesList li,
+.donutList li {
+  min-inline-size: 0;
+}
+
 .seriesItem {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   line-height: 1.35;
+  overflow-wrap: anywhere;
 }
 
 .donutList {
   display: grid;
-  gap: 8px;
+  gap: 4px;
   align-content: start;
   margin: 0;
   padding: 2px 4px 2px 0;
@@ -32,7 +38,8 @@
 
 .donutItem {
   display: grid;
-  grid-template-columns: 10px minmax(72px, 1fr) auto auto;
+  inline-size: 100%;
+  grid-template-columns: 10px minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 8px;
   line-height: 1.35;
@@ -46,14 +53,12 @@
 }
 
 .donutName {
-  color: var(--chart-text);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .donutValue {
-  color: var(--chart-text);
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;

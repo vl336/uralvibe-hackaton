@@ -124,6 +124,7 @@ export function WorkspacePage() {
           </div>
           <div className={styles.result} id="workspace-report">
             <ReportResult
+              key={workspace.resultKey}
               view={workspace.view}
               rows={workspace.filteredRows}
               totalRowsCount={workspace.rawRows.length}

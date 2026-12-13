@@ -11,8 +11,57 @@ import {
   prepareDonutData,
   shouldUseHorizontalBar,
   toChartNumber,
+  visibleChartSeries,
+  visibleDonutData,
 } from './chart-adaptation.ts';
 import type { ChartSpec } from './chart-spec.ts';
+
+test('hiding a series keeps styling, drops its scale and allows restoring the full chart', () => {
+  const series = [
+    { dataKey: 'budget', label: 'Сумма' },
+    { dataKey: 'amount', label: 'Сумма' },
+  ];
+  const spec: ChartSpec = { version: 1, type: 'bar', title: 'План', categoryKey: 'month', series };
+  const rows = [{ month: 'Январь', budget: -300, amount: 12 }];
+  const visible = visibleChartSeries(series, (key) => key !== 'budget');
+  assert.equal(visible.length, 1);
+  assert.equal(visible[0].styleIndex, 1);
+  const { data, hasNegative } = prepareCartesianRows(rows, { ...spec, series: visible });
+  assert.equal(hasNegative, false);
+  assert.deepEqual(computeNumericDomain(data, visible, 'bar'), [0, 'auto']);
+  assert.equal('budget' in data[0], false);
+  assert.deepEqual(visibleChartSeries(series, () => false), []);
+  const restored = visibleChartSeries(series, () => true);
+  assert.equal(prepareCartesianRows(rows, { ...spec, series: restored }).hasNegative, true);
+  assert.equal(rows[0].budget, -300);
+});
+
+test('donut toggles use stable category IDs and percentages of visible values only', () => {
+  const spec: ChartSpec = {
+    version: 1, type: 'donut', title: 'Доли', categoryKey: 'category',
+    series: [{ dataKey: 'value', label: 'Число' }],
+  };
+  const rows = [
+    { category: 'А', value: 40 }, { category: 'Б', value: 30 }, { category: 'В', value: 10 },
+  ];
+  const result = prepareDonutData(rows, spec);
+  assert.equal(result.kind, 'pie');
+  const hidden = result.slices[0].id;
+  const filtered = visibleDonutData(result.slices, (id) => id !== hidden);
+  assert.equal(filtered.total, 40);
+  assert.deepEqual(filtered.visible.map((slice) => slice.share), [0.75, 0.25]);
+  assert.equal(filtered.visible[0].color, result.slices[1].color);
+  assert.equal(filtered.legend.length, 3);
+  assert.equal(result.slices[0].share, 0.5);
+  const none = visibleDonutData(result.slices, () => false);
+  assert.equal(none.total, 0);
+  assert.deepEqual(none.visible, []);
+  assert.ok(none.legend.every((slice) => slice.share === 0));
+  assert.deepEqual(visibleDonutData(result.slices, () => true).visible, result.slices);
+  const sorted = prepareDonutData([...rows].reverse(), spec);
+  assert.equal(sorted.kind, 'pie');
+  assert.equal(sorted.slices[2].id, hidden);
+});
 
 test('toChartNumber handles numbers, Russian formatted strings, and invalid values', () => {
   assert.equal(toChartNumber(42), 42);
@@ -102,6 +151,10 @@ test('prepareDonutData groups 7..12 categories into top-6 + Прочее with un
     assert.equal(result.slices[6].color, 'var(--chart-neutral)');
     const ids = new Set(result.slices.map((s) => s.id));
     assert.equal(ids.size, result.slices.length);
+    const filtered = visibleDonutData(result.slices, (id) => id !== '__other__');
+    assert.equal(filtered.visible.length, 6);
+    assert.equal(filtered.visible[0].name, 'Прочее');
+    assert.equal(filtered.total, result.total - result.slices[6].value);
   }
 });
 
