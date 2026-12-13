@@ -1,4 +1,4 @@
-.session { min-block-size: 232px; }
+.session { align-self: stretch; min-block-size: 232px; }
 .status { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-block-size: 34px; font-size: 14px; font-weight: 500; }
 .status > :last-child { color: var(--status-positive); font-size: 13px; }
 .caption { color: var(--text-secondary); font-size: 12px; }
@@ -6,6 +6,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
+  margin-block-start: auto;
   border-block-start: 1px solid var(--border-default);
   padding-block-start: 14px;
 }

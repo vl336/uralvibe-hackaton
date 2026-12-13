@@ -1,3 +1,4 @@
+import paper from '../../assets/access-paper.png';
 import { usePersonalUsage } from '../../api/use-personal-usage';
 import { activityNumber } from '../../lib/activity-calendar';
 import { ActivityCalendar } from '../activity-calendar/ActivityCalendar';
@@ -8,7 +9,7 @@ export function ProfileActivity() {
   const { state, reload } = usePersonalUsage();
 
   return (
-    <ProfileCard title="Моя активность" className={styles.activity}>
+    <ProfileCard title="Моя активность" paper={paper} className={styles.activity}>
       {state.status === 'loading' && <p role="status">Загружаем активность…</p>}
       {state.status === 'error' && (
         <div className={styles.error}>
