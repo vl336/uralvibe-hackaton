@@ -52,6 +52,8 @@
 
 .icon { flex: none; }
 
+.composer .voice { inline-size: 48px; }
+
 .input {
   flex: 1 1 0;
   min-inline-size: 0;
