@@ -45,12 +45,14 @@ export function QueryComposer({ onSubmit }: QueryComposerProps) {
           required
         />
         <VoiceButton
+          className={styles.voice}
           recording={dictation.recording}
           transcribing={dictation.transcribing}
           onClick={() => void dictation.toggle()}
         />
         <IconButton
           icon="send"
+          compact
           type="submit"
           aria-label="Отправить вопрос"
           aria-disabled={!text.trim() || dictation.recording || dictation.transcribing}

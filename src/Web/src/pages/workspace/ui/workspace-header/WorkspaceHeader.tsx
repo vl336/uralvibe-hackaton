@@ -22,7 +22,6 @@ type Props = {
   onRename?: () => void;
   onShare: () => void;
   onExport: (format: ExportFormat) => Promise<void>;
-  onNotifications: () => void;
 };
 
 export function WorkspaceHeader({
@@ -39,7 +38,6 @@ export function WorkspaceHeader({
   onRename,
   onShare,
   onExport,
-  onNotifications,
 }: Props) {
   const saved = report?.status === 'saved';
   const readOnly = report?.capabilities?.canEdit === false;
@@ -132,7 +130,7 @@ export function WorkspaceHeader({
             { id: 'sql', label: 'SQL', onSelect: () => void onExport('sql') },
           ]}
         />
-        <AccountControls onNotifications={onNotifications} />
+        <AccountControls />
       </div>
     </header>
   );

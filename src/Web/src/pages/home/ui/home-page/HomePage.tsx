@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { getUserRoleLabel } from '@/entities/user';
 import { useAuth } from '@/features/auth';
@@ -16,7 +15,6 @@ export function HomePage() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const [notice, setNotice] = useState('');
   const headcount = useHeadcount();
   const dashboard = headcount.status === 'ready' ? headcount.data : null;
   const white = params.get('theme') === 'white';
@@ -33,7 +31,7 @@ export function HomePage() {
       <SectionSidebar section="workspace" white={white} role={role} />
       <main className={styles.main}>
         <HomeHeader>
-          <AccountControls onNotifications={() => setNotice('Уведомления пока недоступны.')} />
+          <AccountControls />
         </HomeHeader>
         <QueryComposer onSubmit={askQuestion} />
         <RecentQueries themeSearch={themeSearch} />
@@ -43,11 +41,6 @@ export function HomePage() {
         </div>
         {headcount.status === 'loading' && <p role="status">Загружаем данные о численности…</p>}
         {headcount.status === 'error' && <p role="alert">{headcount.message}</p>}
-        <div className={styles.notice} role="status">
-          {notice && (
-            <><span>{notice}</span><button type="button" aria-label="Закрыть уведомление" onClick={() => setNotice('')}>×</button></>
-          )}
-        </div>
       </main>
     </div>
   );

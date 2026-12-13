@@ -3,14 +3,13 @@ import styles from './SectionToolbar.module.css';
 
 type Props = {
   breadcrumb: string;
-  onNotifications?: () => void;
 };
 
-export function SectionToolbar({ breadcrumb, onNotifications }: Props) {
+export function SectionToolbar({ breadcrumb }: Props) {
   return (
     <header className={styles.toolbar}>
       <p className={styles.breadcrumb}>{breadcrumb}</p>
-      <AccountControls onNotifications={onNotifications} />
+      <AccountControls />
     </header>
   );
 }

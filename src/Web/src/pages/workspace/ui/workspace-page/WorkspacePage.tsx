@@ -103,7 +103,6 @@ export function WorkspacePage() {
               onRename={() => openSave(false)}
               onShare={() => (workspace.saved ? shareCurrentReport() : openSave(true))}
               onExport={workspace.exportFile}
-              onNotifications={() => workspace.setNotice('Новых уведомлений нет.')}
             />
           </div>
           <div className={styles.toolbar}>

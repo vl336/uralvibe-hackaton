@@ -62,7 +62,6 @@ export function ReportsPage() {
       role={user ? getUserRoleLabel(user.role) : ''}
       notice={notice}
       onDismissNotice={() => setNotice('')}
-      onNotifications={() => setNotice('Уведомления пока не подключены.')}
     >
       <div className={styles.page}>
         <div className={styles.heading}>
