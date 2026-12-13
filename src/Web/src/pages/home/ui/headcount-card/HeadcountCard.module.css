@@ -5,11 +5,11 @@
 .body { display: grid; grid-template-columns: minmax(0, 190px) minmax(0, 1fr); align-items: center; gap: 22px; margin-block-start: 23px; }
 .figure { position: relative; display: grid; place-items: center; min-inline-size: 0; }
 .plot { inline-size: min(100%, 176px); aspect-ratio: 1; }
-.metric { position: absolute; display: grid; gap: 1px; justify-items: center; }
+.metric { position: absolute; display: grid; gap: 1px; justify-items: center; text-align: center; }
 .metric strong { font: 400 28px/1.12 var(--font-heading); }
 .metric span { color: var(--text-secondary); font-size: 12px; }
 .legend { display: grid; align-content: space-between; gap: 4px; min-block-size: 190px; margin: 0; padding: 0; list-style: none; }
-.legend li { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; align-items: center; gap: 10px; min-block-size: 25px; font-size: 14px; }
+.legend .legendItem { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; align-items: center; gap: 10px; inline-size: 100%; min-block-size: 25px; text-align: start; font-size: 14px; overflow-wrap: anywhere; }
 .dot { inline-size: 10px; block-size: 10px; border-radius: 50%; }
 
 @media (max-width: 700px) {
@@ -20,7 +20,7 @@
 @media (max-width: 440px) {
   .body { grid-template-columns: minmax(0, 126px) minmax(0, 1fr); gap: 12px; margin-block-start: 15px; }
   .legend { min-block-size: 150px; }
-  .legend li { gap: 5px; min-block-size: 20px; font-size: 12px; }
+  .legend .legendItem { gap: 5px; min-block-size: 24px; font-size: 12px; }
   .metric strong { font-size: 22px; }
   .metric span { font-size: 10px; }
 }
