@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
 import {
   mapAuthApiError,
@@ -25,6 +25,8 @@ export function RegistrationPage({
   successHref: string;
 }) {
   const { register } = useAuth();
+  const agreement = useRef<HTMLDialogElement>(null);
+  const privacy = useRef<HTMLDialogElement>(null);
   const navigate = useNavigate();
   const [errors, setErrors] = useState<AuthFormErrors>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -187,19 +189,30 @@ export function RegistrationPage({
         </>
       }
     >
-      <Checkbox
-        className={styles.consent}
-        name="consent"
-        disabled={isSubmitting}
-        onChange={() => clearFieldError('consent')}
-        required
-      >
-        <span>
-          Я принимаю <u>пользовательское соглашение</u>
-          <br />
-          и <u>политику конфиденциальности</u>
+      <div className={styles.consent}>
+        <Checkbox name="consent" aria-labelledby="consent-label" disabled={isSubmitting}
+          onChange={() => clearFieldError('consent')} required />
+        <span id="consent-label">
+          Я принимаю <button type="button" onClick={() => agreement.current?.showModal()}>пользовательское соглашение</button>
+          {' '}и <button type="button" onClick={() => privacy.current?.showModal()}>политику конфиденциальности</button>
         </span>
-      </Checkbox>
+      </div>
+      <dialog ref={agreement} className={styles.document} aria-labelledby="agreement-heading">
+        <h2 id="agreement-heading">Пользовательское соглашение</h2>
+        <p>Демонстрационная версия Metron предназначена для работы с синтетическими кадровыми данными.</p>
+        <p>Используйте собственную учётную запись. Не вводите в чат персональные данные сотрудников,
+          пароли или конфиденциальные сведения. Перед принятием решений проверяйте расчёты агента.</p>
+        <Button size="compact" onClick={() => agreement.current?.close()}>Закрыть</Button>
+      </dialog>
+      <dialog ref={privacy} className={styles.document} aria-labelledby="privacy-heading">
+        <h2 id="privacy-heading">Политика конфиденциальности</h2>
+        <p>В демоверсии имя и адрес почты используются для работы с учётной записью.
+          Вопросы, ответы и отчёты сохраняются на сервере. Запрос и контекст диалога могут
+          передаваться поставщику языковой модели.</p>
+        <p>Архив скрывает чат из активных диалогов. При удалении чата сохранённые отчёты
+          остаются доступны. Управлять ссылками на них можно из самого отчёта.</p>
+        <Button size="compact" onClick={() => privacy.current?.close()}>Закрыть</Button>
+      </dialog>
       {errors.fields?.consent && (
         <p className={styles.message} role="alert">
           {errors.fields.consent}
