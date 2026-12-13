@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { type ComponentType, useCallback, useEffect, useRef, useState } from 'react';
 import type { DashboardSource } from '@/entities/dashboard';
 import grain from '@/shared/styles/page-grain.module.css';
 import { Button } from '@/shared/ui/button/Button';
@@ -6,10 +6,10 @@ import { maxPrintPages } from '../../lib/print-layout';
 import { appendWidget } from '../../model/layout';
 import { useDashboard, type BoardRoute } from '../../model/use-dashboard';
 import { BoardGrid } from '../board-grid/BoardGrid';
-import { BuilderSidebar } from '../builder-sidebar/BuilderSidebar';
+import { BuilderSidebar, type DashboardChatProps } from '../builder-sidebar/BuilderSidebar';
 import { DashboardPrint } from '../dashboard-print/DashboardPrint';
 import { DashboardRefresh } from '../dashboard-refresh/DashboardRefresh';
-import styles from './BoardPage.module.css';
+import styles from './DashboardBuilder.module.css';
 
 const clock = new Intl.DateTimeFormat('ru-RU', { timeStyle: 'medium' });
 
@@ -20,7 +20,7 @@ function statusText(board: ReturnType<typeof useDashboard>) {
   return board.saved?.canEdit ? 'Сохранён' : 'Только просмотр';
 }
 
-export function BoardPage(route: BoardRoute) {
+export function DashboardBuilder({ Chat, ...route }: BoardRoute & { Chat?: ComponentType<DashboardChatProps> }) {
   const board = useDashboard(route);
   const { busy, editing, notice, setNotice, link, saved, title, widgets } = board;
   const [printing, setPrinting] = useState(false);
@@ -98,7 +98,7 @@ export function BoardPage(route: BoardRoute) {
     </header>
     <div className={styles.body} data-library={sidebar && !hidden} inert={(busy && !board.refreshing) || printing}>
       {sidebar && <div className={styles.rail} hidden={hidden}>
-        <BuilderSidebar conversationId={board.conversationId} library={board.library} widgets={widgets} white={route.white}
+        <BuilderSidebar Chat={Chat} conversationId={board.conversationId} library={board.library} widgets={widgets} white={route.white}
           onAdd={source => board.change(appendWidget(widgets, source))} onDrag={setDragging}
           onReload={board.reload} onNotice={setNotice} />
       </div>}
