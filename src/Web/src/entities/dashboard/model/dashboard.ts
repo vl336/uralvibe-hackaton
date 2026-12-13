@@ -7,6 +7,7 @@ export const sourceSchema = z.object({
   question: z.string(),
   title: z.string(),
   kind: z.enum(['chart', 'table', 'text', 'kpi']),
+  canRefresh: z.boolean().optional(),
   chartSpec: chartSpecSchema.nullish(),
   columns: z.array(z.string()).nullish(),
   rows: z.array(z.record(z.string(), z.unknown())).nullish(),

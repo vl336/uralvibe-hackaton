@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import {
   type Dashboard, type DashboardSource, type DashboardWidget,
@@ -20,7 +20,9 @@ export function useDashboard({ id, conversation, share, white }: BoardRoute) {
   const [unavailable, setUnavailable] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState<'refresh' | 'action'>();
+  const [refreshedAt, setRefreshedAt] = useState<string>();
+  const locked = useRef(false);
   const [notice, setNotice] = useState('');
   const [link, setLink] = useState('');
   const [history, setHistory] = useState<DashboardWidget[][]>([]);
@@ -76,23 +78,30 @@ export function useDashboard({ id, conversation, share, white }: BoardRoute) {
     if (!signal.aborted) setLibrary(items);
   }, [conversationId, getAccessToken]);
 
-  async function perform(task: (token: string) => Promise<void>) {
-    if (busy) return;
-    setBusy(true);
+  async function perform(task: (token: string) => Promise<void>, action: 'refresh' | 'action' = 'action') {
+    if (locked.current) return false;
+    locked.current = true;
+    setPending(action);
     setNotice('');
     try {
       const token = await getAccessToken();
-      if (token) await task(token);
+      if (!token) return false;
+      await task(token);
+      return true;
     } catch (err) {
-      setNotice(err instanceof ApiError ? err.message : 'Не удалось выполнить действие. Повторите попытку.');
+      const message = err instanceof ApiError ? err.message : 'Не удалось выполнить действие. Повторите попытку.';
+      setNotice(action === 'refresh' ? `${message} Показаны предыдущие данные.` : message);
+      return false;
     } finally {
-      setBusy(false);
+      locked.current = false;
+      setPending(undefined);
     }
   }
 
   const save = () => perform(async token => {
     const board = await saveDashboard({ title: title.trim(), conversationId, widgets }, token, saved?.id, saved?.version);
     reset(board);
+    setRefreshedAt(undefined);
     if (!saved) navigate('/dashboards/' + board.id + suffix, { replace: true });
     else setNotice('Дашборд сохранён.');
   });
@@ -110,10 +119,12 @@ export function useDashboard({ id, conversation, share, white }: BoardRoute) {
     setEditing(true);
   });
 
-  const refresh = () => perform(async token => {
-    reset(await refreshDashboard(id, token));
-    setNotice('Данные обновлены.');
-  });
+  const refresh = (automatic: boolean) => perform(async token => {
+    const board = await refreshDashboard(id, token);
+    reset(board);
+    setRefreshedAt(board.updatedAt);
+    if (!automatic) setNotice('Данные обновлены.');
+  }, 'refresh');
 
   const openLink = () => perform(async token => {
     const result = await shareDashboard(id, token);
@@ -144,7 +155,8 @@ export function useDashboard({ id, conversation, share, white }: BoardRoute) {
 
   return {
     saved, conversationId, title, setTitle, widgets, sources, library, editing, notice, setNotice,
-    dirty, busy, loading, error, save, edit, refresh, link, setLink, openLink, revoke, change, reload, back,
+    dirty, loading, error, save, edit, refresh, link, setLink, openLink, revoke, change, reload, back,
+    busy: Boolean(pending), refreshing: pending === 'refresh', refreshedAt,
     unavailable, canUndo: Boolean(history.length), undo, cancel: () => saved && reset(saved),
   };
 }

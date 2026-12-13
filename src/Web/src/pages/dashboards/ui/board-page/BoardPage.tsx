@@ -7,7 +7,17 @@ import { useDashboard, type BoardRoute } from '../../model/use-dashboard';
 import { BoardGrid } from '../board-grid/BoardGrid';
 import { BuilderSidebar } from '../builder-sidebar/BuilderSidebar';
 import { DashboardPrint } from '../dashboard-print/DashboardPrint';
+import { DashboardRefresh } from '../dashboard-refresh/DashboardRefresh';
 import styles from './BoardPage.module.css';
+
+const clock = new Intl.DateTimeFormat('ru-RU', { timeStyle: 'medium' });
+
+function statusText(board: ReturnType<typeof useDashboard>) {
+  if (board.editing) return board.dirty ? 'Есть изменения' : 'Редактирование';
+  if (board.refreshing) return 'Обновляем данные…';
+  if (board.refreshedAt) return `Обновлено в ${clock.format(new Date(board.refreshedAt))}`;
+  return board.saved?.canEdit ? 'Сохранён' : 'Только просмотр';
+}
 
 export function BoardPage(route: BoardRoute) {
   const board = useDashboard(route);
@@ -16,6 +26,8 @@ export function BoardPage(route: BoardRoute) {
   const [hidden, setHidden] = useState(false);
   const [dragging, setDragging] = useState<DashboardSource>();
   const sidebar = editing && !board.unavailable;
+  const canRefresh = !editing && saved?.canEdit
+    && saved.sources.some(source => source.kind !== 'text' && source.canRefresh !== false);
   const dialog = useRef<HTMLDialogElement>(null);
   const finishPrint = useCallback(() => setPrinting(false), []);
 
@@ -53,9 +65,9 @@ export function BoardPage(route: BoardRoute) {
         </svg>
       </button>
       <div className={styles.heading}>
-        <small>{editing ? 'Конструктор дашбордов' : 'Дашборд'} · {editing
-          ? board.dirty ? 'Есть изменения' : 'Редактирование'
-          : saved?.canEdit ? 'Сохранён' : 'Только просмотр'}</small>
+        <small aria-live="polite">
+          {editing ? 'Конструктор дашбордов' : 'Дашборд'} · {statusText(board)}
+        </small>
         {editing
           ? <input aria-label="Название дашборда" placeholder="Название дашборда" maxLength={120} value={title}
               disabled={busy} onFocus={e => e.currentTarget.select()} onChange={e => board.setTitle(e.target.value)} />
@@ -70,8 +82,8 @@ export function BoardPage(route: BoardRoute) {
             disabled={!board.canUndo || busy}>↶</Button>
           {saved && <Button size="compact" variant="secondary" disabled={busy} onClick={board.cancel}>Отмена</Button>}
         </>}
-        {!editing && saved?.canEdit && <Button variant="secondary" size="compact" disabled={busy}
-          onClick={board.refresh}>Обновить данные</Button>}
+        {canRefresh && <DashboardRefresh disabled={busy || printing || Boolean(link)}
+          refreshing={board.refreshing} onRefresh={board.refresh} />}
         {!editing && saved?.canShare && <Button variant="secondary" size="compact" disabled={busy}
           onClick={board.openLink}>Поделиться</Button>}
         <Button size="compact" variant="secondary" disabled={!widgets.length || printing || busy}
@@ -82,7 +94,7 @@ export function BoardPage(route: BoardRoute) {
           : saved?.canEdit && <Button size="compact" disabled={busy} onClick={board.edit}>Редактировать</Button>}
       </div>
     </header>
-    <div className={styles.body} data-library={sidebar && !hidden} inert={busy || printing}>
+    <div className={styles.body} data-library={sidebar && !hidden} inert={(busy && !board.refreshing) || printing}>
       {sidebar && <div className={styles.rail} hidden={hidden}>
         <BuilderSidebar conversationId={board.conversationId} library={board.library} widgets={widgets} white={route.white}
           onAdd={source => board.change(appendWidget(widgets, source))} onDrag={setDragging}
