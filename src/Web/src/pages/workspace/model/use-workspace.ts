@@ -232,6 +232,8 @@ export function useWorkspace() {
     const { pathname, search, hash } = latestLocation.current;
     const next = new URLSearchParams(search);
     next.set('conversationId', result.conversationId);
+    next.delete('dashboardId');
+    next.delete('shareToken');
     if (result.reportId) next.set('reportId', result.reportId);
     else next.delete('reportId');
     void navigate({ pathname, search: next.toString(), hash }, { replace: true });
@@ -243,6 +245,17 @@ export function useWorkspace() {
     onCompleted: handleCompleted,
     onNotice: setNotice,
   });
+
+  // При входе из списка отчётов URL содержит только reportId.
+  const sourceChat = !urlConversationId && urlReportId === reportState.report?.id
+    ? reportState.report.conversationId : null;
+  useEffect(() => {
+    if (!sourceChat || loadedConversationIdRef.current === sourceChat) return;
+    const controller = new AbortController();
+    setConversationId(sourceChat);
+    void loadHistory(sourceChat, controller.signal);
+    return () => controller.abort();
+  }, [sourceChat, loadHistory]);
 
   const resetConversation = useCallback((nextId: string) => {
     resetChat();
@@ -445,6 +458,9 @@ export function useWorkspace() {
     white,
     conversationId,
     conversationTitle,
+    dashboardId: urlReportId || (urlConversationId && params.get('dashboardId') !== 'new')
+      ? null : params.get('dashboardId'),
+    dashboardShare: params.get('shareToken'),
     ...chat,
     report: reportState.report,
     title,

@@ -1,12 +1,13 @@
-import { type ComponentType, useCallback, useEffect, useRef, useState } from 'react';
-import type { DashboardSource } from '@/entities/dashboard';
-import grain from '@/shared/styles/page-grain.module.css';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { DashboardSource, DashboardSummary } from '@/entities/dashboard';
+import { ActionMenu } from '@/shared/ui/action-menu/ActionMenu';
+import { Select } from '@/shared/ui/select/Select';
 import { Button } from '@/shared/ui/button/Button';
 import { maxPrintPages } from '../../lib/print-layout';
 import { appendWidget } from '../../model/layout';
-import { useDashboard, type BoardRoute } from '../../model/use-dashboard';
+import { useDashboard, type BoardOptions } from '../../model/use-dashboard';
 import { BoardGrid } from '../board-grid/BoardGrid';
-import { BuilderSidebar, type DashboardChatProps } from '../builder-sidebar/BuilderSidebar';
+import { SourceLibrary } from '../source-library/SourceLibrary';
 import { DashboardPrint } from '../dashboard-print/DashboardPrint';
 import { DashboardRefresh } from '../dashboard-refresh/DashboardRefresh';
 import styles from './DashboardBuilder.module.css';
@@ -20,8 +21,18 @@ function statusText(board: ReturnType<typeof useDashboard>) {
   return board.saved?.canEdit ? 'Сохранён' : 'Только просмотр';
 }
 
-export function DashboardBuilder({ Chat, ...route }: BoardRoute & { Chat?: ComponentType<DashboardChatProps> }) {
-  const board = useDashboard(route);
+type Props = BoardOptions & {
+  active: boolean;
+  resultId?: string;
+  boards: DashboardSummary[];
+  onSelect: (id: string) => void;
+  onDirtyChange: (dirty: boolean) => void;
+  onRetry: () => void;
+};
+
+export function DashboardBuilder(props: Props) {
+  const { boards, onSelect, onDirtyChange, resultId } = props;
+  const board = useDashboard(props);
   const { busy, editing, notice, setNotice, link, saved, title, widgets } = board;
   const [printing, setPrinting] = useState(false);
   const [hidden, setHidden] = useState(false);
@@ -31,6 +42,28 @@ export function DashboardBuilder({ Chat, ...route }: BoardRoute & { Chat?: Compo
     && saved.sources.some(source => source.kind !== 'text' && source.canRefresh !== false);
   const dialog = useRef<HTMLDialogElement>(null);
   const finishPrint = useCallback(() => setPrinting(false), []);
+
+  useEffect(() => {
+    onDirtyChange(board.dirty);
+    return () => onDirtyChange(false);
+  }, [board.dirty, onDirtyChange]);
+
+  const previous = useRef(resultId);
+  const { reload, loading } = board;
+  useEffect(() => {
+    if (!editing) {
+      previous.current = resultId;
+      return;
+    }
+    if (!props.active || loading || resultId === previous.current) return;
+    const controller = new AbortController();
+    void reload(controller.signal).then(() => {
+      if (!controller.signal.aborted) previous.current = resultId;
+    }).catch(() => {
+      if (!controller.signal.aborted) setNotice('Не удалось загрузить новые виджеты диалога.');
+    });
+    return () => controller.abort();
+  }, [props.active, resultId, editing, loading, reload, setNotice]);
 
   useEffect(() => {
     if (link) dialog.current?.showModal();
@@ -53,28 +86,31 @@ export function DashboardBuilder({ Chat, ...route }: BoardRoute & { Chat?: Compo
     }
   }
 
-  if (board.loading || board.error) return <main className={styles.state}>
+  if (board.loading || board.error) return <section className={styles.state}>
     <p>{board.error || 'Открываем дашборд…'}</p>
-    {board.error && <Button onClick={board.back}>К дашбордам</Button>}
-  </main>;
+    {board.error && <Button onClick={props.onRetry}>Повторить</Button>}
+  </section>;
 
-  return <main className={`${styles.page} ${grain.grain}`}>
+  return <section className={styles.page}>
     <header className={styles.top}>
-      <button className={styles.back} aria-label="К дашбордам" onClick={board.back} title="К дашбордам">
-        <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
-          <path d="M17 10H3m6-6-6 6 6 6" />
-        </svg>
-      </button>
-      <div className={styles.heading}>
-        <small aria-live="polite">
-          {editing ? 'Конструктор дашбордов' : 'Дашборд'} · {statusText(board)}
-        </small>
-        {editing
-          ? <input aria-label="Название дашборда" placeholder="Название дашборда" maxLength={120} value={title}
-              disabled={busy} onFocus={e => e.currentTarget.select()} onChange={e => board.setTitle(e.target.value)} />
-          : <h1 title={title}>{title}</h1>}
-      </div>
+      {!editing && boards.length > 1
+        ? <Select label={`Дашборды диалога · ${statusText(board)}`} aria-label="Дашборд диалога"
+            className={styles.switcher} value={props.id} disabled={busy}
+            onChange={event => onSelect(event.target.value)}>
+            {boards.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
+          </Select>
+        : <div className={styles.heading}>
+            <small aria-live="polite">
+              {editing ? 'Конструктор дашбордов' : 'Дашборд'} · {statusText(board)}
+            </small>
+            {editing
+              ? <input aria-label="Название дашборда" placeholder="Название дашборда" maxLength={120} value={title}
+                  disabled={busy} onFocus={e => e.currentTarget.select()} onChange={e => board.setTitle(e.target.value)} />
+              : <h2 title={title}>{title}</h2>}
+          </div>}
       <div className={styles.actions}>
+        {props.conversationId && !editing && <Button size="compact" variant="secondary" disabled={busy}
+          onClick={() => onSelect('new')}>+ Создать дашборд</Button>}
         {editing && <>
           {sidebar && <Button size="compact" variant="secondary" onClick={() => setHidden(!hidden)}>
             {hidden ? 'Показать виджеты' : 'Скрыть панель'}
@@ -82,8 +118,10 @@ export function DashboardBuilder({ Chat, ...route }: BoardRoute & { Chat?: Compo
           <Button size="compact" variant="secondary" onClick={board.undo} title="Отменить действие" aria-label="Отменить действие"
             disabled={!board.canUndo || busy}>↶</Button>
           {saved && <Button size="compact" variant="secondary" disabled={busy} onClick={board.cancel}>Отмена</Button>}
+          {!saved && boards.length > 0 && <Button size="compact" variant="secondary"
+            disabled={busy} onClick={() => onSelect(boards[0].id)}>Отмена</Button>}
         </>}
-        {canRefresh && <DashboardRefresh disabled={busy || printing || Boolean(link)}
+        {canRefresh && <DashboardRefresh disabled={busy || printing || Boolean(link) || !props.active}
           refreshing={board.refreshing} onRefresh={board.refresh} />}
         {!editing && saved?.canShare && <Button variant="secondary" size="compact" disabled={busy}
           onClick={board.openLink}>Поделиться</Button>}
@@ -94,14 +132,16 @@ export function DashboardBuilder({ Chat, ...route }: BoardRoute & { Chat?: Compo
           ? <Button size="compact" disabled={busy || !title.trim() || !widgets.length || !board.dirty}
               onClick={board.save}>Сохранить</Button>
           : saved?.canEdit && <Button size="compact" disabled={busy} onClick={board.edit}>Редактировать</Button>}
+        {!editing && saved?.canEdit && props.conversationId && <ActionMenu compact align="end" label="Действия дашборда"
+          items={[{ id: 'delete', label: 'Удалить дашборд', disabled: busy, onSelect: board.remove }]} />}
       </div>
     </header>
     <div className={styles.body} data-library={sidebar && !hidden} inert={(busy && !board.refreshing) || printing}>
-      {sidebar && <div className={styles.rail} hidden={hidden}>
-        <BuilderSidebar Chat={Chat} conversationId={board.conversationId} library={board.library} widgets={widgets} white={route.white}
-          onAdd={source => board.change(appendWidget(widgets, source))} onDrag={setDragging}
-          onReload={board.reload} onNotice={setNotice} />
-      </div>}
+      {sidebar && <aside className={styles.rail} hidden={hidden} aria-label="Виджеты диалога">
+        <h3>Виджеты диалога <span>{board.library.length}</span></h3>
+        <SourceLibrary library={board.library} widgets={widgets}
+          onAdd={source => board.change(appendWidget(widgets, source))} onDrag={setDragging} />
+      </aside>}
       <BoardGrid widgets={widgets} sources={board.sources} dragging={dragging}
         editing={editing} onChange={board.change} />
     </div>
@@ -118,5 +158,5 @@ export function DashboardBuilder({ Chat, ...route }: BoardRoute & { Chat?: Compo
       </div>
     </dialog>
     {printing && <DashboardPrint title={title} widgets={widgets} sources={board.sources} onDone={finishPrint} />}
-  </main>;
+  </section>;
 }

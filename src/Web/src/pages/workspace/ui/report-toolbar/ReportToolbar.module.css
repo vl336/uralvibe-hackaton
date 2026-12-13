@@ -2,25 +2,17 @@
   display: flex;
   align-items: center;
   min-inline-size: 0;
-  gap: 14px;
+  gap: 6px 12px;
+  flex-wrap: wrap;
 }
 
-.toolbar .parameters {
-  flex: none;
-  justify-content: flex-start;
-  gap: 8px;
-  inline-size: 142px;
-}
-
-.toolbar[data-expanded='true'] .parameters { background: var(--surface-selected); margin-inline-end: calc(var(--parameters-width) - 142px); }
+.toolbar .parameters { gap: 6px; justify-content: flex-start; }
 .parameters[aria-expanded='false'] img { rotate: 180deg; }
-.toolbar[data-expanded='false'] .views { margin-inline-start: clamp(0px, 6vw, 106px); }
-.toolbar .views { flex: 0 1 384px; max-inline-size: 384px; }
+.parameters[aria-expanded='true'] { background: var(--surface-selected); }
+.toolbar .views { flex: 1 1 410px; max-inline-size: 472px; }
 .views > label { flex: 1 1 auto; }
 .views > label > span { padding-inline: 7px; white-space: nowrap; }
-.actions { display: flex; align-items: center; gap: 12px; margin-inline-start: auto; }
-.refresh { inline-size: 118px; }
-
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-inline-start: auto; }
 .pagination { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--text-secondary); white-space: nowrap; }
 .pagination .arrow, .pagination input {
   inline-size: 28px;
@@ -34,17 +26,9 @@
 .next img { rotate: 180deg; }
 .pagination input { inline-size: 40px; color: var(--text-primary); font: inherit; text-align: center; }
 
-@media (max-width: 1270px) {
-  .toolbar[data-expanded] .parameters { margin-inline-end: 0; }
-  .toolbar[data-expanded] .views { margin-inline-start: 0; }
-}
-
-@media (max-width: 1180px) {
-  .toolbar { flex-wrap: wrap; }
-  .toolbar .views { flex: 1 1 290px; }
-}
-
-@media (max-width: 520px) {
-  .toolbar .views { order: 1; flex-basis: 100%; }
-  .actions { margin-inline-start: 0; flex-wrap: wrap; }
+@container (max-width: 480px) {
+  .toolbar .views { gap: 2px; }
+  .views > label > span { font-size: 12px; padding-inline: 4px; }
+  .actions { margin-inline-start: 0; gap: 6px; }
+  .actions button { padding-inline: 8px; font-size: 12px; }
 }

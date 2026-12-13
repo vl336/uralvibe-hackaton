@@ -32,7 +32,7 @@
 .workspace[data-chat='false'] { grid-template-columns: var(--parameters-width) minmax(0, 1fr) 0; }
 .workspace[data-parameters='false'][data-chat='false'] { grid-template-columns: 0 minmax(0, 1fr) 0; }
 .header { grid-area: header; margin-block-end: 10px; }
-.toolbar { grid-area: toolbar; }
+.toolbar { grid-area: toolbar; min-inline-size: 0; container-type: inline-size; }
 .parameters { grid-area: parameters; min-inline-size: 0; min-block-size: 0; margin-block-start: 10px; overflow: auto; }
 .parameters:where([data-theme='paper'] *) {
   margin: 7px -3px -6px;
@@ -40,22 +40,12 @@
 }
 .result { grid-area: result; display: grid; min-inline-size: 0; min-block-size: 0; margin-block-start: 10px; }
 .chat { position: relative; grid-area: chat; display: grid; min-inline-size: 0; min-block-size: 0; }
-.chat[hidden], .parameters[hidden] { display: none; }
+.result[hidden], .chat[hidden], .parameters[hidden] { display: none; }
 .workspace[data-parameters='false'] .result { grid-column-start: 1; }
 .workspace[data-chat='false'] :is(.result, .toolbar) { grid-column-end: -1; }
-.emptyResult {
-  display: grid;
-  place-items: center;
-  margin: 0;
-  padding: 18px;
-  color: var(--text-secondary);
-  background: var(--surface-card);
-  border: 1px solid var(--border-card);
-  border-radius: 8px;
-  font-size: 14px;
-  text-align: center;
+.workspace[data-dashboard='true'] .result:not([hidden]) {
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
 }
-
 .dialog {
   inline-size: min(440px, calc(100vw - 24px));
   padding: 20px;
@@ -119,4 +109,8 @@
   }
   .workspace[data-chat='false'][data-parameters] { grid-template-rows: auto auto auto minmax(380px, auto); }
   .chat { margin-block-start: 12px; }
+}
+
+@media (max-width: 900px) {
+  .workspace[data-dashboard='true'] .result:not([hidden]) { block-size: max(75dvh, 640px); }
 }

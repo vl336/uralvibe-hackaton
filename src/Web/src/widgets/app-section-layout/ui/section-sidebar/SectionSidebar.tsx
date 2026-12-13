@@ -6,7 +6,6 @@ import lock from '@/shared/assets/icons/lock.svg';
 import report from '@/shared/assets/icons/report.svg';
 import grain from '@/shared/styles/page-grain.module.css';
 import chevron from '../../assets/chevron-left.svg';
-import dashboard from '../../assets/dashboard.svg';
 import home from '../../assets/home.svg';
 import message from '../../assets/message.svg';
 import settings from '../../assets/settings.svg';
@@ -19,7 +18,6 @@ const items = [
   { section: 'workspace', title: 'Главная', icon: home, pathname: '/' },
   { section: 'dialogs', title: 'Диалоги', icon: message, pathname: '/dialogs' },
   { section: 'reports', title: 'Отчёты', icon: report, pathname: '/reports' },
-  { section: 'dashboards', title: 'Дашборды', icon: dashboard, pathname: '/dashboards' },
   { section: 'usage', title: 'Статистика', icon: usage, pathname: '/usage' },
   { section: 'access', title: 'Роли и доступы', icon: lock, pathname: '/access' },
   { section: 'settings', title: 'Настройки', icon: settings, pathname: '/settings' },

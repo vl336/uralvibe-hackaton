@@ -5,8 +5,9 @@ import { dashboardSchema, sourceSchema, summarySchema, type DashboardDraft } fro
 const base = '/api/dashboards';
 const path = (id: string) => `${base}/${encodeURIComponent(id)}`;
 
-export function listDashboards(accessToken: string, signal?: AbortSignal) {
-  return requestJson(base, { schema: summarySchema.array(), accessToken, signal });
+export function listDashboards(conversationId: string, accessToken: string, signal?: AbortSignal) {
+  const params = new URLSearchParams({ conversationId });
+  return requestJson(`${base}?${params}`, { schema: summarySchema.array(), accessToken, signal });
 }
 
 export function loadLibrary(conversationId: string, accessToken: string, signal?: AbortSignal) {

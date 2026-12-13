@@ -1,17 +1,22 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router';
 import {
   type Dashboard, type DashboardSource, type DashboardWidget,
-  getDashboard, loadLibrary, refreshDashboard, revokeDashboardLink, saveDashboard, shareDashboard,
+  getDashboard, loadLibrary, refreshDashboard, removeDashboard, revokeDashboardLink, saveDashboard, shareDashboard,
 } from '@/entities/dashboard';
 import { useAuth } from '@/features/auth';
 import { ApiError } from '@/shared/api';
 
-export type BoardRoute = { id: string; conversation: string; share: string | null; white: boolean };
+export type BoardOptions = {
+  id: string;
+  conversationId?: string;
+  share: string | null;
+  white: boolean;
+  onSaved: (board: Dashboard) => void;
+  onRemoved: (id: string) => void;
+};
 
-export function useDashboard({ id, conversation, share, white }: BoardRoute) {
+export function useDashboard({ id, conversationId: conversation, share, white, onSaved, onRemoved }: BoardOptions) {
   const { getAccessToken } = useAuth();
-  const navigate = useNavigate();
   const [saved, setSaved] = useState<Dashboard>();
   const [library, setLibrary] = useState<DashboardSource[]>([]);
   const [title, setTitle] = useState('Новый дашборд');
@@ -28,7 +33,6 @@ export function useDashboard({ id, conversation, share, white }: BoardRoute) {
   const [history, setHistory] = useState<DashboardWidget[][]>([]);
   const conversationId = saved?.conversationId ?? conversation;
   const dirty = saved ? title !== saved.title || widgets !== saved.widgets : widgets.length > 0;
-  const suffix = white ? '?theme=white' : '';
   const sources = useMemo(() => {
     const all = new Map(library.map(item => [item.id, item]));
     saved?.sources.forEach(item => all.set(item.id, item));
@@ -55,6 +59,10 @@ export function useDashboard({ id, conversation, share, white }: BoardRoute) {
         if (!signal.aborted) setLibrary(items);
       } else {
         const board = await getDashboard(id, token, share, signal);
+        if (conversation && board.conversationId !== conversation) {
+          setError('Дашборд из другого диалога недоступен на этой вкладке.');
+          return;
+        }
         if (!signal.aborted) reset(board);
       }
     }
@@ -74,6 +82,7 @@ export function useDashboard({ id, conversation, share, white }: BoardRoute) {
   const reload = useCallback(async (signal: AbortSignal) => {
     const token = await getAccessToken();
     if (!token || signal.aborted) return;
+    if (!conversationId) return;
     const items = await loadLibrary(conversationId, token, signal);
     if (!signal.aborted) setLibrary(items);
   }, [conversationId, getAccessToken]);
@@ -99,14 +108,24 @@ export function useDashboard({ id, conversation, share, white }: BoardRoute) {
   }
 
   const save = () => perform(async token => {
+    if (!conversationId) return;
     const board = await saveDashboard({ title: title.trim(), conversationId, widgets }, token, saved?.id, saved?.version);
     reset(board);
     setRefreshedAt(undefined);
-    if (!saved) navigate('/dashboards/' + board.id + suffix, { replace: true });
-    else setNotice('Дашборд сохранён.');
+    onSaved(board);
+    setNotice('Дашборд сохранён.');
   });
 
+  const remove = () => {
+    if (!window.confirm(`Удалить дашборд «${title}»? Диалог и отчёты сохранятся.`)) return;
+    void perform(async token => {
+      await removeDashboard(id, token);
+      onRemoved(id);
+    });
+  };
+
   const edit = () => perform(async token => {
+    if (!conversationId) return;
     try {
       setLibrary(await loadLibrary(conversationId, token));
       setUnavailable(false);
@@ -128,7 +147,9 @@ export function useDashboard({ id, conversation, share, white }: BoardRoute) {
 
   const openLink = () => perform(async token => {
     const result = await shareDashboard(id, token);
-    const url = new URL('/dashboards/' + id + suffix, window.location.origin);
+    const url = new URL('/workspace', window.location.origin);
+    url.searchParams.set('dashboardId', id);
+    if (white) url.searchParams.set('theme', 'white');
     url.searchParams.set('shareToken', result.token);
     setLink(url.href);
   });
@@ -149,13 +170,9 @@ export function useDashboard({ id, conversation, share, white }: BoardRoute) {
     if (previous) { setWidgets(previous); setHistory(history.slice(0, -1)); }
   }
 
-  function back() {
-    if (!dirty || window.confirm('Выйти без сохранения изменений?')) navigate('/dashboards' + suffix);
-  }
-
   return {
     saved, conversationId, title, setTitle, widgets, sources, library, editing, notice, setNotice,
-    dirty, loading, error, save, edit, refresh, link, setLink, openLink, revoke, change, reload, back,
+    dirty, loading, error, save, edit, refresh, link, setLink, openLink, revoke, change, reload, remove,
     busy: Boolean(pending), refreshing: pending === 'refresh', refreshedAt,
     unavailable, canUndo: Boolean(history.length), undo, cancel: () => saved && reset(saved),
   };

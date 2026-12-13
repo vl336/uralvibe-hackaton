@@ -1,4 +1,4 @@
-.viewport { overflow: auto; padding: 22px; min-height: 0; min-width: 0; }
+.viewport { overflow: auto; padding: 10px; min-height: 0; min-width: 0; }
 .canvas { position: relative; min-height: 100%; }
 .viewport[data-editing='true'] {
   background-image: radial-gradient(circle, color-mix(in srgb, var(--text-secondary) 24%, transparent) 1px, transparent 1.1px);
