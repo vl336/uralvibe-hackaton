@@ -6,11 +6,24 @@ export type PcmRecording = {
   abort: () => void;
 };
 
+export type PcmStreamingSession = {
+  stop: () => Promise<void>;
+  abort: () => void;
+};
+
 type AudioWindow = Window & {
   webkitAudioContext?: typeof AudioContext;
 };
 
-export async function startPcmRecording(): Promise<PcmRecording> {
+type MicrophonePcmHandle = {
+  sampleRate: number;
+  stop: () => Promise<void>;
+  abort: () => void;
+};
+
+async function openMicrophonePcmStream(
+  onSamples: (samples: Float32Array, sourceRate: number) => void,
+): Promise<MicrophonePcmHandle> {
   if (!navigator.mediaDevices?.getUserMedia) {
     throw new Error('Браузер не поддерживает запись с микрофона.');
   }
@@ -32,7 +45,6 @@ export async function startPcmRecording(): Promise<PcmRecording> {
   let source: MediaStreamAudioSourceNode | null = null;
   let processor: ScriptProcessorNode | null = null;
   let sink: GainNode | null = null;
-  const chunks: Float32Array[] = [];
   let closed = false;
 
   async function cleanup() {
@@ -58,6 +70,7 @@ export async function startPcmRecording(): Promise<PcmRecording> {
       await context.resume();
     }
 
+    const sourceRate = context.sampleRate;
     source = context.createMediaStreamSource(stream);
     processor = context.createScriptProcessor(BUFFER_SIZE, 1, 1);
     sink = context.createGain();
@@ -65,30 +78,58 @@ export async function startPcmRecording(): Promise<PcmRecording> {
 
     processor.onaudioprocess = (event) => {
       if (closed) return;
-      const channelData = event.inputBuffer.getChannelData(0);
-      chunks.push(new Float32Array(channelData));
+      onSamples(event.inputBuffer.getChannelData(0), sourceRate);
     };
 
     source.connect(processor);
     processor.connect(sink);
     sink.connect(context.destination);
+
+    return {
+      sampleRate: sourceRate,
+      stop: cleanup,
+      abort: () => {
+        void cleanup();
+      },
+    };
   } catch (err) {
     await cleanup();
     throw err;
   }
+}
+
+export async function startPcmStreaming(
+  onChunk: (pcm16Buffer: ArrayBuffer) => void,
+): Promise<PcmStreamingSession> {
+  const handle = await openMicrophonePcmStream((channelData, sourceRate) => {
+    const resampled = resample(channelData, sourceRate, TARGET_SAMPLE_RATE);
+    const pcm = encodeLinear16(resampled);
+    if (pcm.byteLength > 0) {
+      onChunk(pcm.buffer as ArrayBuffer);
+    }
+  });
+
+  return {
+    stop: handle.stop,
+    abort: handle.abort,
+  };
+}
+
+export async function startPcmRecording(): Promise<PcmRecording> {
+  const chunks: Float32Array[] = [];
+  const handle = await openMicrophonePcmStream((channelData) => {
+    chunks.push(new Float32Array(channelData));
+  });
 
   return {
     async stop() {
-      const sampleRate = context?.sampleRate ?? TARGET_SAMPLE_RATE;
-      await cleanup();
+      await handle.stop();
       const merged = mergeChunks(chunks);
-      const resampled = resample(merged, sampleRate, TARGET_SAMPLE_RATE);
+      const resampled = resample(merged, handle.sampleRate, TARGET_SAMPLE_RATE);
       const pcm = encodeLinear16(resampled);
       return new Blob([pcm.buffer as ArrayBuffer], { type: 'audio/pcm' });
     },
-    abort() {
-      void cleanup();
-    },
+    abort: handle.abort,
   };
 }
 

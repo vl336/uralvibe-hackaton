@@ -18,7 +18,8 @@ export function ChatComposer({ white, disabled = false, isStreaming, onSend, onC
   const [text, setText] = useState('');
   const { getAccessToken } = useAuth();
   const dictation = useVoiceDictation(
-    (phrase) => setText((draft) => (draft.trim() ? `${draft.trimEnd()} ${phrase}` : phrase)),
+    text,
+    setText,
     getAccessToken,
   );
 
@@ -49,6 +50,7 @@ export function ChatComposer({ white, disabled = false, isStreaming, onSend, onC
         aria-label="Уточнить запрос"
         placeholder={placeholder}
         value={text}
+        readOnly={dictation.recording}
         disabled={busy}
         onChange={(event) => setText(event.target.value)}
         onKeyDown={(event) => {

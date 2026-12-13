@@ -22,7 +22,10 @@ export default defineConfig({
           }
         : undefined,
     proxy: {
-      '/api': 'http://localhost:5050',
+      '/api': {
+        target: 'http://localhost:5050',
+        ws: true,
+      },
     },
   },
 });

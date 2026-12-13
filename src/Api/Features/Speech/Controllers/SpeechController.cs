@@ -3,6 +3,7 @@ using HrAssistant.Features.Speech.Commands;
 using HrAssistant.Features.Speech.Configs;
 using HrAssistant.Features.Speech.DTOs.Responses;
 using HrAssistant.Features.Speech.Exceptions;
+using HrAssistant.Features.Speech.Services;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -16,8 +17,26 @@ namespace HrAssistant.Features.Speech.Controllers;
 [Route("api/speech")]
 [ProducesResponseType(StatusCodes.Status401Unauthorized)]
 [ProducesResponseType(StatusCodes.Status403Forbidden)]
-public sealed class SpeechController(ISender sender, IOptions<SpeechConfig> options) : ControllerBase
+public sealed class SpeechController(
+    ISender sender,
+    IOptions<SpeechConfig> options,
+    SpeechWebSocketHandler webSocketHandler) : ControllerBase
 {
+    [HttpGet("stream")]
+    [ProducesResponseType(StatusCodes.Status101SwitchingProtocols)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    public async Task Stream(CancellationToken cancellationToken)
+    {
+        if (!HttpContext.WebSockets.IsWebSocketRequest)
+        {
+            HttpContext.Response.StatusCode = StatusCodes.Status400BadRequest;
+            return;
+        }
+
+        using var webSocket = await HttpContext.WebSockets.AcceptWebSocketAsync();
+        await webSocketHandler.HandleAsync(webSocket, cancellationToken);
+    }
+
     [HttpPost("recognize")]
     [RequestSizeLimit(2 * 1024 * 1024)]
     [ProducesResponseType<RecognizeSpeechResponse>(StatusCodes.Status200OK)]
