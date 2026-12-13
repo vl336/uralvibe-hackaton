@@ -46,6 +46,7 @@ public sealed partial class ChatsAndReportsEndToEndTests
         Assert.Equal(HttpStatusCode.OK, viewerWithToken.StatusCode);
         var sharedReport = await viewerWithToken.Content.ReadFromJsonAsync<ReportResponse>();
         Assert.NotNull(sharedReport);
+        Assert.Null(sharedReport.ConversationId);
         Assert.False(sharedReport.Capabilities?.CanEdit);
         Assert.False(sharedReport.Capabilities?.CanRefresh);
         Assert.False(sharedReport.Capabilities?.CanShare);

@@ -24,7 +24,8 @@ public sealed record ReportResponse(
     long Version = 1,
     DateTimeOffset? CreatedAt = null,
     DateTimeOffset? UpdatedAt = null,
-    bool IsFavorite = false);
+    bool IsFavorite = false,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? ConversationId = null);
 
 /// <summary>Сохранённая конфигурация графика. Позиции начинаются с нуля.</summary>
 public sealed record PanelResponse(string Id, int Position, ChartSpec ChartSpec);

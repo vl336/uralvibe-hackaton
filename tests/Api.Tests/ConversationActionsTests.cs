@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using HrAssistant.Features.AnalyticsAgent.DTOs.Responses;
 using Xunit;
 
@@ -7,6 +8,32 @@ namespace Api.Tests;
 
 public sealed partial class ChatsAndReportsEndToEndTests
 {
+    [Fact]
+    public async Task Report_ExposesConversationOnlyToOwnerWhileChatIsAvailable()
+    {
+        using var owner = CreateAccessClient(userAId);
+        using var viewer = CreateAccessClient(userBId);
+        var result = await CompleteChartAsync(owner);
+        var conversationId = result.GetProperty("conversationId").GetGuid();
+        var resultId = result.GetProperty("resultId").GetString();
+        using var save = await owner.PostAsJsonAsync("/api/reports", new { resultId });
+        save.EnsureSuccessStatusCode();
+        var reportId = result.GetProperty("reportId").GetString();
+        Assert.NotNull(reportId);
+        var path = $"/api/reports/{reportId}";
+        await GrantViewerAsync(owner, reportId, userBId);
+
+        var owned = await owner.GetFromJsonAsync<JsonElement>(path);
+        Assert.Equal(conversationId, owned.GetProperty("conversationId").GetGuid());
+        var shared = await viewer.GetFromJsonAsync<JsonElement>(path);
+        Assert.False(shared.TryGetProperty("conversationId", out _));
+
+        using var delete = await owner.DeleteAsync($"/api/analytics-agent/conversations/{conversationId}");
+        delete.EnsureSuccessStatusCode();
+        var afterDelete = await owner.GetFromJsonAsync<JsonElement>(path);
+        Assert.False(afterDelete.TryGetProperty("conversationId", out _));
+    }
+
     [Fact]
     public async Task OwnerCanRenameAndDeleteChat_WithoutRemovingItsReport()
     {

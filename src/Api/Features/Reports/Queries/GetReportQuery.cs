@@ -1,5 +1,6 @@
 using System.Text.Json;
 using HrAssistant.Api.Features.Common.Contracts;
+using HrAssistant.Api.Features.Common.Interfaces;
 using HrAssistant.Data.Entities;
 using HrAssistant.Features.Reports.DTOs.Responses;
 using HrAssistant.Features.Reports.Exceptions;
@@ -15,6 +16,8 @@ internal sealed record GetReportQuery(string ReportId, string? ShareToken = null
 
 internal sealed class GetReportHandler(
     ReportRepository reports,
+    ICurrentUserContext currentUser,
+    IConversationAccess conversations,
     ReportShareLinkService shareLinks) : IRequestHandler<GetReportQuery, ReportResponse?>
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
@@ -33,10 +36,14 @@ internal sealed class GetReportHandler(
             throw new ReportAccessDeniedException(report.Id);
         }
 
-        return MapReport(report, evaluation.Capabilities);
+        var canOpenConversation = report.OwnerId == currentUser.UserId
+            && report.ConversationId is { } id
+            && await conversations.CanReadAsync(id, cancellationToken);
+        return MapReport(report, evaluation.Capabilities, canOpenConversation ? report.ConversationId : null);
     }
 
-    internal static ReportResponse MapReport(Report report, ReportCapabilitiesDto capabilities)
+    internal static ReportResponse MapReport(
+        Report report, ReportCapabilitiesDto capabilities, Guid? conversationId = null)
     {
         var chartSpec = !string.IsNullOrWhiteSpace(report.ChartSpec)
             ? JsonSerializer.Deserialize<ChartSpec>(report.ChartSpec, JsonOptions)
@@ -72,6 +79,7 @@ internal sealed class GetReportHandler(
             report.Version,
             report.CreatedAt,
             report.UpdatedAt,
-            report.Favorites.Count > 0);
+            report.Favorites.Count > 0,
+            conversationId);
     }
 }

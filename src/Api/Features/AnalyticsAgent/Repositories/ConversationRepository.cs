@@ -1,3 +1,4 @@
+using HrAssistant.Api.Features.Common.Contracts;
 using HrAssistant.Api.Features.Common.Helpers;
 using HrAssistant.Api.Features.Common.Interfaces;
 using HrAssistant.Data.Contexts;
@@ -15,7 +16,7 @@ internal sealed class ConversationRepository(
     HrAssistantDbContext db,
     ICurrentUserContext currentUser,
     IAnswerUsage usage,
-    IAnalyticsAccessProvider access)
+    IAnalyticsAccessProvider access) : IConversationAccess
 {
     private const int HistoryLimit = 10;
     private Guid CurrentUserId => Guid.Parse(currentUser.UserId);
@@ -24,6 +25,12 @@ internal sealed class ConversationRepository(
         db.Conversations.Where(c => c.OwnerId == CurrentUserId && c.AccessScope == scopeKey
             && (includeDeleted || c.DeletedAt == null)
             && !c.Entries.Any(e => e.Result.AccessScope != scopeKey || e.Result.OwnerId != currentUser.UserId));
+
+    public async Task<bool> CanReadAsync(Guid conversationId, CancellationToken cancellationToken)
+    {
+        var scopeKey = await access.RequireScopeKeyAsync(cancellationToken);
+        return await Owned(scopeKey).AnyAsync(c => c.Id == conversationId, cancellationToken);
+    }
 
     public async Task<List<ConversationEntry>> GetDashboardEntriesAsync(
         Guid conversationId, string[]? resultIds, bool includeDeleted, CancellationToken cancellationToken)
