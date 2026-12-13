@@ -45,6 +45,12 @@ services:
       AnalyticsAgent__BaseUrl: ${AnalyticsAgent__BaseUrl:-https://ai.api.cloud.yandex.net/v1}
       AnalyticsAgent__Model: ${AnalyticsAgent__Model:?Set AnalyticsAgent__Model in .env}
       AnalyticsAgent__OpenAIApiKey: ${AnalyticsAgent__OpenAIApiKey:-}
+      Langfuse__BaseUrl: ${Langfuse__BaseUrl:-https://${PUBLIC_HOST:?Set PUBLIC_HOST in .env}/langfuse}
+      Langfuse__ProjectId: ${Langfuse__ProjectId:-}
+      Langfuse__SecretKey: ${Langfuse__SecretKey:-}
+      Langfuse__UseLite: "false"
+      Langfuse__CaptureToolPayloads: "false"
+      Langfuse__CaptureModelPayloads: "false"
       AnalyticsAgent__Pricing__Unit: ${AnalyticsAgent__Pricing__Unit:-}
       AnalyticsAgent__Pricing__PerCall: ${AnalyticsAgent__Pricing__PerCall:-}
       AnalyticsAgent__Pricing__InputPerMillion: ${AnalyticsAgent__Pricing__InputPerMillion:-}
@@ -107,15 +113,181 @@ services:
     stop_grace_period: 30s
     logging: *default-logging
 
+  langfuse-postgres:
+    profiles: [observability]
+    image: postgres:17
+    environment:
+      POSTGRES_DB: langfuse
+      POSTGRES_USER: langfuse
+      POSTGRES_PASSWORD: ${LANGFUSE_POSTGRES_PASSWORD:?Set LANGFUSE_POSTGRES_PASSWORD in .env}
+    volumes:
+      - langfuse_db:/var/lib/postgresql/data
+    networks: [observability]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U langfuse -d langfuse"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+    logging: *default-logging
+
+  langfuse-clickhouse:
+    profiles: [observability]
+    image: clickhouse/clickhouse-server:26.3.62.3
+    environment:
+      CLICKHOUSE_DB: default
+      CLICKHOUSE_USER: langfuse
+      CLICKHOUSE_PASSWORD: ${LANGFUSE_CLICKHOUSE_PASSWORD:?Set LANGFUSE_CLICKHOUSE_PASSWORD in .env}
+    volumes:
+      - langfuse_clickhouse:/var/lib/clickhouse
+    networks: [observability]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8123/ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+    logging: *default-logging
+
+  langfuse-redis:
+    profiles: [observability]
+    image: redis:7-alpine
+    environment:
+      REDISCLI_AUTH: ${LANGFUSE_REDIS_PASSWORD:?Set LANGFUSE_REDIS_PASSWORD in .env}
+    command: ["redis-server", "--requirepass", "${LANGFUSE_REDIS_PASSWORD:?Set LANGFUSE_REDIS_PASSWORD in .env}", "--maxmemory-policy", "noeviction"]
+    volumes:
+      - langfuse_redis:/data
+    networks: [observability]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+    logging: *default-logging
+
+  langfuse-minio:
+    profiles: [observability]
+    image: minio/minio@sha256:14cea493d9a34af32f524e538b8346cf79f3321eff8e708c1e2960462bd8936e
+    entrypoint: ["/bin/sh", "-ec"]
+    command: ["mkdir -p /data/langfuse && exec minio server /data"]
+    environment:
+      MINIO_ROOT_USER: langfuse
+      MINIO_ROOT_PASSWORD: ${LANGFUSE_MINIO_PASSWORD:?Set LANGFUSE_MINIO_PASSWORD in .env}
+    volumes:
+      - langfuse_minio:/data
+    networks: [observability]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:9000/minio/health/ready"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+    logging: *default-logging
+
+  langfuse-worker:
+    profiles: [observability]
+    image: docker.langfuse.com/langfuse/langfuse-worker:4.97.0
+    depends_on: &langfuse-dependencies
+      langfuse-postgres:
+        condition: service_healthy
+      langfuse-clickhouse:
+        condition: service_healthy
+      langfuse-redis:
+        condition: service_healthy
+      langfuse-minio:
+        condition: service_healthy
+      langfuse:
+        condition: service_healthy
+    environment: &langfuse-environment
+      NEXTAUTH_URL: https://${PUBLIC_HOST:?Set PUBLIC_HOST in .env}/langfuse/api/auth
+      DATABASE_URL: postgresql://langfuse:${LANGFUSE_POSTGRES_PASSWORD:?Set LANGFUSE_POSTGRES_PASSWORD in .env}@langfuse-postgres:5432/langfuse
+      SALT: ${LANGFUSE_SALT:?Set LANGFUSE_SALT in .env}
+      ENCRYPTION_KEY: ${LANGFUSE_ENCRYPTION_KEY:?Set LANGFUSE_ENCRYPTION_KEY in .env}
+      TELEMETRY_ENABLED: "false"
+      CLICKHOUSE_MIGRATION_URL: clickhouse://langfuse-clickhouse:9000
+      CLICKHOUSE_URL: http://langfuse-clickhouse:8123
+      CLICKHOUSE_USER: langfuse
+      CLICKHOUSE_PASSWORD: ${LANGFUSE_CLICKHOUSE_PASSWORD:?Set LANGFUSE_CLICKHOUSE_PASSWORD in .env}
+      CLICKHOUSE_CLUSTER_ENABLED: "false"
+      REDIS_HOST: langfuse-redis
+      REDIS_PORT: "6379"
+      REDIS_AUTH: ${LANGFUSE_REDIS_PASSWORD:?Set LANGFUSE_REDIS_PASSWORD in .env}
+      LANGFUSE_S3_EVENT_UPLOAD_BUCKET: langfuse
+      LANGFUSE_S3_EVENT_UPLOAD_REGION: auto
+      LANGFUSE_S3_EVENT_UPLOAD_ENDPOINT: http://langfuse-minio:9000
+      LANGFUSE_S3_EVENT_UPLOAD_ACCESS_KEY_ID: langfuse
+      LANGFUSE_S3_EVENT_UPLOAD_SECRET_ACCESS_KEY: ${LANGFUSE_MINIO_PASSWORD:?Set LANGFUSE_MINIO_PASSWORD in .env}
+      LANGFUSE_S3_EVENT_UPLOAD_FORCE_PATH_STYLE: "true"
+      LANGFUSE_S3_EVENT_UPLOAD_PREFIX: events/
+      LANGFUSE_S3_MEDIA_UPLOAD_BUCKET: langfuse
+      LANGFUSE_S3_MEDIA_UPLOAD_REGION: auto
+      LANGFUSE_S3_MEDIA_UPLOAD_ENDPOINT: http://langfuse-minio:9000
+      LANGFUSE_S3_MEDIA_UPLOAD_ACCESS_KEY_ID: langfuse
+      LANGFUSE_S3_MEDIA_UPLOAD_SECRET_ACCESS_KEY: ${LANGFUSE_MINIO_PASSWORD:?Set LANGFUSE_MINIO_PASSWORD in .env}
+      LANGFUSE_S3_MEDIA_UPLOAD_FORCE_PATH_STYLE: "true"
+      LANGFUSE_S3_MEDIA_UPLOAD_PREFIX: media/
+    networks: [observability]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://langfuse-worker:3030/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+    logging: *default-logging
+
+  langfuse:
+    profiles: [observability]
+    image: cr.yandex/crp5ukhktlta2pea27an/metron-langfuse-web:${IMAGE_TAG:?Set IMAGE_TAG in .env}
+    depends_on:
+      langfuse-postgres:
+        condition: service_healthy
+      langfuse-clickhouse:
+        condition: service_healthy
+      langfuse-redis:
+        condition: service_healthy
+      langfuse-minio:
+        condition: service_healthy
+    environment:
+      <<: *langfuse-environment
+      NEXTAUTH_SECRET: ${LANGFUSE_NEXTAUTH_SECRET:?Set LANGFUSE_NEXTAUTH_SECRET in .env}
+      AUTH_DISABLE_SIGNUP: "true"
+      LANGFUSE_S3_MEDIA_UPLOAD_INTERNAL_ENDPOINT: http://langfuse-minio:9000
+      LANGFUSE_INIT_ORG_ID: metron
+      LANGFUSE_INIT_ORG_NAME: Metron
+      LANGFUSE_INIT_PROJECT_ID: ${Langfuse__ProjectId:?Set Langfuse__ProjectId in .env}
+      LANGFUSE_INIT_PROJECT_NAME: Metron
+      LANGFUSE_INIT_PROJECT_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:?Set LANGFUSE_PUBLIC_KEY in .env}
+      LANGFUSE_INIT_PROJECT_SECRET_KEY: ${Langfuse__SecretKey:?Set Langfuse__SecretKey in .env}
+      LANGFUSE_INIT_USER_EMAIL: ${LANGFUSE_USER_EMAIL:?Set LANGFUSE_USER_EMAIL in .env}
+      LANGFUSE_INIT_USER_PASSWORD: ${LANGFUSE_USER_PASSWORD:?Set LANGFUSE_USER_PASSWORD in .env}
+      LANGFUSE_INIT_USER_NAME: Metron
+    networks: [observability, edge]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://langfuse:3000/langfuse/api/public/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      start_period: 60s
+      retries: 30
+    restart: unless-stopped
+    logging: *default-logging
+
 networks:
   cache:
     internal: true
   edge:
+    name: metron_edge
     driver: bridge
     ipam:
       config:
         - subnet: ${DOCKER_EDGE_SUBNET:-172.30.240.0/24}
+  observability:
+    internal: true
 
 volumes:
   caddy_data:
   caddy_config:
+  langfuse_db:
+  langfuse_clickhouse:
+  langfuse_redis:
+  langfuse_minio:
