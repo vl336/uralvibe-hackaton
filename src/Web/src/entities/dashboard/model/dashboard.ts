@@ -42,6 +42,8 @@ export const dashboardSchema = baseSchema.extend({
   canEdit: z.boolean(),
   canShare: z.boolean(),
   shareToken: z.string().nullish(),
+  reportId: z.string().optional(),
+  reportVersion: z.number().int().optional(),
 });
 
 export type Dashboard = z.infer<typeof dashboardSchema>;

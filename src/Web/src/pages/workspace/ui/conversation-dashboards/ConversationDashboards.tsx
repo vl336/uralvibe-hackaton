@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { type Dashboard, type DashboardSummary, listDashboards } from '@/entities/dashboard';
+import { type Dashboard, type DashboardSummary, listDashboards, type saveDashboard } from '@/entities/dashboard';
 import { useAuth } from '@/features/auth';
 import { ApiError } from '@/shared/api';
 import { Button } from '@/shared/ui/button/Button';
@@ -11,6 +11,7 @@ type Props = {
   dashboardId: string | null;
   share: string | null;
   resultId?: string;
+  persist?: typeof saveDashboard;
   white: boolean;
   active: boolean;
   onDirtyChange: (dirty: boolean) => void;
@@ -68,6 +69,6 @@ export default function ConversationDashboards(props: Props) {
   const id = selected ?? dashboardId ?? boards?.[0]?.id ?? 'new';
   return <DashboardBuilder key={id + ':' + attempt} id={id} white={props.white} active={props.active}
     conversationId={linked ? undefined : conversationId} share={linked ? share : null}
-    boards={boards ?? []} resultId={props.resultId} onSelect={setSelected} onSaved={onSaved}
+    persist={props.persist} boards={boards ?? []} resultId={props.resultId} onSelect={setSelected} onSaved={onSaved}
     onRemoved={onRemoved} onDirtyChange={props.onDirtyChange} onRetry={retry} />;
 }

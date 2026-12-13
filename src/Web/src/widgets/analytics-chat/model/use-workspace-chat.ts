@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   getConversation,
   streamAnalyticsChat,
@@ -44,6 +44,12 @@ export function useWorkspaceChat({ conversationId, onHistory, onCompleted, onNot
   const [activeTool, setActiveTool] = useState<string | null>(null);
   const [loadingHistory, setLoadingHistory] = useState(false);
   const streamRef = useRef<AbortController | null>(null);
+  const completed = useRef(onCompleted);
+
+  // Пока агент отвечал, пользователь мог сохранить отчёт вместе с дашбордом.
+  useLayoutEffect(() => {
+    completed.current = onCompleted;
+  }, [onCompleted]);
 
   const loadHistory = useCallback(async (targetId: string, signal: AbortSignal) => {
     setLoadingHistory(true);
@@ -125,7 +131,7 @@ export function useWorkspaceChat({ conversationId, onHistory, onCompleted, onNot
       if (!result) throw new Error('Поток завершился без ответа.');
       setPendingQuestion(null);
       setMessages((prev) => [...prev, userMessage, assistantMessage(result)]);
-      await onCompleted(result, signal);
+      await completed.current(result, signal);
     } catch (err) {
       if (signal.aborted) return;
       if (err instanceof ApiError && err.status !== 409) {
@@ -140,7 +146,7 @@ export function useWorkspaceChat({ conversationId, onHistory, onCompleted, onNot
     } finally {
       if (streamRef.current === controller) cancelStream();
     }
-  }, [cancelStream, conversationId, getAccessToken, loadHistory, loadingHistory, onCompleted, onNotice]);
+  }, [cancelStream, conversationId, getAccessToken, loadHistory, loadingHistory, onNotice]);
 
   return {
     messages: pendingQuestion ? [...messages, pendingQuestion] : messages,
