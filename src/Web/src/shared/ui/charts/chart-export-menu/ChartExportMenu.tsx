@@ -12,6 +12,7 @@ type Props = {
   target: RefObject<HTMLDivElement | null>;
   title: string;
   chartKind: WorkbookChart['kind'];
+  hideValueAxis?: boolean;
   colors?: readonly string[];
   columns: readonly string[];
   rows: readonly ExportCell[][];
@@ -49,7 +50,7 @@ function readChartStyle(target: HTMLDivElement | null, colors: readonly string[]
   };
 }
 
-export function ChartExportMenu({ target, title, chartKind, colors, columns, rows }: Props) {
+export function ChartExportMenu({ target, title, chartKind, hideValueAxis, colors, columns, rows }: Props) {
   const [status, setStatus] = useState<'idle' | 'exporting' | 'error'>('idle');
 
   async function exportChart(format: Format) {
@@ -63,6 +64,7 @@ export function ChartExportMenu({ target, title, chartKind, colors, columns, row
         : await createWorkbook(columns, rows, {
             kind: chartKind,
             title,
+            hideValueAxis,
             style: readChartStyle(
               target.current,
               colors ?? Array.from({ length: columns.length - 1 }, (_, index) => getSeriesColor(index)),

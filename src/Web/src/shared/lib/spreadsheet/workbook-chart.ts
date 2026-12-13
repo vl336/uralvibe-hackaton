@@ -3,6 +3,7 @@ import type { Feature, FileContent } from 'write-excel-file/browser';
 export type WorkbookChart = {
   kind: 'bar' | 'horizontal-bar' | 'line' | 'area' | 'donut';
   title: string;
+  hideValueAxis?: boolean;
   style: {
     background: string;
     border: string;
@@ -49,23 +50,37 @@ function chartText(size: number, color: string) {
   return `<c:txPr><a:bodyPr/><a:lstStyle/><a:p>${textStyle(size, color, 'Arial')}</a:p></c:txPr>`;
 }
 
-function chartSeriesStyle(kind: WorkbookChart['kind'], style: WorkbookChart['style'], index: number, pointCount: number) {
+function isWorksheetNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value);
+}
+
+function lineMarkers(rows: WorksheetRows, column: number, color: string, background: string) {
+  const marker = `<c:marker><c:symbol val="circle"/><c:size val="6"/>
+    <c:spPr>${solidFill(background)}${stroke(color, 19050)}</c:spPr>
+  </c:marker>`;
+  if (rows.length <= 20) return marker;
+
+  const isolated = rows.map((row, index) => {
+    const show = isWorksheetNumber(row[column])
+      && !isWorksheetNumber(rows[index - 1]?.[column])
+      && !isWorksheetNumber(rows[index + 1]?.[column]);
+    return show ? `<c:dPt><c:idx val="${index}"/>${marker}</c:dPt>` : '';
+  });
+  return `<c:marker><c:symbol val="none"/></c:marker>${isolated.join('')}`;
+}
+
+function chartSeriesStyle(kind: WorkbookChart['kind'], style: WorkbookChart['style'], index: number, rows: WorksheetRows) {
   const { colors, background } = style;
   if (kind === 'donut') {
-    return colors.slice(0, pointCount).map((color, point) => `<c:dPt><c:idx val="${point}"/>
+    return colors.slice(0, rows.length).map((color, point) => `<c:dPt><c:idx val="${point}"/>
       <c:spPr>${solidFill(color)}${stroke(background, 19050)}</c:spPr>
     </c:dPt>`).join('');
   }
   const color = colors[index];
   if (!color) return '';
   switch (kind) {
-    case 'line': {
-      const marker = pointCount <= 20
-        ? `<c:symbol val="circle"/><c:size val="6"/>
-          <c:spPr>${solidFill(background)}${stroke(color, 19050)}</c:spPr>`
-        : '<c:symbol val="none"/>';
-      return `<c:spPr>${stroke(color, 23813)}</c:spPr><c:marker>${marker}</c:marker>`;
-    }
+    case 'line':
+      return `<c:spPr>${stroke(color, 23813)}</c:spPr>${lineMarkers(rows, index + 1, color, background)}`;
     case 'area':
       return `<c:spPr>${solidFill(color, 16000)}<a:ln><a:noFill/></a:ln></c:spPr>`;
     default:
@@ -91,7 +106,7 @@ function stringReference(formula: string, values: readonly string[]) {
 function numberReference(formula: string, rows: WorksheetRows, column: number) {
   const points = rows.map((row, index) => {
     const value = row[column];
-    return typeof value === 'number' && Number.isFinite(value)
+    return isWorksheetNumber(value)
       ? `<c:pt idx="${index}"><c:v>${value}</c:v></c:pt>`
       : '';
   });
@@ -100,13 +115,15 @@ function numberReference(formula: string, rows: WorksheetRows, column: number) {
   </c:numCache></c:numRef>`;
 }
 
-function chartAxes(horizontal: boolean, style: WorkbookChart['style']) {
+function chartAxes({ kind, style, hideValueAxis }: WorkbookChart) {
+  const horizontal = kind === 'horizontal-bar';
   return `<c:catAx>
     <c:axId val="${categoryAxisId}"/>
-    <c:scaling><c:orientation val="minMax"/></c:scaling>
+    <c:scaling><c:orientation val="${horizontal ? 'maxMin' : 'minMax'}"/></c:scaling>
     <c:delete val="0"/>
     <c:axPos val="${horizontal ? 'l' : 'b'}"/>
-    <c:tickLblPos val="nextTo"/>
+    <c:majorTickMark val="none"/><c:minorTickMark val="none"/>
+    <c:tickLblPos val="low"/>
     ${chartText(900, style.muted)}
     <c:crossAx val="${valueAxisId}"/>
     <c:crosses val="autoZero"/>
@@ -114,9 +131,11 @@ function chartAxes(horizontal: boolean, style: WorkbookChart['style']) {
   </c:catAx><c:valAx>
     <c:axId val="${valueAxisId}"/>
     <c:scaling><c:orientation val="minMax"/></c:scaling>
-    <c:axPos val="${horizontal ? 'b' : 'l'}"/>
+    <c:delete val="${hideValueAxis ? 1 : 0}"/>
+    <c:axPos val="${horizontal ? 't' : 'l'}"/>
     <c:majorGridlines><c:spPr>${stroke(style.grid, 9525)}</c:spPr></c:majorGridlines>
-    <c:tickLblPos val="nextTo"/>
+    <c:majorTickMark val="none"/><c:minorTickMark val="none"/>
+    <c:tickLblPos val="${horizontal ? 'high' : 'low'}"/>
     ${chartText(900, style.muted)}
     <c:crossAx val="${categoryAxisId}"/>
     <c:crosses val="autoZero"/>
@@ -124,7 +143,8 @@ function chartAxes(horizontal: boolean, style: WorkbookChart['style']) {
   </c:valAx>`;
 }
 
-function chartPlot({ kind, style }: WorkbookChart, series: string, lineOverlay: string) {
+function chartPlot(chart: WorkbookChart, series: string, lineOverlay: string) {
+  const { kind } = chart;
   const axisReferences = `<c:axId val="${categoryAxisId}"/><c:axId val="${valueAxisId}"/>`;
   const linePlot = (lineSeries: string) =>
     `<c:lineChart><c:grouping val="standard"/>${lineSeries}<c:marker val="1"/><c:smooth val="0"/>${axisReferences}</c:lineChart>`;
@@ -132,16 +152,16 @@ function chartPlot({ kind, style }: WorkbookChart, series: string, lineOverlay: 
     case 'donut':
       return `<c:doughnutChart><c:varyColors val="1"/>${series}<c:holeSize val="65"/></c:doughnutChart>`;
     case 'line':
-      return `${linePlot(series)}${chartAxes(false, style)}`;
+      return `${linePlot(series)}${chartAxes(chart)}`;
     case 'area':
       return `<c:areaChart><c:grouping val="standard"/>${series}${axisReferences}</c:areaChart>
-        ${linePlot(lineOverlay)}${chartAxes(false, style)}`;
+        ${linePlot(lineOverlay)}${chartAxes(chart)}`;
     case 'bar':
     case 'horizontal-bar': {
       const horizontal = kind === 'horizontal-bar';
       return `<c:barChart><c:barDir val="${horizontal ? 'bar' : 'col'}"/>
         <c:grouping val="clustered"/>${series}${axisReferences}
-      </c:barChart>${chartAxes(horizontal, style)}`;
+      </c:barChart>${chartAxes(chart)}`;
     }
   }
 }
@@ -160,7 +180,7 @@ function chartXml(sheet: string, columns: readonly string[], rows: WorksheetRows
   const renderSeries = (kind: WorkbookChart['kind'], offset = 0) => seriesValues.map(({ title, values }, index) => {
     const seriesIndex = index + offset;
     return `<c:ser><c:idx val="${seriesIndex}"/><c:order val="${seriesIndex}"/>
-      <c:tx>${title}</c:tx>${chartSeriesStyle(kind, chart.style, index, rows.length)}
+      <c:tx>${title}</c:tx>${chartSeriesStyle(kind, chart.style, index, rows)}
       <c:cat>${categories}</c:cat><c:val>${values}</c:val>${kind === 'line' ? '<c:smooth val="0"/>' : ''}
     </c:ser>`;
   }).join('');
