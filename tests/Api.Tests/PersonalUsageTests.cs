@@ -43,7 +43,10 @@ public sealed partial class ChatsAndReportsEndToEndTests
         var otherUser = SampleRun(theirs.Id, "private", 300);
         otherUser.StartedAt = localMidnightCrossing;
         otherUser.InputTokens = 5000;
-        db.AnalyticsRuns.AddRange(current, cached, older, otherUser);
+        var failed = SampleRun(mine.Id, "failed", 300);
+        failed.Status = "failed";
+        failed.InputTokens = 40;
+        db.AnalyticsRuns.AddRange(current, cached, older, otherUser, failed);
         await db.SaveChangesAsync();
 
         var activity = await client.GetFromJsonAsync<PersonalUsageResponse>(url);

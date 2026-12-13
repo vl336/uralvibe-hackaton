@@ -63,7 +63,7 @@
 .status[data-visible='true'] {
   position: fixed;
   z-index: 3;
-  inset: auto 16px 16px auto;
+  inset: 74px 16px auto auto;
   display: flex;
   max-inline-size: calc(100vw - 32px);
   align-items: center;

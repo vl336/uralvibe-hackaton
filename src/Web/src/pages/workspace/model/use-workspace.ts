@@ -169,6 +169,7 @@ export function useWorkspace() {
     loadedConversationIdRef.current = result.conversationId;
     setConversationId(result.conversationId);
 
+    if (result.needsClarification && reportState.report) return;
     const isSavedReportOpen = reportState.report?.status === 'saved';
     const canEditReport = reportState.report?.capabilities?.canEdit ?? true;
     if (isSavedReportOpen && reportState.report) {

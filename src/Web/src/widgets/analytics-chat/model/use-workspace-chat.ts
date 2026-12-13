@@ -134,8 +134,15 @@ export function useWorkspaceChat({ conversationId, onHistory, onCompleted, onNot
       await completed.current(result, signal);
     } catch (err) {
       if (signal.aborted) return;
-      if (err instanceof ApiError && err.status !== 409) {
-        onNotice(err.message);
+      if (response.result) {
+        onNotice('Не удалось показать результат. Обновите отчёт.');
+      } else if (err instanceof ApiError && err.status !== 409) {
+        const text = err.status === 403 && /403|доступ к аналитике закрыт/i.test(err.message)
+          ? 'Нет доступа к запрошенным данным. Проверьте права и область запроса.'
+          : err.message;
+        const failure: ChatMessage = { id: crypto.randomUUID(), role: 'assistant', text, failed: true };
+        setPendingQuestion(null);
+        setMessages(prev => [...prev, userMessage, failure]);
       } else {
         setPendingQuestion(null);
         onNotice(err instanceof ApiError

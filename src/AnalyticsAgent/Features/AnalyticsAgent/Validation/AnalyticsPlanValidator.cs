@@ -63,6 +63,18 @@ internal static class AnalyticsPlanValidator
     private static bool IsListField(string field) => field is
         "division" or "enterprise" or "shop" or "unit" or "personnel_category" or "position" or "grade" or "employment_type";
 
+    public static void CheckQuestionAccess(AnalyticsAccess access, string question)
+    {
+        if (AllowsMetric(access, "average_salary") || AllowsMetric(access, "monthly_salary_fund")) return;
+
+        if (System.Text.RegularExpressions.Regex.IsMatch(question,
+            @"(?i)\b(?:зарплат[а-яё]*|оклад[а-яё]*|заработн[а-яё]+\s+плат[а-яё]*|фот)\b",
+            System.Text.RegularExpressions.RegexOptions.NonBacktracking))
+        {
+            throw new AgentException("Вашей роли недоступны данные об оплате труда.", 403);
+        }
+    }
+
     public static bool AllowsMetric(AnalyticsAccess access, string metric) =>
         access.Grants.Count == 0 || access.Grants.Any(grant => grant.AllowedMetrics.Contains(metric));
 

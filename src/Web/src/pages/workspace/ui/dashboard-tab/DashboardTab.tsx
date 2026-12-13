@@ -16,7 +16,7 @@ type Props = {
 export function DashboardTab({ workspace, active, onDirtyChange, onOpenChat }: Props) {
   const { conversationId, dashboardId, dashboardShare, white, messages } = workspace;
   const linked = dashboardId && dashboardId !== 'new';
-  const lastAnswer = [...messages].reverse().find(message => message.role === 'assistant' && !message.needsClarification);
+  const lastAnswer = [...messages].reverse().find(message => message.role === 'assistant' && !message.needsClarification && !message.failed);
 
   if (!linked && (!workspace.canEdit || !lastAnswer)) {
     return <div className={styles.empty}>

@@ -145,16 +145,16 @@ export function WorkspacePage() {
           <div className={styles.toolbar}>
             <ReportToolbar
               chartCount={workspace.charts.length}
-              parametersOpen={parametersOpen}
+              parametersOpen={parametersVisible}
               view={tabs.tab}
               canRefresh={workspace.canRefresh}
               isRefreshing={workspace.isRefreshing}
-              onToggleParameters={() => setParametersOverride(!parametersOpen)}
+              onToggleParameters={() => setParametersOverride(!parametersVisible)}
               onView={tabs.select}
               onRefresh={() => void workspace.refreshCurrentReport()}
             />
           </div>
-          <div className={styles.parameters} hidden={tabs.active || !parametersOpen}>
+          <div className={styles.parameters} hidden={!parametersVisible}>
             <ReportParameters
               allColumns={workspace.allColumns}
               visibleColumns={workspace.visibleColumns}
