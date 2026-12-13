@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { getUserRoleLabel } from '@/entities/user';
 import { useAuth } from '@/features/auth';
@@ -21,7 +20,6 @@ const periods = [
 export function UsagePage() {
   const { user } = useAuth();
   const [params, setParams] = useSearchParams();
-  const [notice, setNotice] = useState('');
   const days = periods.find((period) => period.value === params.get('days'))?.value ?? '30';
   const { state, reload } = useDashboard(Number(days));
   const data = state.status === 'ready' ? state.data : null;
@@ -38,9 +36,6 @@ export function UsagePage() {
       breadcrumb="Статистика"
       white={params.get('theme') === 'white'}
       role={user ? getUserRoleLabel(user.role) : ''}
-      notice={notice}
-      onDismissNotice={() => setNotice('')}
-      onNotifications={() => setNotice('Новых уведомлений нет.')}
     >
       <div className={styles.page} aria-busy={state.status === 'loading'}>
         <header className={styles.heading}>
