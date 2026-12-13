@@ -29,6 +29,9 @@ internal sealed class AnalyticsResultService(
             Id = $"res_{Guid.NewGuid():N}",
             OwnerId = conversation.OwnerId.ToString(),
             AccessScope = conversation.AccessScope,
+            DashboardDataJson = !result.NeedsClarification && result.DataSets.Count > 0
+                ? JsonSerializer.Serialize(result.DataSets.Select(CachedDataSet.From), JsonSerializerOptions.Web)
+                : null,
             SuggestedReportTitle = formatted.SuggestedReportTitle
                 ?? (!result.NeedsClarification && result.DataSets.Count > 0 ? ReportTitleFormatter.FromQuestion(question) : null)
         };

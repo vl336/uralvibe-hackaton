@@ -21,8 +21,9 @@ internal sealed class ConversationRepository(
     private const int HistoryLimit = 10;
     private Guid CurrentUserId => Guid.Parse(currentUser.UserId);
 
-    private IQueryable<Conversation> Owned(string scopeKey) =>
-        db.Conversations.Where(c => c.OwnerId == CurrentUserId && c.AccessScope == scopeKey && c.DeletedAt == null
+    private IQueryable<Conversation> Owned(string scopeKey, bool includeDeleted = false) =>
+        db.Conversations.Where(c => c.OwnerId == CurrentUserId && c.AccessScope == scopeKey
+            && (includeDeleted || c.DeletedAt == null)
             && !c.Entries.Any(e => e.Result.AccessScope != scopeKey || e.Result.OwnerId != currentUser.UserId));
 
     public async Task<ReportConversation?> FindAsync(Guid conversationId, string resultId, CancellationToken cancellationToken)
@@ -32,6 +33,27 @@ internal sealed class ConversationRepository(
             .SelectMany(c => c.Entries).Where(e => e.ResultId == resultId)
             .Select(e => new ReportConversation(e.ConversationId, currentUser.CanViewSql ? e.ExecutedSql : Array.Empty<string>()))
             .SingleOrDefaultAsync(cancellationToken);
+    }
+
+    public async Task<List<ConversationEntry>> GetDashboardEntriesAsync(
+        Guid conversationId, string[]? resultIds, bool includeDeleted, CancellationToken cancellationToken)
+    {
+        var scopeKey = await access.RequireScopeKeyAsync(cancellationToken);
+        var conversation = Owned(scopeKey, includeDeleted).Where(c => c.Id == conversationId);
+        if (!await conversation.AnyAsync(cancellationToken))
+        {
+            throw new AgentException("Диалог не найден.", 404);
+        }
+
+        var entries = conversation.SelectMany(c => c.Entries).Where(entry => !entry.NeedsClarification);
+        if (resultIds is not null)
+        {
+            entries = entries.Where(entry => resultIds.Contains(entry.ResultId));
+        }
+
+        return await entries.AsNoTracking().AsSplitQuery().OrderBy(entry => entry.Position)
+            .Include(entry => entry.Result).ThenInclude(result => result.ResultCharts)
+            .ToListAsync(cancellationToken);
     }
 
     public async Task<List<ConversationSummaryResponse>> ListAsync(int offset, int limit, CancellationToken cancellationToken)
@@ -55,7 +77,7 @@ internal sealed class ConversationRepository(
             return null;
         }
 
-        var entries = await db.ConversationEntries.AsNoTracking()
+        var entries = await db.ConversationEntries.AsNoTracking().AsSplitQuery()
             .Where(entry => entry.ConversationId == id && (beforePosition == null || entry.Position < beforePosition))
             .OrderByDescending(entry => entry.Position).Take(limit)
             .Include(entry => entry.Result).ThenInclude(result => result.ResultCharts)

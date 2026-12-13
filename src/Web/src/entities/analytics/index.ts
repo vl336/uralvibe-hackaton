@@ -1,3 +1,4 @@
+export { streamingText, visibleAnswer } from './model/answer-text';
 export {
   deleteConversation,
   getConversation,

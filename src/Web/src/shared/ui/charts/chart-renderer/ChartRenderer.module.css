@@ -7,6 +7,13 @@
   min-inline-size: 0;
 }
 
+.root[data-fit='true'] {
+  block-size: 100%;
+  min-block-size: 156px;
+  --plot-grow: 1;
+  --plot-height: 100%;
+}
+
 .header {
   display: flex;
   flex-direction: column;

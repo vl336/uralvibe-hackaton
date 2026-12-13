@@ -24,6 +24,8 @@ type Props = {
   rows: readonly ChartRow[];
   hideTitle?: boolean;
   hideActions?: boolean;
+  disableAnimation?: boolean;
+  fitContainer?: boolean;
   titleContent?: ReactNode;
   donutSummary?: DonutSummary;
   categoryColors?: ReadonlyMap<string, string>;
@@ -55,11 +57,11 @@ function usePrefersReducedMotion(): boolean {
 
 export function ChartRenderer({
   spec, rows, hideTitle = false, hideActions = false, titleContent, donutSummary, categoryColors, truncated = false,
-  numericCategoryOrder = false, chartView, onChartViewChange,
+  numericCategoryOrder = false, chartView, onChartViewChange, fitContainer, disableAnimation,
 }: Props) {
   const [localView, setLocalView] = useState<ChartView>();
   const chartRef = useRef<HTMLDivElement>(null);
-  const prefersReducedMotion = usePrefersReducedMotion();
+  const prefersReducedMotion = usePrefersReducedMotion() || Boolean(disableAnimation);
   const visibility = useChartVisibility();
   const donutVisibility = useChartVisibility();
   const { isVisible } = visibility;
@@ -158,7 +160,7 @@ export function ChartRenderer({
       : [];
 
   return (
-    <div className={styles.root} ref={chartRef}>
+    <div className={styles.root} ref={chartRef} data-fit={fitContainer}>
       {(showHeader || !hideActions) && <header className={styles.header}>
         <div className={styles.headerRow}>
           {showHeader && (

@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   getConversation,
   streamAnalyticsChat,
+  streamingText,
+  visibleAnswer,
   type ChatMessage,
   type CompletedAnalyticsResult,
   type ConversationEntry,
@@ -9,7 +11,6 @@ import {
 } from '@/entities/analytics';
 import { useAuth } from '@/features/auth';
 import { ApiError } from '@/shared/api';
-import { streamingText, visibleAnswer } from '../lib/answer-text';
 
 type Options = {
   conversationId: string;

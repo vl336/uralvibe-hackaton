@@ -4,7 +4,7 @@ import { ActionMenu } from '@/shared/ui/action-menu/ActionMenu';
 import { Button } from '@/shared/ui/button/Button';
 import { IconButton } from '@/shared/ui/icon-button/IconButton';
 import { MarkdownText } from '@/shared/ui/markdown-text/MarkdownText';
-import check from '../../assets/check.svg';
+import check from '@/shared/assets/icons/check.svg';
 import { ChatSparkle } from '../chat-sparkle/ChatSparkle';
 import { ChatComposer } from '../chat-composer/ChatComposer';
 import styles from './ChatPanel.module.css';
@@ -26,7 +26,7 @@ type Props = {
   hasSql: boolean;
   onSend: (text: string) => void;
   onCancel: () => void;
-  onNewChat: () => void;
+  onNewChat?: () => void;
   onClose: () => void;
 };
 
@@ -77,7 +77,7 @@ export function ChatPanel({
           <p className={styles.subtitle}>{subtitle}</p>
         </div>
         <div className={styles.headerActions}>
-          <ActionMenu
+          {onNewChat && <ActionMenu
             label="Действия чата"
             compact
             align="end"
@@ -85,7 +85,7 @@ export function ChatPanel({
               { id: 'new', label: 'Новый чат', onSelect: onNewChat },
               { id: 'close', label: 'Закрыть чат', onSelect: onClose },
             ]}
-          />
+          />}
           <IconButton icon="close" aria-label="Закрыть чат" onClick={onClose} />
         </div>
       </header>

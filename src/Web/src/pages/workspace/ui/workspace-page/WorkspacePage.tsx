@@ -8,7 +8,8 @@ import { Button } from '@/shared/ui/button/Button';
 import { TextField } from '@/shared/ui/text-field/TextField';
 import { SectionSidebar } from '@/widgets/app-section-layout';
 import { useWorkspace } from '../../model/use-workspace';
-import { ChatPanel } from '../chat-panel/ChatPanel';
+import { ChatPanel } from '@/widgets/analytics-chat';
+import { DashboardTab } from '../dashboard-tab/DashboardTab';
 import { ChatResizeHandle } from '../chat-resize-handle/ChatResizeHandle';
 import { ReportParameters } from '../report-parameters/ReportParameters';
 import { ReportResult } from '../report-result/ReportResult';
@@ -16,14 +17,17 @@ import { ReportToolbar } from '../report-toolbar/ReportToolbar';
 import { WorkspaceHeader } from '../workspace-header/WorkspaceHeader';
 import styles from './WorkspacePage.module.css';
 import { useChatWidth } from './use-chat-width';
+import { useWorkspaceTabs } from './use-workspace-tabs';
 
 export function WorkspacePage() {
   const { user } = useAuth();
   const workspace = useWorkspace();
+  const tabs = useWorkspaceTabs(workspace.conversationId, workspace.view, workspace.setView, Boolean(workspace.dashboardId));
+  const linked = Boolean(workspace.dashboardId && workspace.dashboardId !== 'new');
+  const { chatOpen, setChatOpen } = tabs;
   const { hash } = useLocation();
 
   const [parametersOverride, setParametersOverride] = useState<boolean | null>(null);
-  const [chatOpen, setChatOpen] = useState(true);
   const [shareUrl, setShareUrl] = useState('');
   const [isShareBusy, setIsShareBusy] = useState(false);
   const [saveDialogKey, setSaveDialogKey] = useState(0);
@@ -36,7 +40,7 @@ export function WorkspacePage() {
 
   const hasResult = workspace.rawRows.length > 0 || Boolean(workspace.executedSql) || workspace.charts.length > 0;
   const parametersOpen = parametersOverride ?? (workspace.view !== 'chart' || workspace.charts.length < 2);
-  const parametersVisible = hasResult && parametersOpen;
+  const parametersVisible = !tabs.active && hasResult && parametersOpen;
   const chatSize = useChatWidth(workspaceRegion, parametersVisible);
   const workspaceStyle: CSSProperties & { '--chat-width': string } = { '--chat-width': `${chatSize.width}px` };
 
@@ -118,16 +122,18 @@ export function WorkspacePage() {
           style={workspaceStyle}
           data-parameters={parametersVisible}
           data-chat={chatOpen}
+          data-dashboard={tabs.active}
         >
           <div className={styles.header}>
             <WorkspaceHeader
-              title={workspace.title}
+              title={tabs.active ? workspace.conversationTitle ?? workspace.title : workspace.title}
+              dashboardMode={tabs.active ? (linked ? 'link' : 'chat') : undefined}
               report={workspace.report}
               hasUnsavedChanges={workspace.hasUnsavedChanges}
               isSaving={workspace.isSaving}
               isUpdatingFavorite={workspace.isUpdatingFavorite}
               onToggleFavorite={() => void workspace.toggleFavorite()}
-              onOpenChat={chatOpen ? undefined : openChat}
+              onOpenChat={chatOpen || (tabs.active && linked) ? undefined : openChat}
               chatButtonRef={chatOpenButton}
               onSave={() => (workspace.saved ? void workspace.saveReport() : openSave(false))}
               onDiscard={workspace.discardChanges}
@@ -140,15 +146,15 @@ export function WorkspacePage() {
             <ReportToolbar
               chartCount={workspace.charts.length}
               parametersOpen={parametersOpen}
-              view={workspace.view}
+              view={tabs.tab}
               canRefresh={workspace.canRefresh}
               isRefreshing={workspace.isRefreshing}
               onToggleParameters={() => setParametersOverride(!parametersOpen)}
-              onView={workspace.setView}
+              onView={tabs.select}
               onRefresh={() => void workspace.refreshCurrentReport()}
             />
           </div>
-          <div className={styles.parameters} hidden={!parametersOpen}>
+          <div className={styles.parameters} hidden={tabs.active || !parametersOpen}>
             <ReportParameters
               allColumns={workspace.allColumns}
               visibleColumns={workspace.visibleColumns}
@@ -159,7 +165,13 @@ export function WorkspacePage() {
               onColumns={workspace.setVisibleColumns}
             />
           </div>
-          <div className={styles.result} id="workspace-report">
+          {tabs.mounted && (
+            <div className={styles.result} hidden={!tabs.active} aria-label="Дашборды диалога" role="region">
+              <DashboardTab key={workspace.conversationId} workspace={workspace} active={tabs.active}
+                onDirtyChange={tabs.setDirty} onOpenChat={chatOpen ? undefined : openChat} />
+            </div>
+          )}
+          <div className={styles.result} id="workspace-report" hidden={tabs.active}>
             <ReportResult
               key={workspace.resultKey}
               view={workspace.view}
@@ -198,7 +210,7 @@ export function WorkspacePage() {
               hasSql={Boolean(workspace.executedSql)}
               onSend={(text) => void workspace.sendMessage(text)}
               onCancel={workspace.cancelStream}
-              onNewChat={workspace.startNewChat}
+              onNewChat={() => { if (tabs.confirmNewChat()) workspace.startNewChat(); }}
               onClose={closeChat}
             />
           </div>

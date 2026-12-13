@@ -1,0 +1,8 @@
+.dialog { padding: 22px; background: var(--surface-card); margin: auto; border: 1px solid var(--border-control); color: var(--text-primary); border-radius: 12px; width: min(94vw, 430px); }
+.dialog::backdrop { background: color-mix(in srgb, var(--text-primary) 36%, transparent); }
+.dialog h2 { margin: 0; font: 400 22px var(--font-heading); }
+.dialog p { font-size: 14px; color: var(--text-secondary); overflow-wrap: anywhere; }
+.dialog form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.dialog label { display: grid; font-size: 13px; gap: 6px; align-content: end; }
+.dialog input { min-width: 0; width: 100%; font: 400 16px var(--font-ui); color: inherit; background: var(--surface-page); border: 1px solid var(--border-control); border-radius: 6px; padding: 9px; }
+.dialog footer { display: flex; justify-content: flex-end; gap: 8px; grid-column: 1 / -1; margin-top: 6px; }

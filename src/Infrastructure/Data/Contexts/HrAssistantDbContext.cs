@@ -24,6 +24,7 @@ public sealed class HrAssistantDbContext(DbContextOptions<HrAssistantDbContext> 
     public DbSet<ReportAccess> ReportAccess => Set<ReportAccess>();
     public DbSet<ReportShareLink> ReportShareLinks => Set<ReportShareLink>();
     public DbSet<ReportFavorite> ReportFavorites => Set<ReportFavorite>();
+    public DbSet<Dashboard> Dashboards => Set<Dashboard>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -132,6 +133,35 @@ public sealed class HrAssistantDbContext(DbContextOptions<HrAssistantDbContext> 
             entity.Property(e => e.OwnerId).HasColumnName("owner_id");
             entity.Property(e => e.AccessScope).HasColumnName("access_scope");
             entity.Property(e => e.SuggestedReportTitle).HasColumnName("suggested_report_title");
+            entity.Property(e => e.DashboardDataJson).HasColumnName("dashboard_data").HasColumnType("jsonb");
+        });
+
+        modelBuilder.Entity<Dashboard>(entity =>
+        {
+            entity.ToTable("dashboards", "public");
+            entity.HasKey(e => e.Id);
+            entity.HasIndex(e => new { e.OwnerId, e.AccessScope, e.UpdatedAt, e.Id }, "ix_dashboards_owner_scope_updated")
+                .IsDescending(false, false, true, false);
+            entity.HasIndex(e => e.ConversationId, "ix_dashboards_conversation_id");
+            entity.HasOne<UserAccount>().WithMany().HasForeignKey(e => e.OwnerId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<Conversation>().WithMany().HasForeignKey(e => e.ConversationId).OnDelete(DeleteBehavior.Cascade);
+            entity.Property(e => e.Id).HasColumnName("id");
+            entity.Property(e => e.OwnerId).HasColumnName("owner_id");
+            entity.Property(e => e.ConversationId).HasColumnName("conversation_id");
+            entity.Property(e => e.AccessScope).HasColumnName("access_scope");
+            entity.Property(e => e.Title).HasColumnName("title").HasMaxLength(120);
+            entity.Property(e => e.WidgetsJson).HasColumnName("widgets").HasColumnType("jsonb");
+            entity.Property(e => e.SourcesJson).HasColumnName("sources").HasColumnType("jsonb");
+            entity.Property(e => e.WidgetCount).HasColumnName("widget_count")
+                .HasComputedColumnSql(isNpgsql ? "jsonb_array_length(widgets)" : "json_array_length(widgets)", stored: true);
+            entity.Property(e => e.Version).HasColumnName("version").IsConcurrencyToken();
+            entity.Property(e => e.ShareToken).HasColumnName("share_token").IsConcurrencyToken();
+            entity.Property(e => e.UpdatedAt).HasColumnName("updated_at");
+            if (!isNpgsql)
+            {
+                entity.Property(e => e.UpdatedAt).HasConversion(
+                    value => value.UtcTicks, ticks => new DateTimeOffset(ticks, TimeSpan.Zero));
+            }
         });
 
         modelBuilder.Entity<Conversation>(entity =>

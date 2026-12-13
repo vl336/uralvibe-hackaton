@@ -1,20 +1,19 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
-import type { AnalyticsChart, CompletedAnalyticsResult, ConversationHistory } from '@/entities/analytics';
+import { visibleAnswer, type AnalyticsChart, type CompletedAnalyticsResult, type ConversationHistory } from '@/entities/analytics';
 import type { Report, ReportFilterRule, ReportViewConfig } from '@/entities/report';
 import type { ExportFormat } from '@/features/export-result';
 import { ApiError } from '@/shared/api';
 import type { ChartRow, ChartView } from '@/shared/ui/charts';
+import { useWorkspaceChat } from '@/widgets/analytics-chat';
 import {
   exportReportFile,
   isReportView,
   type ReportView,
 } from '../lib/export-report';
 import { inferColumns } from '../lib/report-sheets';
-import { visibleAnswer } from '../lib/answer-text';
 import { hasLayoutChanged, type ChartLayout } from './chart-layout';
 import { filterChart, filterRows, orderCharts, reportCharts } from './report-charts';
-import { useWorkspaceChat } from './use-workspace-chat';
 import { useWorkspaceReport } from './use-workspace-report';
 
 export type { ReportView } from '../lib/export-report';
@@ -201,6 +200,8 @@ export function useWorkspace() {
       const { pathname, search, hash } = latestLocation.current;
       const next = new URLSearchParams(search);
       next.set('conversationId', result.conversationId);
+      next.delete('dashboardId');
+      next.delete('shareToken');
       next.set('reportId', reportState.report.id);
       void navigate({ pathname, search: next.toString(), hash }, { replace: true });
       return;
@@ -237,6 +238,8 @@ export function useWorkspace() {
     const { pathname, search, hash } = latestLocation.current;
     const next = new URLSearchParams(search);
     next.set('conversationId', result.conversationId);
+    next.delete('dashboardId');
+    next.delete('shareToken');
     if (result.reportId) next.set('reportId', result.reportId);
     else next.delete('reportId');
     void navigate({ pathname, search: next.toString(), hash }, { replace: true });
@@ -466,6 +469,9 @@ export function useWorkspace() {
     white,
     conversationId,
     conversationTitle,
+    dashboardId: urlReportId || (urlConversationId && params.get('dashboardId') !== 'new')
+      ? null : params.get('dashboardId'),
+    dashboardShare: params.get('shareToken'),
     ...chat,
     loadingHistory: chat.loadingHistory || Boolean(urlReportId && !reportState.report && !notice),
     report: reportState.report,

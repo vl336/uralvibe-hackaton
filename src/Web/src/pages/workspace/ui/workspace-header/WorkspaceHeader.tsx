@@ -16,6 +16,7 @@ type Props = {
   isUpdatingFavorite: boolean;
   onToggleFavorite: () => void;
   onOpenChat?: () => void;
+  dashboardMode?: 'chat' | 'link';
   chatButtonRef: Ref<HTMLButtonElement>;
   onSave: () => void;
   onDiscard?: () => void;
@@ -32,6 +33,7 @@ export function WorkspaceHeader({
   isUpdatingFavorite,
   onToggleFavorite,
   onOpenChat,
+  dashboardMode,
   chatButtonRef,
   onSave,
   onDiscard,
@@ -39,6 +41,20 @@ export function WorkspaceHeader({
   onShare,
   onExport,
 }: Props) {
+  if (dashboardMode) return (
+    <header className={styles.header}>
+      <div className={styles.heading}>
+        <h1>{dashboardMode === 'link' ? 'Дашборд по ссылке' : title}</h1>
+        {dashboardMode === 'chat' && <span>Дашборды текущего диалога</span>}
+      </div>
+      <div className={styles.actions}>
+        {onOpenChat && <Button ref={chatButtonRef} variant="secondary" size="compact" aria-controls="workspace-chat"
+          aria-expanded={false} onClick={onOpenChat}>Открыть чат</Button>}
+        <AccountControls />
+      </div>
+    </header>
+  );
+
   const saved = report?.status === 'saved';
   const readOnly = report?.capabilities?.canEdit === false;
   const canEdit = !readOnly;

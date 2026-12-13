@@ -1,0 +1,18 @@
+.body {
+  block-size: 570px;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  margin-block-start: 9px;
+  padding-block-start: 6px;
+  border-block-start: 1px solid var(--border-default);
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+.footer strong { font-weight: 500; color: var(--accent-primary); }

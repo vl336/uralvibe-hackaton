@@ -1,4 +1,5 @@
 .layout {
+  flex-grow: var(--plot-grow, 0);
   display: grid;
   grid-template-columns: minmax(210px, 250px) minmax(0, 1fr);
   align-items: center;
@@ -10,7 +11,8 @@
 .ringCanvas {
   position: relative;
   inline-size: 100%;
-  block-size: 240px;
+  block-size: var(--plot-height, 240px);
+  min-block-size: var(--dashboard-ring-min, 140px);
   min-inline-size: 0;
 }
 
@@ -24,7 +26,7 @@
   }
 
   .ringCanvas {
-    block-size: 220px;
+    block-size: var(--plot-height, 220px);
   }
 }
 
