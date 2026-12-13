@@ -15,6 +15,7 @@ internal sealed record GetReportQuery(string ReportId, string? ShareToken = null
 
 internal sealed class GetReportHandler(
     ReportRepository reports,
+    IReportConversationReader conversations,
     ReportShareLinkService shareLinks) : IRequestHandler<GetReportQuery, ReportResponse?>
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
@@ -33,7 +34,22 @@ internal sealed class GetReportHandler(
             throw new ReportAccessDeniedException(report.Id);
         }
 
-        return MapReport(report, evaluation.Capabilities);
+        var response = MapReport(report, evaluation.Capabilities);
+        if (!evaluation.Capabilities.CanEdit || report.ConversationId is not { } id || report.ResultId is not { } resultId)
+            return response;
+
+        var conversation = await conversations.FindAsync(id, resultId, cancellationToken);
+        if (conversation is null) return response;
+
+        // До поддержки нескольких запросов в снимок записывался только основной SQL.
+        if (evaluation.Capabilities.CanViewSql && response.CurrentSnapshot is { Charts.Count: > 1 } snapshot
+            && conversation.ExecutedSql.Length > 1 && conversation.ExecutedSql.Contains(snapshot.ExecutedSql))
+        {
+            var sql = ReportSnapshotMapper.JoinSql(conversation.ExecutedSql);
+            response = response with { ExecutedSql = sql, CurrentSnapshot = snapshot with { ExecutedSql = sql } };
+        }
+
+        return response with { ConversationId = conversation.Id };
     }
 
     internal static ReportResponse MapReport(Report report, ReportCapabilitiesDto capabilities)

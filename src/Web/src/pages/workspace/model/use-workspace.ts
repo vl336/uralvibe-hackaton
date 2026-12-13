@@ -283,17 +283,26 @@ export function useWorkspace() {
     }
 
     if (urlConversationId && loadedConversationIdRef.current !== urlConversationId) {
-      resetConversation(urlConversationId);
+      if (urlReportId && loadedReportIdRef.current === urlReportId) {
+        resetChat();
+        setConversationTitle(null);
+        setConversationId(urlConversationId);
+      } else {
+        resetConversation(urlConversationId);
+      }
       void loadHistory(urlConversationId, controller.signal);
     }
 
     if (urlReportId && loadedReportIdRef.current !== urlReportId) {
       void loadReportById(urlReportId, controller.signal, urlShareToken)
         .then((loaded) => {
-          if (loaded && !controller.signal.aborted && urlShareToken) {
+          if (!loaded || controller.signal.aborted) return;
+          const originalChat = !urlConversationId && loaded.conversationId;
+          if (urlShareToken || originalChat) {
             setParams(
               (current) => {
                 const next = new URLSearchParams(current);
+                if (originalChat) next.set('conversationId', originalChat);
                 next.delete('share');
                 return next;
               },
@@ -460,6 +469,7 @@ export function useWorkspace() {
     conversationId,
     conversationTitle,
     ...chat,
+    loadingHistory: chat.loadingHistory || Boolean(urlReportId && !reportState.report && !notice),
     report: reportState.report,
     title,
     saved,

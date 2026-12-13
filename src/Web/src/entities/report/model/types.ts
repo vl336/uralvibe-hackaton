@@ -83,6 +83,7 @@ export type ListReportsParams = {
 };
 
 export const reportResponseSchema = z.object({
+  conversationId: z.string().nullish(),
   id: z.string(),
   title: z.string(),
   panels: z.array(reportPanelSchema),

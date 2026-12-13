@@ -11,8 +11,12 @@ internal static class ReportSnapshotMapper
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
+    public static string JoinSql(IEnumerable<string> statements) =>
+        string.Join(";\n\n", statements.Select(sql => sql.TrimEnd().TrimEnd(';')).Distinct(StringComparer.Ordinal));
+
     public static ReportSnapshot Create(
-        string reportId, int snapshotNo, QueryDataSet dataSet, IReadOnlyList<ChartResponse> charts, DateTimeOffset now) =>
+        string reportId, int snapshotNo, QueryDataSet dataSet, IReadOnlyList<ChartResponse> charts,
+        IEnumerable<string> statements, DateTimeOffset now) =>
         new()
         {
             Id = $"snp_{Guid.NewGuid():N}",
@@ -22,7 +26,7 @@ internal static class ReportSnapshotMapper
             RowsJson = JsonSerializer.Serialize(dataSet.Rows, JsonOptions),
             ChartsJson = charts.Count > 0 ? JsonSerializer.Serialize(charts, JsonOptions) : null,
             Truncated = dataSet.Truncated,
-            Sql = dataSet.Sql,
+            Sql = charts.Count > 1 ? JoinSql(statements) : dataSet.Sql,
             CreatedAt = now
         };
 

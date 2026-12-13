@@ -40,6 +40,13 @@ public sealed partial class ChatsAndReportsEndToEndTests
         save.EnsureSuccessStatusCode();
         var saved = await owner.GetFromJsonAsync<JsonElement>(path);
         Assert.Equal("saved", saved.GetProperty("status").GetString());
+        Assert.Equal(completed.GetProperty("conversationId").GetGuid(), saved.GetProperty("conversationId").GetGuid());
+        var sql = saved.GetProperty("currentSnapshot").GetProperty("executedSql").GetString();
+        Assert.Equal(saved.GetProperty("executedSql").GetString(), sql);
+        Assert.Equal(2, sql?.Split(";\n\n").Length);
+        Assert.Contains("SELECT rep_dt", sql);
+        Assert.Contains("SELECT department", sql);
+        Assert.DoesNotContain(DepartmentPlan, sql);
         Assert.Equal(order, saved.GetProperty("viewConfig").GetProperty("chartOrder").Deserialize<string[]>());
         Assert.Equal(fullWidth, saved.GetProperty("viewConfig").GetProperty("fullWidthChartIds").Deserialize<string[]>());
         Assert.True(JsonElement.DeepEquals(charts, saved.GetProperty("currentSnapshot").GetProperty("charts")));
@@ -48,7 +55,11 @@ public sealed partial class ChatsAndReportsEndToEndTests
         using var refresh = await owner.PostAsync($"{path}/refresh", null);
         refresh.EnsureSuccessStatusCode();
         Assert.Equal(2, factory.FakeQueryRunner.CallCount);
-        var refreshed = (await refresh.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("charts");
+        var snapshot = await refresh.Content.ReadFromJsonAsync<JsonElement>();
+        var refreshedSql = snapshot.GetProperty("executedSql").GetString();
+        Assert.Contains("SELECT department", refreshedSql);
+        Assert.Equal(2, refreshedSql?.Split(";\n\n").Length);
+        var refreshed = snapshot.GetProperty("charts");
         Assert.Equal(ids, ChartIds(refreshed));
         AssertGridData(refreshed, 1255, 48);
 

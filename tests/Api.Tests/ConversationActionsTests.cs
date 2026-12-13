@@ -44,5 +44,8 @@ public sealed partial class ChatsAndReportsEndToEndTests
         Assert.Equal(HttpStatusCode.NotFound, continuation.StatusCode);
         using var report = await owner.GetAsync($"/api/reports/{reportId}");
         Assert.Equal(HttpStatusCode.OK, report.StatusCode);
+        var retained = await report.Content.ReadFromJsonAsync<HrAssistant.Features.Reports.DTOs.Responses.ReportResponse>();
+        Assert.NotNull(retained);
+        Assert.Null(retained.ConversationId);
     }
 }
