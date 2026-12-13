@@ -63,11 +63,13 @@ public sealed partial class ChatsAndReportsEndToEndTests
         Assert.NotNull(sources);
         Assert.DoesNotContain(sources, source => source.Kind == "chart");
         var before = sources.Where(source => source.ResultId == first.GetProperty("resultId").GetString());
+        Assert.All(before, source => Assert.False(source.CanRefresh));
         Assert.Equal("В производстве больше сотрудников.", Assert.Single(before, s => s.Kind == "text").Text);
         var table = Assert.Single(before, s => s.Kind == "table");
         Assert.NotNull(table.Rows);
         Assert.Equal("18", table.Rows[1]["Численность"].GetString());
         var after = sources.Where(source => source.ResultId == second.GetProperty("resultId").GetString());
+        Assert.All(after, source => Assert.Equal(source.Kind is "kpi" or "table", source.CanRefresh));
         Assert.Equal("42", Assert.Single(after, s => s.Kind == "kpi").Value);
         Assert.Equal("В производстве 42 сотрудника.", Assert.Single(after, s => s.Kind == "text").Text);
         Assert.Single(after, s => s.Kind == "table");

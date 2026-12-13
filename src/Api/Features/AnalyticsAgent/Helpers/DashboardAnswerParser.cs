@@ -42,14 +42,14 @@ internal static class DashboardAnswerParser
 
             table++;
             yield return new DashboardSource($"{entry.ResultId}:markdown:{table}", entry.ResultId, entry.Question,
-                $"Таблица из ответа {table}", "table", Columns: columns, Rows: rows, Truncated: false);
+                $"Таблица из ответа {table}", "table", Columns: columns, Rows: rows, Truncated: false, CanRefresh: false);
         }
 
         var content = text.ToString().Trim();
         if (content.Length > 0)
         {
             yield return new DashboardSource($"{entry.ResultId}:text", entry.ResultId, entry.Question,
-                "Вывод агента", "text", Text: content);
+                "Вывод агента", "text", Text: content, CanRefresh: false);
         }
     }
 

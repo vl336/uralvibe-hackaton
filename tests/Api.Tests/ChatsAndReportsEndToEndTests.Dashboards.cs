@@ -1,9 +1,17 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using HrAssistant.Api.Features.Common.Contracts;
+using HrAssistant.Features.AnalyticsAgent.Configs;
+using HrAssistant.Features.AnalyticsAgent.Models;
+using HrAssistant.Features.AnalyticsAgent.Services.DataAccess;
+using HrAssistant.Features.Common.Contracts;
 using HrAssistant.Features.Dashboards.DTOs.Requests;
 using HrAssistant.Features.Dashboards.DTOs.Responses;
 using HrAssistant.Features.Dashboards.Models;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 namespace Api.Tests;
@@ -90,10 +98,53 @@ public sealed partial class ChatsAndReportsEndToEndTests
     }
 
     [Fact]
+    public async Task Dashboard_RefreshReadsLatestHeadcountFromSQLiteForChartAndKpi()
+    {
+        using var owner = CreateAccessClient(userAId);
+        factory.FakeAgent.RefreshPlan = JsonSerializer.Serialize(new AnalyticsPlan("headcount", ["month"], [], null, null, null));
+        var completed = await CompleteChartAsync(owner);
+        var conversationId = completed.GetProperty("conversationId").GetGuid();
+        var library = await owner.GetFromJsonAsync<DashboardSource[]>($"/api/dashboards/library/{conversationId}");
+        Assert.NotNull(library);
+        var chart = Assert.Single(library, source => source.Kind == "chart");
+        var kpi = Assert.Single(library, source => source.Kind == "kpi" && source.Value == "1240");
+        Assert.True(chart.CanRefresh);
+        var saved = await CreateDashboardAsync(owner, new SaveDashboardRequest("Численность", conversationId,
+        [
+            new DashboardWidget(Guid.NewGuid(), chart.Id, chart.Title, 0, 0, 8, 4),
+            new DashboardWidget(Guid.NewGuid(), kpi.Id, kpi.Title, 8, 0, 4, 2)
+        ]));
+
+        // Подставляем штатный исполнитель на стороне refresh. Источник тестового ответа называется hr.
+        await using var live = factory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+        {
+            services.PostConfigure<DatabaseConfig>(config => config.SourceId = "hr");
+            services.AddScoped<IAnalyticsQueryRunner, AnalyticsQueryRunner>();
+        }));
+        live.Services.GetRequiredService<IConfiguration>()["ConnectionStrings:Application"] = sqliteConnection.ConnectionString;
+        using var client = live.CreateClient();
+        client.DefaultRequestHeaders.Authorization = owner.DefaultRequestHeaders.Authorization;
+        var calls = factory.FakeAgent.CallCount;
+        var path = $"/api/dashboards/{saved.Id}";
+        using var update = await client.PostAsync($"{path}/refresh", null);
+        update.EnsureSuccessStatusCode();
+        var reopened = await owner.GetFromJsonAsync<DashboardResponse>(path);
+        Assert.NotNull(reopened);
+        var rows = Assert.Single(reopened.Sources, source => source.Id == chart.Id).Rows;
+        Assert.NotNull(rows);
+        Assert.Equal(6354, Assert.Single(rows)["headcount"].GetInt32());
+        Assert.Equal("6354", Assert.Single(reopened.Sources, source => source.Id == kpi.Id).Value);
+        Assert.Equal(calls, factory.FakeAgent.CallCount);
+        Assert.Equal(0, factory.FakeQueryRunner.CallCount);
+    }
+
+    [Fact]
     public async Task Dashboard_RefreshesEachDataSetOnce_AndKeepsLastSnapshotWhenRefreshFails()
     {
         using var owner = CreateAccessClient(userAId);
         var request = await BuildDashboardRequestAsync(owner);
+        var duplicate = request.Widgets[0] with { Id = Guid.NewGuid(), Y = 16 };
+        request = request with { Widgets = [.. request.Widgets, duplicate] };
         var saved = await CreateDashboardAsync(owner, request);
         var path = $"/api/dashboards/{saved.Id}";
         var agentCalls = factory.FakeAgent.CallCount;
@@ -106,9 +157,25 @@ public sealed partial class ChatsAndReportsEndToEndTests
         Assert.Equal(saved.Version + 1, refreshed.Version);
         Assert.Contains(refreshed.Sources, source => source.Kind == "kpi" && source.Value == "1255");
         Assert.Contains(refreshed.Sources, source => source.Kind == "kpi" && source.Value == "48");
-        Assert.Contains(refreshed.Sources, source => source.Kind == "text");
+        Assert.Equal(Assert.Single(saved.Sources, source => source.Kind == "text").Text,
+            Assert.Single(refreshed.Sources, source => source.Kind == "text").Text);
         Assert.Equal(3, refreshed.Sources.Count(source => source.Kind == "chart"));
         Assert.Equal(2, refreshed.Sources.Count(source => source.Kind == "table"));
+        Assert.All(refreshed.Sources.Where(source => source.Kind is "chart" or "table"), source =>
+        {
+            Assert.True(source.CanRefresh);
+            Assert.NotNull(source.Rows);
+            var row = Assert.Single(source.Rows);
+            if (source.Columns?.Contains("headcount") == true)
+            {
+                Assert.Equal(1255, row["headcount"].GetInt32());
+                Assert.Equal("2025-02-28", row["month"].GetString());
+            }
+            else
+            {
+                Assert.Equal(48, row["cnt"].GetInt32());
+            }
+        });
 
         using var rename = await owner.PutAsJsonAsync(path,
             request with { Version = refreshed.Version, Title = "Сохранённое обновление" });
@@ -116,6 +183,7 @@ public sealed partial class ChatsAndReportsEndToEndTests
         factory.FakeQueryRunner.ReturnIncompatibleDepartments = true;
         using var invalid = await owner.PostAsync($"{path}/refresh", null);
         Assert.Equal(HttpStatusCode.Conflict, invalid.StatusCode);
+        Assert.Equal(4, factory.FakeQueryRunner.CallCount);
         var reopened = await owner.GetFromJsonAsync<DashboardResponse>(path);
         Assert.NotNull(reopened);
         Assert.Equal(refreshed.Version + 1, reopened.Version);
