@@ -10,10 +10,11 @@ internal sealed class AgentConversation
     private readonly List<(ChatMessage Full, ChatMessage ForAnswer)> messages = [];
     private bool readyForAnswer;
 
-    public AgentConversation(string question, IReadOnlyList<ConversationTurn> history, YearRange? years)
+    public AgentConversation(string question, IReadOnlyList<ConversationTurn> history, DateOnly today, AnalyticsPeriod? period)
     {
         var instructions = Prompts.System + "\n\n" + AnswerFormat.Instructions;
-        if (years is not null) instructions += "\n\n" + years.Instruction;
+        instructions += FormattableString.Invariant($"\n\nТекущая дата (UTC): {today:yyyy-MM-dd}.");
+        if (period is not null) instructions += "\n" + period.Instruction;
         Add(ChatMessage.CreateSystemMessage(instructions));
         foreach (var turn in history)
         {

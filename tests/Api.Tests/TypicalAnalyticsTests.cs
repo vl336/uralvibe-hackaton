@@ -133,12 +133,13 @@ public sealed partial class TypicalAnalyticsTests
         Assert.Equal(1876, Assert.Single(Assert.Single(result.DataSets).Rows)["headcount"].GetInt32());
     }
 
-    private static ServiceProvider Container(ILlmClient model, AnalyticsAccess? access = null)
+    private static ServiceProvider Container(ILlmClient model, AnalyticsAccess? access = null, TimeProvider? clock = null)
     {
         var services = new ServiceCollection();
         services.AddSingleton<IConfiguration>(new ConfigurationBuilder().Build());
         services.AddLogging();
         services.AddAnalyticsAgent("AnalyticsAgent", "Langfuse");
+        if (clock is not null) services.AddSingleton(clock);
         services.AddSingleton<IAnalyticsAccessProvider>(new FixedAnalyticsAccess(access ?? AnalyticsAccess.Company));
         services.AddSingleton(model);
         return services.BuildServiceProvider(validateScopes: true);
@@ -213,12 +214,14 @@ public sealed partial class TypicalAnalyticsTests
     {
         public string Model => "scripted";
         public int Calls { get; private set; }
+        public string SystemPrompt { get; private set; } = "";
 
         public async IAsyncEnumerable<LlmStreamUpdate> StreamAsync(IReadOnlyList<ChatMessage> messages,
             IReadOnlyList<ChatTool> tools, ActivityContext traceContext, [EnumeratorCancellation] CancellationToken cancellationToken)
         {
             await Task.CompletedTask;
             Calls++;
+            SystemPrompt = messages[0].Content[0].Text;
             if (Calls == 1 && firstCall is not null)
             {
                 yield return new LlmTurn("", new AssistantChatMessage([firstCall]));

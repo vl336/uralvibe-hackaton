@@ -96,10 +96,11 @@ public sealed partial class TypicalAnalyticsTests
         }));
         Assert.True(result.NeedsClarification);
         Assert.Equal(["Приёмы", "Увольнения"], result.ClarificationOptions);
-        Assert.Null(YearRange.Resolve("Покажи приёмы", [new("За 2023-2025", "Готово")]));
-        Assert.Null(YearRange.Resolve("Лучше за 2024", [new("За 2023-2025", result.Answer, true)]));
-        Assert.Null(YearRange.Resolve("С 01.07.2023 по 31.12.2025", []));
-        Assert.Null(YearRange.Resolve("Сравни 2022–2023 и 2024–2025", []));
+        var today = new DateOnly(2026, 1, 13);
+        Assert.Null(AnalyticsPeriod.Resolve("Покажи приёмы", [new("За 2023-2025", "Готово")], today));
+        Assert.Null(AnalyticsPeriod.Resolve("Лучше за 2024", [new("За 2023-2025", result.Answer, true)], today));
+        Assert.Null(AnalyticsPeriod.Resolve("С 01.07.2023 по 31.12.2025", [], today));
+        Assert.Null(AnalyticsPeriod.Resolve("Сравни 2022–2023 и 2024–2025", [], today));
     }
 
     private static object Hires() => new
@@ -108,9 +109,9 @@ public sealed partial class TypicalAnalyticsTests
     };
 
     private static async Task<AiAgentResult> AskPeriodAsync(
-        string question, ToolChoice model, ConversationTurn[]? history = null)
+        string question, ToolChoice model, ConversationTurn[]? history = null, TimeProvider? clock = null)
     {
-        using var provider = Container(model);
+        using var provider = Container(model, clock: clock);
         using var scope = provider.CreateScope();
         return await scope.ServiceProvider.GetRequiredService<IAiAgent>().AskAsync(question, history ?? [], default);
     }

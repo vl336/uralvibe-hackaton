@@ -18,16 +18,16 @@ internal sealed class QueryAnalyticsTool(SqlQueryExecutor executor)
         ToolExecutionContext context,
         CancellationToken cancellationToken)
     {
-        if (context.Years is not null && metric_id == "headcount" && group_by is []
+        if (context.Period is { IsYearRange: true } && metric_id == "headcount" && group_by is []
             && start_date is null && end_date is null)
         {
             group_by = ["year"];
         }
 
-        if (context.Years is { } years && MetricSources.RequiresPeriod(metric_id, group_by))
+        if (context.Period is { } period && MetricSources.RequiresPeriod(metric_id, group_by))
         {
-            start_date ??= years.Start.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-            end_date ??= years.End.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            start_date ??= period.Start.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            end_date ??= period.End.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         }
 
         var plan = new AnalyticsPlan(metric_id, group_by, filters, start_date, end_date, top);

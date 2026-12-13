@@ -13,7 +13,8 @@ internal sealed class CachedAgentStream(
     AnswerCacheRepository cache,
     ConversationRepository conversations,
     ICurrentUserContext user,
-    IAnalyticsDataVersion dataVersion)
+    IAnalyticsDataVersion dataVersion,
+    TimeProvider clock)
 {
     public async IAsyncEnumerable<AgentStreamEvent> StreamAsync(
         Conversation conversation, AnalyticsRun run, string question, IReadOnlyList<ConversationTurn> history,
@@ -21,7 +22,7 @@ internal sealed class CachedAgentStream(
     {
         var key = cache.IsEnabled
             ? AnswerCacheKey.Create(conversation.OwnerId, conversation.AccessScope, user.Role,
-                dataVersion.Current, question,
+                dataVersion.Current, DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime), question,
                 await conversations.CacheContextAsync(conversation, question, history, cancellationToken))
             : null;
 

@@ -28,7 +28,7 @@ internal static class ToolConfigurator
         registry.Register("get_workforce",
             "Численность, доля категории, возраст, ССЧ, динамика и топ участков. Для доли фильтр PersonnelCategory задаёт числитель. Monthly — снимки по месяцам, YearEnds — на конец каждого года. На текущую дату start/end=null.", typical.Workforce);
         registry.Register("get_movements",
-            "Приёмы, увольнения, переводы, повышенные сотрудники или причины увольнений с долями за период.", typical.Movements);
+            "Итоги приёмов, увольнений, переводов, повышений или причины увольнений с долями за период.", typical.Movements);
         registry.Register("get_turnover",
             "Текучесть, добровольные увольнения и ССЧ за период. whole_company=true только если пользователь указал всю компанию.", typical.Turnover);
         registry.Register("get_compensation",
@@ -63,7 +63,7 @@ internal static class ToolConfigurator
             services.GetRequiredService<QueryAnalyticsTool>().ExecuteAsync);
         registry.Register(
             "request_clarification",
-            "Спросить только о недостающих условиях и предложить кнопки. Если указан диапазон лет, период уже известен.",
+            "Спросить только о недостающих условиях и предложить кнопки. Используй уже известный период.",
             RequestClarificationTool.Execute);
         registry.Register(
             "get_chart_instructions",

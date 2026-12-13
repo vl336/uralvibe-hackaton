@@ -7,7 +7,7 @@ internal sealed class ToolExecutionContext(AnalyticsAccess access, bool allowMet
     public AnalyticsAccess Access { get; } = access;
     public bool AllowMetricQueries { get; } = allowMetricQueries;
     public bool ChartInstructionsRequested { get; set; }
-    public YearRange? Years { get; init; }
+    public AnalyticsPeriod? Period { get; init; }
     public HashSet<string> SentRuleIds { get; } = new(StringComparer.Ordinal);
     public List<string> ExecutedSql { get; } = [];
 }
