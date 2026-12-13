@@ -8,6 +8,27 @@ namespace Api.Tests;
 public sealed partial class ChatsAndReportsEndToEndTests
 {
     [Fact]
+    public async Task DeleteSavedReport_OnlyOwnerCanDelete_AlsoRevokesLink()
+    {
+        using var owner = CreateAccessClient(userAId);
+        using var viewer = CreateAccessClient(userBId);
+        var result = await CompleteChartAsync(owner);
+        using var created = await owner.PostAsJsonAsync("/api/reports", new { resultId = result.GetProperty("resultId").GetString() });
+        var report = await created.Content.ReadFromJsonAsync<ReportResponse>();
+        Assert.NotNull(report);
+        var path = $"/api/reports/{report.Id}";
+        using var shared = await owner.PostAsync($"{path}/share-link", null);
+        var link = await shared.Content.ReadFromJsonAsync<ReportShareLinkDto>();
+        Assert.NotNull(link);
+        var url = $"{path}?shareToken={link.Token}";
+        Assert.Equal(HttpStatusCode.OK, (await viewer.GetAsync(url)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await viewer.DeleteAsync(path)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await owner.DeleteAsync(path)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await viewer.GetAsync(url)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await owner.DeleteAsync(path)).StatusCode);
+    }
+
+    [Fact]
     public async Task ShareLink_AllowsAuthorizedUserInSameScope_AndRevokesCleanly()
     {
         using var owner = CreateAccessClient(userAId);
@@ -60,6 +81,8 @@ public sealed partial class ChatsAndReportsEndToEndTests
 
         using var afterRevokeWithToken = await viewer.GetAsync($"{reportPath}?shareToken={Uri.EscapeDataString(createdLink.Token)}");
         Assert.Equal(HttpStatusCode.Forbidden, afterRevokeWithToken.StatusCode);
+        var revokedError = await afterRevokeWithToken.Content.ReadFromJsonAsync<Microsoft.AspNetCore.Mvc.ProblemDetails>();
+        Assert.Contains("отозвана", revokedError?.Detail);
 
         using var afterRevokeWithoutToken = await viewer.GetAsync(reportPath);
         Assert.Equal(HttpStatusCode.Forbidden, afterRevokeWithoutToken.StatusCode);

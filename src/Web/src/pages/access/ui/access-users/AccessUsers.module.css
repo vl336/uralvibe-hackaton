@@ -13,3 +13,14 @@
 .avatar { flex: 0 0 32px; display: grid; place-items: center; inline-size: 32px; block-size: 32px; border-radius: 50%; background: var(--surface-avatar); }
 .user small { display: block; font-size: 11px; }
 @media (max-width: 500px) { .filters { grid-template-columns: 1fr; } .avatar { display: none; } }
+
+.table tbody tr { cursor: pointer; }
+@media (max-width: 640px) {
+  .table thead { display: none; }
+  .table tbody, .table tr, .table td { display: block; inline-size: 100%; }
+  .table tbody td { padding: 5px 10px; overflow-wrap: normal; word-break: normal; }
+  .table td + td { border: none; }
+  .table td:nth-child(2)::before { content: 'Роль · '; }
+  .table td:nth-child(3)::before { content: 'Подразделения · '; }
+  .table small { overflow-wrap: anywhere; }
+}

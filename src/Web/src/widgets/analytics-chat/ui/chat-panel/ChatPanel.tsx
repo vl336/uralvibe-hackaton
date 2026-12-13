@@ -132,7 +132,7 @@ export function ChatPanel({
               <span className={styles.srOnly}>Вы</span>
             )}
             <div className={styles.messageBody}>
-              {message.role === 'assistant' ? (
+              {message.failed ? <p role="alert">{message.text}</p> : message.role === 'assistant' ? (
                 <MarkdownText content={message.text} compact />
               ) : (
                 <p className={styles.userText}>{message.text}</p>
@@ -171,7 +171,8 @@ export function ChatPanel({
             </div>
           </article>
         )}
-        {!isStreaming && hasSql && (
+        {!isStreaming && hasSql && lastMessage?.role === 'assistant'
+          && !lastMessage.failed && !lastMessage.needsClarification && Boolean(lastMessage.executedSql?.length) && (
           <div className={styles.updated}>
             <img alt="" src={check} />
             <span>SQL готов</span>

@@ -76,3 +76,13 @@
   .slot { grid-column: 1 / -1; }
   .slot[data-slot='single'] .card { inline-size: 100%; }
 }
+
+@container chart-grid (width >= 516px) {
+  .slot:is([data-slot='left'], [data-slot='right']) :is(.caption, .handle span) {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    block-size: 2lh;
+    overflow: hidden;
+  }
+}

@@ -1,5 +1,6 @@
 export {
   createReport,
+  deleteReport,
   createReportShareLink,
   getReport,
   getReportShareLink,

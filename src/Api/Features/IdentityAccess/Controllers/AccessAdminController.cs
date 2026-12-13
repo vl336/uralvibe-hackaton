@@ -25,6 +25,10 @@ public sealed class AccessAdminController(IMediator mediator) : ControllerBase
         return Ok(users.Select(ToResponse).ToArray());
     }
 
+    [HttpGet("organizations")]
+    public async Task<IActionResult> GetOrganizations(CancellationToken cancellationToken) =>
+        Ok(await mediator.Send(new GetOrganizationUnitsQuery(), cancellationToken));
+
     [HttpGet("roles")]
     [ProducesResponseType<AccessRolesResponse>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetRoles(CancellationToken cancellationToken)

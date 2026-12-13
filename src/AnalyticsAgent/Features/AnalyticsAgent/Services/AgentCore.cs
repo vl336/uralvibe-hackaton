@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using HrAssistant.Features.AnalyticsAgent.Configs;
 using HrAssistant.Features.AnalyticsAgent.Models;
+using HrAssistant.Features.AnalyticsAgent.Validation;
 using HrAssistant.Features.Common.Contracts;
 using HrAssistant.Features.Common.Exceptions;
 using HrAssistant.Features.Common.Telemetry;
@@ -54,6 +55,7 @@ internal sealed class AgentCore(
             throw new AgentException("Нет доступа к данным аналитики.", 403);
         }
 
+        AnalyticsPlanValidator.CheckQuestionAccess(access, question);
         using var trace = traces.StartAgent(question.Trim(), cancellationToken);
         var traceContext = trace?.Context ?? default;
 

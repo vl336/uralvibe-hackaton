@@ -28,7 +28,7 @@ export function HomePage() {
 
   return (
     <div className={`${styles.page} ${grain.grain}`}>
-      <SectionSidebar section="workspace" white={white} role={role} />
+      <SectionSidebar section="home" white={white} role={role} />
       <main className={styles.main}>
         <HomeHeader>
           <AccountControls />

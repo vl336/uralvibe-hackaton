@@ -1,3 +1,4 @@
+import { columnTitle } from '../../model/report-table';
 import { useEffect, useState } from 'react';
 import { Button } from '@/shared/ui/button/Button';
 import { Checkbox } from '@/shared/ui/checkbox/Checkbox';
@@ -62,7 +63,7 @@ export function ReportParameters({
         >
           <option value="">Без фильтра</option>
           {allColumns.map((column) => (
-            <option key={column} value={column}>{column}</option>
+            <option key={column} value={column}>{columnTitle(column)}</option>
           ))}
         </Select>
         <TextField
@@ -101,7 +102,7 @@ export function ReportParameters({
                   )
                 }
               >
-                {column}
+                {columnTitle(column)}
               </Checkbox>
             ))
           )}

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using HrAssistant.Features.AnalyticsAgent;
+using HrAssistant.Features.AnalyticsAgent.Validation;
 using HrAssistant.Features.Common.Contracts;
 using HrAssistant.Features.Common.Exceptions;
 using Microsoft.Extensions.Configuration;
@@ -214,6 +215,23 @@ public sealed class ProtectedQueryTests
         var agent = scope.ServiceProvider.GetRequiredService<IAiAgent>();
         var error = await Assert.ThrowsAsync<AgentException>(() => agent.AskAsync("Численность", [], CancellationToken.None));
         Assert.Equal(403, error.StatusCode);
+    }
+
+    [Fact]
+    public async Task RestrictedPayQuestionIsDeniedBeforeRequestingClarification()
+    {
+        var access = AnalyticsAccess.Company with
+        {
+            Grants = [new AnalyticsGrant("f_hc_month", ["hc"], ["headcount"])]
+        };
+        await using var container = CreateContainer(access);
+        await using var scope = container.CreateAsyncScope();
+        var agent = scope.ServiceProvider.GetRequiredService<IAiAgent>();
+        var error = await Assert.ThrowsAsync<AgentException>(() => agent.AskAsync(
+            "Покажи среднюю зарплату по отделам", [], CancellationToken.None));
+        Assert.Equal(403, error.StatusCode);
+        AnalyticsPlanValidator.CheckQuestionAccess(access, "Численность по грейдам без указания оклада");
+        AnalyticsPlanValidator.CheckQuestionAccess(AnalyticsAccess.Company, "Покажи оклады");
     }
 
     [Fact]

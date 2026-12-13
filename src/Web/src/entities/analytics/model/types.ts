@@ -83,6 +83,7 @@ export type ConversationHistory = z.infer<typeof conversationResponseSchema>;
 export type ChatMessage = {
   id: string;
   role: 'user' | 'assistant';
+  failed?: boolean;
   text: string;
   needsClarification?: boolean;
   clarificationOptions?: string[];

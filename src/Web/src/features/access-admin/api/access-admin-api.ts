@@ -22,6 +22,13 @@ const adminUserSchema = z.object({
   organizationScopes: z.array(organizationScopeSchema),
 });
 
+const organizationSchema = z.object({ id: z.number().int().positive(), name: z.string(), path: z.string() });
+export type Organization = z.infer<typeof organizationSchema>;
+
+export function getOrganizations(accessToken: string, signal?: AbortSignal): Promise<Organization[]> {
+  return requestJson('/api/admin/organizations', { accessToken, signal, schema: z.array(organizationSchema) });
+}
+
 const dataGrantSchema = z.object({
   sourceKey: z.string().min(1),
   allowedColumns: z.array(z.string()),

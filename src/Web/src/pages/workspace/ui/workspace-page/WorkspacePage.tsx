@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { useLocation } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import { getUserRoleLabel } from '@/entities/user';
 import { useAuth } from '@/features/auth';
+import { DeleteReportDialog } from '@/features/delete-report';
 import { ApiError } from '@/shared/api';
 import grain from '@/shared/styles/page-grain.module.css';
 import { Button } from '@/shared/ui/button/Button';
@@ -20,7 +21,10 @@ import { useChatWidth } from './use-chat-width';
 import { useWorkspaceTabs } from './use-workspace-tabs';
 
 export function WorkspacePage() {
-  const { user } = useAuth();
+  const { user, getAccessToken } = useAuth();
+  const navigate = useNavigate();
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [reportTitle, setReportTitle] = useState('');
   const workspace = useWorkspace();
   const tabs = useWorkspaceTabs(workspace.conversationId, workspace.view, workspace.setView, Boolean(workspace.dashboardId));
   const linked = Boolean(workspace.dashboardId && workspace.dashboardId !== 'new');
@@ -30,7 +34,6 @@ export function WorkspacePage() {
   const [parametersOverride, setParametersOverride] = useState<boolean | null>(null);
   const [shareUrl, setShareUrl] = useState('');
   const [isShareBusy, setIsShareBusy] = useState(false);
-  const [saveDialogKey, setSaveDialogKey] = useState(0);
   const saveDialog = useRef<HTMLDialogElement>(null);
   const shareDialog = useRef<HTMLDialogElement>(null);
   const chatOpenButton = useRef<HTMLButtonElement>(null);
@@ -61,7 +64,7 @@ export function WorkspacePage() {
 
   function openSave(shareWhenSaved: boolean) {
     shareAfterSave.current = shareWhenSaved;
-    setSaveDialogKey((key) => key + 1);
+    setReportTitle(workspace.title);
     saveDialog.current?.showModal();
   }
 
@@ -108,6 +111,16 @@ export function WorkspacePage() {
     requestAnimationFrame(() => chatOpenButton.current?.focus());
   }
 
+  if (workspace.loadError) return (
+    <main className={styles.loadError} role="alert">
+      <h1>Не удалось открыть отчёт</h1>
+      <p>{workspace.loadError}</p>
+      <Button size="compact" onClick={() => void navigate(workspace.white ? '/reports?theme=white' : '/reports')}>
+        К списку отчётов
+      </Button>
+    </main>
+  );
+
   return (
     <div className={`${styles.shell} ${grain.grain}`}>
       <SectionSidebar
@@ -137,6 +150,7 @@ export function WorkspacePage() {
               chatButtonRef={chatOpenButton}
               onSave={() => (workspace.saved ? void workspace.saveReport() : openSave(false))}
               onDiscard={workspace.discardChanges}
+              onDelete={() => setDeletingId(workspace.report?.id ?? null)}
               onRename={() => openSave(false)}
               onShare={() => (workspace.saved ? void shareCurrentReport() : openSave(true))}
               onExport={workspace.exportFile}
@@ -145,16 +159,17 @@ export function WorkspacePage() {
           <div className={styles.toolbar}>
             <ReportToolbar
               chartCount={workspace.charts.length}
-              parametersOpen={parametersOpen}
+              hasResult={hasResult}
+              parametersOpen={parametersVisible}
               view={tabs.tab}
               canRefresh={workspace.canRefresh}
               isRefreshing={workspace.isRefreshing}
-              onToggleParameters={() => setParametersOverride(!parametersOpen)}
+              onToggleParameters={() => setParametersOverride(!parametersVisible)}
               onView={tabs.select}
               onRefresh={() => void workspace.refreshCurrentReport()}
             />
           </div>
-          <div className={styles.parameters} hidden={tabs.active || !parametersOpen}>
+          <div className={styles.parameters} hidden={!parametersVisible}>
             <ReportParameters
               allColumns={workspace.allColumns}
               visibleColumns={workspace.visibleColumns}
@@ -245,8 +260,9 @@ export function WorkspacePage() {
           <TextField
             name="title"
             label="Название отчёта"
-            key={`${workspace.title}-${saveDialogKey}`}
-            defaultValue={workspace.title}
+            value={reportTitle}
+            onChange={(event) => setReportTitle(event.target.value)}
+            error={!reportTitle.trim() ? 'Введите название отчёта.' : undefined}
             required
             maxLength={120}
           />
@@ -254,7 +270,7 @@ export function WorkspacePage() {
             <Button variant="secondary" size="compact" onClick={() => saveDialog.current?.close()}>
               Отмена
             </Button>
-            <Button type="submit" size="compact" disabled={workspace.isSaving}>
+            <Button type="submit" size="compact" disabled={workspace.isSaving || !reportTitle.trim()}>
               {workspace.isSaving ? 'Сохранение…' : 'Сохранить'}
             </Button>
           </div>
@@ -300,6 +316,11 @@ export function WorkspacePage() {
           </div>
         </div>
       </dialog>
+      {workspace.report && deletingId === workspace.report.id && (
+        <DeleteReportDialog report={workspace.report} getAccessToken={getAccessToken}
+          onClose={() => setDeletingId(null)}
+          onDeleted={() => void navigate(workspace.white ? '/reports?theme=white' : '/reports', { replace: true })} />
+      )}
       <div className={styles.status} data-visible={Boolean(workspace.notice)}>
         <span role="status">{workspace.notice}</span>
         {workspace.notice && (

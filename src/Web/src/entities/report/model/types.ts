@@ -20,6 +20,7 @@ export const reportViewConfigSchema = z.object({
   sorting: z.array(reportSortRuleSchema),
   chartOrder: z.array(z.string()).nullish(),
   fullWidthChartIds: z.array(z.string()).nullish(),
+  combinedTable: z.boolean().nullish(),
   chartViews: z.record(z.string(), chartViewSchema).nullish(),
 });
 

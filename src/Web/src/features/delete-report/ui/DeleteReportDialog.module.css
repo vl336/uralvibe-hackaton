@@ -1,0 +1,14 @@
+.dialog {
+  inline-size: min(440px, calc(100vw - 24px));
+  padding: 20px;
+  border: 1px solid var(--border-card);
+  border-radius: 8px;
+  background: var(--surface-card);
+  color: var(--text-primary);
+}
+
+.dialog::backdrop { background: color-mix(in srgb, var(--text-primary) 38%, transparent); }
+.dialog form { display: grid; gap: 16px; }
+.dialog h2 { margin: 0; font: 400 22px/1.2 var(--font-heading); }
+.dialogActions { display: flex; justify-content: flex-end; gap: 10px; }
+.dialog h2 { overflow-wrap: anywhere; }

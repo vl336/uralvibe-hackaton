@@ -58,7 +58,7 @@ export function AccessPage() {
       ) : data ? (
         <div className={styles.layout}>
           <div className={styles.directory}>
-            <AccessUsers users={data.users} roles={data.roles} disabled={saving}
+            <AccessUsers users={data.users} roles={data.roles} organizations={data.organizations} disabled={saving}
               selectedId={selected?.id} onSelect={setSelectedId} />
             <AccessSection paper={rolesPaper}>
               <h2>Права по ролям</h2>
@@ -72,7 +72,7 @@ export function AccessPage() {
               ))}
             </AccessSection>
           </div>
-          {selected && <AccessEditor key={selected.id} user={selected} roles={data.roles} saving={saving} onSave={saveSelected} />}
+          {selected && <AccessEditor key={selected.id} user={selected} roles={data.roles} organizations={data.organizations} saving={saving} onSave={saveSelected} />}
         </div>
       ) : <p className={styles.status} role="status">Загружаем пользователей и роли…</p>}
     </AppSectionLayout>

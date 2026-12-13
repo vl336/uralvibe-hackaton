@@ -5,14 +5,14 @@ import type { saveDashboard } from '@/entities/dashboard';
 import type { Report, ReportFilterRule, ReportViewConfig } from '@/entities/report';
 import type { ExportFormat } from '@/features/export-result';
 import { ApiError } from '@/shared/api';
-import type { ChartRow, ChartView } from '@/shared/ui/charts';
+import type { ChartView } from '@/shared/ui/charts';
 import { useWorkspaceChat } from '@/widgets/analytics-chat';
 import {
   exportReportFile,
   isReportView,
   type ReportView,
 } from '../lib/export-report';
-import { inferColumns } from '../lib/report-sheets';
+import { reportTable, savedColumns } from './report-table';
 import { hasLayoutChanged, type ChartLayout } from './chart-layout';
 import { filterChart, filterRows, orderCharts, reportCharts } from './report-charts';
 import { useWorkspaceReport } from './use-workspace-report';
@@ -98,6 +98,7 @@ export function useWorkspace() {
   const [chartViewChanges, setChartViewChanges] = useState<Record<string, ChartView>>({});
   const [pendingPreview, setPendingPreview] = useState<PendingPreview | null>(null);
   const [parametersResetKey, setParametersResetKey] = useState(0);
+  const [loadError, setLoadError] = useState('');
   const [notice, setNotice] = useState('');
 
   const loadedConversationIdRef = useRef<string | null>(null);
@@ -107,7 +108,7 @@ export function useWorkspace() {
     setChartLayout(null);
     setChartViewChanges({});
     setPendingPreview(null);
-    setVisibleColumnsOverride(loaded.viewConfig?.visibleColumns ?? null);
+    setVisibleColumnsOverride(savedColumns(loaded));
     setFilterColumn(initialFilter.column);
     setFilterValue(initialFilter.value);
     setParametersResetKey((key) => key + 1);
@@ -169,6 +170,7 @@ export function useWorkspace() {
     loadedConversationIdRef.current = result.conversationId;
     setConversationId(result.conversationId);
 
+    if (result.needsClarification && reportState.report) return;
     const isSavedReportOpen = reportState.report?.status === 'saved';
     const canEditReport = reportState.report?.capabilities?.canEdit ?? true;
     if (isSavedReportOpen && reportState.report) {
@@ -278,6 +280,7 @@ export function useWorkspace() {
 
   useEffect(() => {
     const controller = new AbortController();
+    setLoadError('');
     const state = location.state as WorkspaceLocationState;
     const initialQuestion = state?.initialQuestion?.trim();
 
@@ -298,7 +301,7 @@ export function useWorkspace() {
       void loadHistory(urlConversationId, controller.signal);
     }
 
-    if (urlReportId && loadedReportIdRef.current !== urlReportId) {
+    if (urlReportId && (urlShareToken || loadedReportIdRef.current !== urlReportId)) {
       void loadReportById(urlReportId, controller.signal, urlShareToken)
         .then((loaded) => {
           if (!loaded || controller.signal.aborted) return;
@@ -316,7 +319,11 @@ export function useWorkspace() {
           }
         })
         .catch((err) => {
-          if (!controller.signal.aborted && err instanceof ApiError) setNotice(err.message);
+          if (controller.signal.aborted) return;
+          if (err instanceof ApiError && err.status === 404) setLoadError('Отчёт удалён или не существует.');
+          else if (err instanceof ApiError && err.status === 403 && urlShareToken) {
+            setLoadError(err.detail ?? 'Роль или область доступа не позволяет открыть отчёт по этой ссылке.');
+          } else setLoadError(err instanceof ApiError ? err.message : 'Не удалось получить данные отчёта.');
         });
     } else if (!urlReportId && loadedReportIdRef.current && !chat.isStreaming) {
       clearReport();
@@ -325,7 +332,7 @@ export function useWorkspace() {
 
     return () => controller.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [urlConversationId, urlReportId]);
+  }, [urlConversationId, urlReportId, urlShareToken]);
 
   const startNewChat = useCallback(() => {
     const nextId = crypto.randomUUID();
@@ -344,18 +351,10 @@ export function useWorkspace() {
 
   const activeReport = pendingPreview?.report ?? reportState.report;
 
-  const rawRows: ChartRow[] = useMemo(() => {
-    if (activeReport?.currentSnapshot?.rows) return activeReport.currentSnapshot.rows;
-    if (lastCompletedCharts[0]?.data.rows) return lastCompletedCharts[0].data.rows;
-    return [];
-  }, [activeReport, lastCompletedCharts]);
-
-  const allColumns: string[] = useMemo(() => {
-    if (activeReport?.currentSnapshot?.columns.length) {
-      return activeReport.currentSnapshot.columns;
-    }
-    return inferColumns(rawRows);
-  }, [activeReport, rawRows]);
+  const sourceCharts = useMemo(() => reportCharts(activeReport, lastCompletedCharts), [activeReport, lastCompletedCharts]);
+  const { rows: rawRows, columns: allColumns } = useMemo(
+    () => reportTable(activeReport, sourceCharts), [activeReport, sourceCharts],
+  );
 
   const visibleColumns: string[] = useMemo(() => {
     if (visibleColumnsOverride) {
@@ -366,7 +365,6 @@ export function useWorkspace() {
   }, [allColumns, visibleColumnsOverride]);
 
   const filteredRows = useMemo(() => filterRows(rawRows, filterColumn, filterValue), [rawRows, filterColumn, filterValue]);
-  const sourceCharts = useMemo(() => reportCharts(activeReport, lastCompletedCharts), [activeReport, lastCompletedCharts]);
   const savedCharts = useMemo(() => orderCharts(sourceCharts, activeReport?.viewConfig?.chartOrder),
     [sourceCharts, activeReport]);
   const filteredCharts = useMemo(() => savedCharts.map((chart) => filterChart(chart, filterColumn, filterValue)),
@@ -406,7 +404,7 @@ export function useWorkspace() {
     const savedView = resolveReportView(reportState.report);
     if (toPersistedViewMode(view) !== savedView) return true;
 
-    const savedCols = reportState.report.viewConfig?.visibleColumns ?? allColumns;
+    const savedCols = savedColumns(reportState.report) ?? allColumns;
     if (visibleColumns.length !== savedCols.length || visibleColumns.some((col, idx) => col !== savedCols[idx])) {
       return true;
     }
@@ -422,7 +420,7 @@ export function useWorkspace() {
     setChartLayout(null);
     setChartViewChanges({});
     setPendingPreview(null);
-    setVisibleColumnsOverride(base.viewConfig?.visibleColumns ?? null);
+    setVisibleColumnsOverride(savedColumns(base));
     setFilterColumn(baseFilter.column);
     setFilterValue(baseFilter.value);
     setView(resolveReportView(base));
@@ -444,6 +442,7 @@ export function useWorkspace() {
       dataSetId,
       defaultTab: persistedDefaultTab,
       visibleColumns,
+      combinedTable: sourceCharts.length > 1 || undefined,
       filters,
       sorting: activeReport?.viewConfig?.sorting ?? [],
       chartOrder: charts.length > 1 ? layout.chartOrder : activeReport?.viewConfig?.chartOrder,
@@ -478,6 +477,7 @@ export function useWorkspace() {
       ? null : params.get('dashboardId'),
     dashboardShare: params.get('shareToken'),
     ...chat,
+    loadError,
     loadingHistory: chat.loadingHistory || Boolean(urlReportId && !reportState.report && !notice),
     report: reportState.report,
     title,
@@ -509,7 +509,7 @@ export function useWorkspace() {
     executedSql,
     answerText,
     truncated:
-      activeReport?.currentSnapshot?.truncated ?? lastCompletedCharts[0]?.data.truncated ?? false,
+      Boolean(activeReport?.currentSnapshot?.truncated || sourceCharts.some((chart) => chart.data.truncated)),
     notice,
     setNotice,
     isSaving: reportState.isSaving,

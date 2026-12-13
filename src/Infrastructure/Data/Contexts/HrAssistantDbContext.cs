@@ -174,6 +174,7 @@ public sealed class HrAssistantDbContext(DbContextOptions<HrAssistantDbContext> 
             entity.Property(e => e.OwnerId).HasColumnName("owner_id");
             entity.Property(e => e.AccessScope).HasColumnName("access_scope");
             entity.Property(e => e.Title).HasMaxLength(120).HasColumnName("title");
+            entity.Property(e => e.IsArchived).HasColumnName("is_archived").HasDefaultValue(false);
             entity.Property(e => e.DeletedAt).HasColumnName("deleted_at");
             entity.Property(e => e.UpdatedAt).HasColumnName("updated_at");
             if (!isNpgsql)

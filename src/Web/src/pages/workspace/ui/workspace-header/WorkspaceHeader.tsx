@@ -20,6 +20,7 @@ type Props = {
   chatButtonRef: Ref<HTMLButtonElement>;
   onSave: () => void;
   onDiscard?: () => void;
+  onDelete: () => void;
   onRename?: () => void;
   onShare: () => void;
   onExport: (format: ExportFormat) => Promise<void>;
@@ -38,6 +39,7 @@ export function WorkspaceHeader({
   onSave,
   onDiscard,
   onRename,
+  onDelete,
   onShare,
   onExport,
 }: Props) {
@@ -91,6 +93,15 @@ export function WorkspaceHeader({
                     strokeLinecap="round"
                     strokeLinejoin="round"
                   />
+                </svg>
+              </button>
+            )}
+            {saved && canEdit && (
+              <button type="button" className={styles.rename} aria-label="Удалить отчёт" title="Удалить отчёт"
+                disabled={isSaving} onClick={onDelete}>
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"
+                  strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M2 4h12M6 4V2h4v2M4 4l.7 10h6.6L12 4M7 7v4M9 7v4" />
                 </svg>
               </button>
             )}

@@ -3,8 +3,8 @@ namespace HrAssistant.Features.Reports.Exceptions;
 public sealed class ReportNotFoundException(string reportId)
     : Exception($"Отчёт {reportId} не найден.");
 
-public sealed class ReportAccessDeniedException(string reportId)
-    : Exception($"Доступ к отчёту {reportId} запрещён.");
+public sealed class ReportAccessDeniedException(string reportId, string? message = null)
+    : Exception(message ?? $"Доступ к отчёту {reportId} запрещён.");
 
 public sealed class ReportConcurrencyException(string reportId)
     : Exception($"Отчёт {reportId} был изменён другим запросом. Обновите данные и повторите попытку.");

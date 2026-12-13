@@ -22,7 +22,7 @@ export function ChartResizeHandle({ slot, title, onResize }: Props) {
   function shouldResize(event: PointerEvent<HTMLButtonElement>) {
     if (start.current === null || !event.currentTarget.hasPointerCapture(event.pointerId)) return false;
     const delta = event.clientX - start.current;
-    return slot === 'wide' || slot === 'right' ? delta < -32 : delta > 32;
+    return slot === 'wide' ? delta < -32 : Math.abs(delta) > 32;
   }
 
   function reset() {

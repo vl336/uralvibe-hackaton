@@ -14,7 +14,7 @@ import toggleWhite from '../../assets/toggle-white.svg';
 import styles from './SectionSidebar.module.css';
 
 const items = [
-  { section: 'workspace', title: 'Главная', icon: home, pathname: '/' },
+  { section: 'home', title: 'Главная', icon: home, pathname: '/' },
   { section: 'dialogs', title: 'Диалоги', icon: message, pathname: '/dialogs' },
   { section: 'reports', title: 'Отчёты', icon: report, pathname: '/reports' },
   { section: 'access', title: 'Роли и доступы', icon: lock, pathname: '/access' },
@@ -24,7 +24,7 @@ const items = [
 const collapsedKey = 'metron.sidebar-collapsed';
 
 type Props = {
-  section: (typeof items)[number]['section'] | 'usage';
+  section: (typeof items)[number]['section'] | 'usage' | 'workspace';
   white: boolean;
   role: string;
 };

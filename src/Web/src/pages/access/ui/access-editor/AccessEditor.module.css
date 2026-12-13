@@ -10,3 +10,5 @@
 .scopeRow { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 5px 8px; margin-block-end: 12px; }
 .children { grid-column: 1 / -1; grid-row: 2; }
 .actions { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-self: end; border-block-start: 1px solid var(--border-default); padding-block-start: 16px; margin-block-start: auto; }
+
+.scopeRow > :first-child { grid-column: 1 / -1; }

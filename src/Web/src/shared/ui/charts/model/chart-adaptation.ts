@@ -166,11 +166,13 @@ export function computeNumericDomain(
 ): [number | 'auto', number | 'auto'] {
   let min = Infinity;
   let max = -Infinity;
+  let integer = true;
 
   for (const row of data) {
     for (const s of series) {
       const val = row[s.dataKey];
       if (typeof val === 'number' && Number.isFinite(val)) {
+        if (!Number.isInteger(val)) integer = false;
         if (val < min) min = val;
         if (val > max) max = val;
       }
@@ -181,6 +183,10 @@ export function computeNumericDomain(
     return [0, 1];
   }
 
+  const padded = (lower: number, upper: number): [number, number] => integer
+    ? [Math.floor(lower), Math.ceil(upper)]
+    : [lower, upper];
+
   if (chartType === 'bar') {
     if (min >= 0) {
       return [0, 'auto'];
@@ -190,7 +196,7 @@ export function computeNumericDomain(
     }
     const span = max - min;
     const pad = span * 0.08;
-    return [min - pad, max + pad];
+    return padded(min - pad, max + pad);
   }
 
   if (min === max) {
@@ -199,14 +205,14 @@ export function computeNumericDomain(
     }
     const pad = Math.max(Math.abs(min) * 0.05, 1e-4);
     const lower = min > 0 ? Math.max(0, min - pad) : min - pad;
-    return [lower, max + pad];
+    return padded(lower, max + pad);
   }
 
   const span = max - min;
   const pad = span * 0.1;
   const lower = min >= 0 ? Math.max(0, min - pad) : min - pad;
   const upper = max <= 0 ? Math.min(0, max + pad) : max + pad;
-  return [lower, upper];
+  return padded(lower, upper);
 }
 
 export type DonutSlice = {

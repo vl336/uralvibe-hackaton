@@ -10,6 +10,7 @@ internal sealed class UsageRepository(HrAssistantDbContext db)
         (from conversation in db.Conversations.AsNoTracking()
          where conversation.OwnerId == ownerId
          join run in db.AnalyticsRuns on conversation.Id equals run.ConversationId
+         where run.Status == "completed"
          select new PersonalUsageSample(run.StartedAt, (long)(run.InputTokens ?? 0) + (run.OutputTokens ?? 0)))
         .AsAsyncEnumerable();
 

@@ -54,3 +54,5 @@
 .dash { inline-size: 40px; margin-inline-end: 0; text-align: center; }
 .footer small { display: inline-flex; gap: 6px; align-items: center; color: var(--text-secondary); font-size: 12px; font-weight: 400; }
 .table button { padding: 0; border: 0; color: inherit; background: none; font: inherit; white-space: nowrap; cursor: pointer; }
+
+.table td[data-date='true'] { white-space: nowrap; }

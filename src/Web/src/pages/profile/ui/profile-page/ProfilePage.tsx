@@ -55,7 +55,7 @@ export function ProfilePage() {
           onSignOut={signOut}
           onPasswordChanged={() => setNotice('Пароль успешно изменён.')}
         />
-        <ProfileActivity key={user.id} />
+        <ProfileActivity key={`activity-${user.id}`} />
       </div>
     </AppSectionLayout>
   );

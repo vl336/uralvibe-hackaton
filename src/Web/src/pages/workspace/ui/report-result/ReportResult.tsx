@@ -62,6 +62,7 @@ export function ReportResult({
         <div className={styles.inner}>
           {charts[0] ? (
             <ChartRenderer
+              disableAnimation
               key={charts[0].id}
               spec={charts[0].chartSpec}
               rows={charts[0].data.rows}

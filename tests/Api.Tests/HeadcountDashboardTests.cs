@@ -11,6 +11,16 @@ namespace Api.Tests;
 public sealed partial class ChatsAndReportsEndToEndTests
 {
     [Fact]
+    public async Task HeadcountDashboard_ManagerGetsOnlyDataFromAssignedDivision()
+    {
+        using var client = CreateAccessClient(userAId);
+        await AssignManagerScopeAsync(userAId, 101);
+        var board = await client.GetFromJsonAsync<HeadcountDashboardResponse>("/api/analytics-agent/headcount");
+        Assert.NotNull(board);
+        Assert.Equal(3215, board.Months[^1].Count);
+    }
+
+    [Fact]
     public async Task HeadcountDashboard_ReturnsSixSnapshotsWithinTheCurrentScope()
     {
         const string url = "/api/analytics-agent/headcount";

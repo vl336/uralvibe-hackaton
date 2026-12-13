@@ -35,7 +35,7 @@ export function ReportChartCard({ chart, chartView, onChartViewChange, slot, onR
         <circle cx="5" cy="10" r="1.6" /><circle cx="11" cy="10" r="1.6" />
         <circle cx="5" cy="16" r="1.6" /><circle cx="11" cy="16" r="1.6" />
       </svg>
-      {chart.chartSpec.title}
+      <span title={chart.chartSpec.title}>{chart.chartSpec.title}</span>
     </button>
   );
 
@@ -43,9 +43,10 @@ export function ReportChartCard({ chart, chartView, onChartViewChange, slot, onR
     <div ref={setNodeRef} className={styles.slot} data-slot={slot} data-drop={placement}>
       <article className={styles.card} data-dragging={isDragging} aria-label={chart.chartSpec.title}>
         <ChartRenderer
+          disableAnimation
           spec={chart.chartSpec}
           rows={chart.data.rows}
-          titleContent={title}
+          titleContent={title || <span className={styles.caption} title={chart.chartSpec.title}>{chart.chartSpec.title}</span>}
           truncated={chart.data.truncated}
           numericCategoryOrder={isGradeCategory(chart.chartSpec.categoryKey)}
           chartView={chartView}

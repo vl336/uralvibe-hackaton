@@ -47,12 +47,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const clearSession = useCallback(() => {
+  const clearSession = useCallback((explicit = false) => {
     sessionEpochRef.current += 1;
     clearRefreshTimer();
     tokenRef.current = null;
     setUser(null);
-    updateStatus('unauthenticated');
+    updateStatus(explicit ? 'signed-out' : 'unauthenticated');
   }, [clearRefreshTimer, updateStatus]);
 
   const scheduleRefresh = useCallback(
@@ -140,7 +140,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return current.value;
     }
 
-    if (statusRef.current === 'unauthenticated' && !current) {
+    if ((statusRef.current === 'unauthenticated' || statusRef.current === 'signed-out') && !current) {
       return null;
     }
 
@@ -231,7 +231,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const logout = useCallback(async () => {
-    clearSession();
+    clearSession(true);
     try {
       await logoutRequest();
     } catch {
