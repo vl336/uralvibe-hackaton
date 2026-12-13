@@ -618,6 +618,7 @@ public sealed partial class ChatsAndReportsEndToEndTests : IAsyncLifetime
         public bool Fail { get; set; }
         public IReadOnlyList<ConversationTurn> LastHistory { get; private set; } = [];
         public string? RefreshPlan { get; set; }
+        public bool IncludeAdditionalCharts { get; set; }
         public string SuggestedReportTitle { get; set; } = "Численность ТМК за 2025 год";
 
         public Task<AiAgentResult> AskAsync(string question, IReadOnlyList<ConversationTurn> history, CancellationToken cancellationToken) =>
@@ -650,7 +651,7 @@ public sealed partial class ChatsAndReportsEndToEndTests : IAsyncLifetime
                 yield break;
             }
 
-            var ds1 = new QueryDataSet(
+            var ds1 = IncludeAdditionalCharts ? DepartmentDataSet(42) : new QueryDataSet(
                 "Результат 1",
                 ["cnt"],
                 [new Dictionary<string, JsonElement> { ["cnt"] = JsonDocument.Parse("1").RootElement }],
@@ -698,7 +699,7 @@ public sealed partial class ChatsAndReportsEndToEndTests : IAsyncLifetime
                 """;
 
             yield return new AgentStreamCompleted(new AiAgentResult(
-                answer,
+                IncludeAdditionalCharts ? answer + "\n\n" + AdditionalCharts : answer,
                 NeedsClarification: false,
                 Model: "fake-model",
                 DataSets: [ds1, ds2])
@@ -713,14 +714,20 @@ public sealed partial class ChatsAndReportsEndToEndTests : IAsyncLifetime
     {
         public int CallCount { get; private set; }
         public bool ReturnIncompatibleData { get; set; }
+        public bool ReturnIncompatibleDepartments { get; set; }
 
         public Task<QueryDataSet> ExecuteAsync(string sourceId, string sql, CancellationToken cancellationToken)
         {
             CallCount++;
-            if (ReturnIncompatibleData)
+            if (ReturnIncompatibleData || (sql == DepartmentPlan && ReturnIncompatibleDepartments))
             {
                 return Task.FromResult(new QueryDataSet("Несовместимый набор", ["month"], [], false,
                     "ds_invalid", sourceId, sql, new HashSet<string>()));
+            }
+
+            if (sql == DepartmentPlan)
+            {
+                return Task.FromResult(DepartmentDataSet(48) with { DataSetId = "ds_refreshed" });
             }
 
             return Task.FromResult(new QueryDataSet(

@@ -59,7 +59,7 @@ internal sealed class AnalyticsResultService(
         if (!result.NeedsClarification && primaryDataSet is not null)
         {
             reportId = await reportDraftCreator.CreateDraftAsync(conversation.Id, run.Id, saved.OwnerId, saved.Id,
-                formatted.Answer, saved.SuggestedReportTitle, primaryChart?.ChartSpec, primaryDataSet,
+                formatted.Answer, saved.SuggestedReportTitle, charts, primaryDataSet,
                 cancellationToken);
         }
 

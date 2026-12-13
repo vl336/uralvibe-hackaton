@@ -22,5 +22,3 @@ internal sealed record CompletedResponse(
     string? TypicalQuestionId = null,
     bool CacheHit = false,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? ClarificationOptions = null);
-
-internal sealed record ChartResponse(string Id, ChartSpec ChartSpec, ChartData Data);

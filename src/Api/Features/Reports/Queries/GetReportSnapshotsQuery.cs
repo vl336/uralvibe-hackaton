@@ -17,7 +17,7 @@ internal sealed class GetReportSnapshotsHandler(
         GetReportSnapshotsQuery request,
         CancellationToken cancellationToken)
     {
-        var report = await reports.FindAsync(request.ReportId, cancellationToken)
+        var report = await reports.FindWithHistoryAsync(request.ReportId, cancellationToken)
             ?? throw new ReportNotFoundException(request.ReportId);
 
         var evaluation = await accessPolicy.EnsureCanReadAsync(report, cancellationToken);

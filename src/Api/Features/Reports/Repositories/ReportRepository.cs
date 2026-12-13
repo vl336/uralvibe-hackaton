@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Text.Json;
 using HrAssistant.Api.Features.Common.Contracts;
 using HrAssistant.Api.Features.Common.Helpers;
 using HrAssistant.Api.Features.Common.Interfaces;
@@ -6,7 +7,9 @@ using HrAssistant.Data.Contexts;
 using HrAssistant.Data.Entities;
 using HrAssistant.Features.Common.Contracts;
 using HrAssistant.Features.Reports.Exceptions;
+using HrAssistant.Features.Reports.Models;
 using HrAssistant.Features.Reports.Services;
+using HrAssistant.Features.Reports.Validation;
 using Microsoft.EntityFrameworkCore;
 
 namespace HrAssistant.Features.Reports.Repositories;
@@ -44,13 +47,19 @@ internal sealed class ReportRepository(
     public Task<Report?> FindAsync(string reportId, CancellationToken cancellationToken) =>
         ReportsWithPanels.AsNoTracking()
             .Include(report => report.AccessGrants)
+            .Include(report => report.Snapshots.OrderByDescending(snapshot => snapshot.SnapshotNo).Take(1))
+            .SingleOrDefaultAsync(report => report.Id == reportId, cancellationToken);
+
+    public Task<Report?> FindWithHistoryAsync(string reportId, CancellationToken cancellationToken) =>
+        db.Reports.AsNoTracking()
+            .Include(report => report.AccessGrants)
             .Include(report => report.Snapshots)
             .SingleOrDefaultAsync(report => report.Id == reportId, cancellationToken);
 
     public Task<Report?> FindForUpdateAsync(string reportId, CancellationToken cancellationToken) =>
         ReportsWithPanels
             .Include(report => report.AccessGrants)
-            .Include(report => report.Snapshots)
+            .Include(report => report.Snapshots.OrderByDescending(snapshot => snapshot.SnapshotNo).Take(1))
             .Include(report => report.Template)
             .SingleOrDefaultAsync(report => report.Id == reportId, cancellationToken);
 
@@ -162,6 +171,10 @@ internal sealed class ReportRepository(
             await transaction.CommitAsync(cancellationToken);
             return snapshot;
         }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new ReportConcurrencyException(reportId);
+        }
         finally
         {
             gate.Release();
@@ -173,14 +186,15 @@ internal sealed class ReportRepository(
         string? resultId,
         string? title,
         string? viewMode,
-        string? viewConfigJson,
+        ReportViewConfig? viewConfig,
         DateTimeOffset updatedAt,
         CancellationToken cancellationToken)
     {
         var trimmedResultId = resultId?.Trim();
         if (string.IsNullOrWhiteSpace(trimmedResultId) || string.Equals(report.ResultId, trimmedResultId, StringComparison.Ordinal))
         {
-            ApplyReportOverrides(report, title, viewMode, viewConfigJson);
+            ChartLayoutValidator.Validate(viewConfig, report.Snapshots.MaxBy(snapshot => snapshot.SnapshotNo));
+            ApplyReportOverrides(report, title, viewMode, viewConfig);
             await SaveAsync(report, updatedAt, cancellationToken);
             return;
         }
@@ -206,6 +220,7 @@ internal sealed class ReportRepository(
             var latestSourceSnapshot = sourceReport.Snapshots
                 .OrderByDescending(snapshot => snapshot.SnapshotNo)
                 .First();
+            ChartLayoutValidator.Validate(viewConfig, latestSourceSnapshot);
 
             // Сначала удаляем авто-черновик и сбрасываем в БД, чтобы освободить уникальный индекс ux_reports_result_id.
             db.Reports.Remove(sourceReport);
@@ -267,6 +282,7 @@ internal sealed class ReportRepository(
                 SnapshotNo = maxSnapshotNo + 1,
                 ColumnsJson = latestSourceSnapshot.ColumnsJson,
                 RowsJson = latestSourceSnapshot.RowsJson,
+                ChartsJson = latestSourceSnapshot.ChartsJson,
                 Truncated = latestSourceSnapshot.Truncated,
                 Sql = latestSourceSnapshot.Sql,
                 CreatedAt = updatedAt
@@ -274,7 +290,7 @@ internal sealed class ReportRepository(
             db.ReportSnapshots.Add(newSnapshot);
             report.Snapshots.Add(newSnapshot);
 
-            ApplyReportOverrides(report, title, viewMode, viewConfigJson);
+            ApplyReportOverrides(report, title, viewMode, viewConfig);
             await SaveAsync(report, updatedAt, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
         }
@@ -284,7 +300,7 @@ internal sealed class ReportRepository(
         }
     }
 
-    private static void ApplyReportOverrides(Report report, string? title, string? viewMode, string? viewConfigJson)
+    private static void ApplyReportOverrides(Report report, string? title, string? viewMode, ReportViewConfig? viewConfig)
     {
         if (title is not null)
         {
@@ -296,9 +312,9 @@ internal sealed class ReportRepository(
             report.ViewMode = viewMode;
         }
 
-        if (viewConfigJson is not null)
+        if (viewConfig is not null)
         {
-            report.ViewConfig = viewConfigJson;
+            report.ViewConfig = JsonSerializer.Serialize(viewConfig, JsonSerializerOptions.Web);
         }
     }
 

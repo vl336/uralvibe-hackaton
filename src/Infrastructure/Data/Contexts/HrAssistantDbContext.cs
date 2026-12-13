@@ -328,10 +328,12 @@ public sealed class HrAssistantDbContext(DbContextOptions<HrAssistantDbContext> 
                 .HasComputedColumnSql(isNpgsql ? "jsonb_array_length(rows)" : "json_array_length(rows)", stored: true);
             var colsProp = entity.Property(e => e.ColumnsJson).HasColumnName("columns").IsRequired();
             var rowsProp = entity.Property(e => e.RowsJson).HasColumnName("rows").IsRequired();
+            var chartsProp = entity.Property(e => e.ChartsJson).HasColumnName("charts");
             if (isNpgsql)
             {
                 colsProp.HasColumnType("jsonb");
                 rowsProp.HasColumnType("jsonb");
+                chartsProp.HasColumnType("jsonb");
             }
             entity.Property(e => e.Truncated).HasColumnName("truncated");
             entity.Property(e => e.Sql).HasColumnName("sql").IsRequired();
