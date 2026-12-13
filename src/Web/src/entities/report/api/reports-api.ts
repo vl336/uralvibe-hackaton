@@ -34,25 +34,14 @@ export async function listReports(
   });
 }
 
-export async function addReportFavorite(
+export async function setReportFavorite(
   reportId: string,
+  favorite: boolean,
   accessToken: string,
   signal?: AbortSignal,
 ): Promise<void> {
   return requestVoid(`/api/reports/${encodeURIComponent(reportId)}/favorite`, {
-    method: 'PUT',
-    accessToken,
-    signal,
-  });
-}
-
-export async function removeReportFavorite(
-  reportId: string,
-  accessToken: string,
-  signal?: AbortSignal,
-): Promise<void> {
-  return requestVoid(`/api/reports/${encodeURIComponent(reportId)}/favorite`, {
-    method: 'DELETE',
+    method: favorite ? 'PUT' : 'DELETE',
     accessToken,
     signal,
   });

@@ -37,7 +37,7 @@ export function ChatComposer({ white, disabled = false, isStreaming, onSend, onC
       ? 'Загрузка диалога…'
       : dictation.transcribing
         ? 'Распознавание речи…'
-        : 'Задайте или уточните запрос…';
+        : 'Задайте вопрос…';
 
   return (
     <form className={styles.form} onSubmit={(event) => {
@@ -69,6 +69,7 @@ export function ChatComposer({ white, disabled = false, isStreaming, onSend, onC
         <IconButton
           type={isStreaming ? 'button' : 'submit'}
           icon="send"
+          className={styles.send}
           iconContent={isStreaming
             ? <span className={styles.stopMark} aria-hidden="true" />
             : <img alt="" src={white ? sendWhite : sendPaper} />}

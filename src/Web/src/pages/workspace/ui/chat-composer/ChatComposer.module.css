@@ -4,21 +4,22 @@
   align-items: center;
   flex: none;
   gap: 8px;
-  padding: 10px;
-  border: 1px solid var(--border-card);
-  border-radius: 8px;
+  padding: 8px 8px 8px 12px;
+  border: 1px solid var(--border-default);
+  border-radius: 10px;
   background: var(--surface-card);
+  transition: border-color 140ms ease, box-shadow 140ms ease;
 }
 
 .form:has(textarea:focus-visible) {
-  outline: 2px solid var(--accent-primary);
-  outline-offset: 2px;
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-primary) 14%, transparent);
 }
 
 .form textarea {
   inline-size: 100%;
   min-inline-size: 0;
-  min-block-size: 18px;
+  min-block-size: 20px;
   max-block-size: 110px;
   padding: 0;
   field-sizing: content;
@@ -26,7 +27,7 @@
   background: none;
   border: 0;
   color: var(--text-primary);
-  font: inherit;
+  font: 400 14px/1.4 var(--font-ui);
 }
 
 .form textarea:focus-visible { outline: none; }
@@ -34,12 +35,30 @@
 
 .actions {
   display: flex;
+  flex: none;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
 }
 
-.actions .voice { inline-size: 44px; block-size: 40px; padding: 0; border-radius: 5px; }
-.actions .voice[aria-pressed='true'] { background: var(--surface-selected); }
-.actions [aria-disabled='true'] { cursor: default; }
-.stopMark { inline-size: 13px; block-size: 13px; border-radius: 2px; background: var(--accent-on-primary); }
-.error { grid-column: 1 / -1; font-size: 12px; overflow-wrap: anywhere; }
+.actions .voice {
+  inline-size: 36px;
+  block-size: 36px;
+  padding: 0;
+  border-radius: 8px;
+}
+
+.actions .send[data-icon='send'][data-compact] {
+  inline-size: 36px;
+  block-size: 36px;
+  border-radius: 8px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .form {
+    transition: none;
+  }
+}
+
+.actions [aria-disabled='true'] { cursor: default; opacity: 0.55; }
+.stopMark { inline-size: 11px; block-size: 11px; border-radius: 2px; background: var(--accent-on-primary); }
+.error { grid-column: 1 / -1; color: var(--accent-primary); font-size: 12px; overflow-wrap: anywhere; }

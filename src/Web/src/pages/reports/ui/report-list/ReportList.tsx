@@ -9,16 +9,20 @@ import styles from './ReportList.module.css';
 type Props = {
   scope: ReportScope;
   reports: readonly ReportSummary[];
+  filtered: boolean;
+  pendingIds: ReadonlySet<string>;
   isLoading: boolean;
   error: string | null;
   onRetry: () => void;
-  onToggleFavorite: (id: string) => void;
+  onToggleFavorite: (report: ReportSummary) => void;
   onOpen: (report: ReportSummary) => void;
 };
 
 export function ReportList({
   scope,
   reports,
+  filtered,
+  pendingIds,
   isLoading,
   error,
   onRetry,
@@ -26,7 +30,7 @@ export function ReportList({
   onOpen,
 }: Props) {
   return (
-    <div className={styles.surface}>
+    <div className={styles.surface} aria-busy={isLoading}>
       <img className={styles.paper} src={scope === 'owned' ? ownedPaper : sharedPaper} alt="" />
       {error ? (
         <div className={styles.empty} role="alert">
@@ -38,7 +42,7 @@ export function ReportList({
       ) : isLoading && reports.length === 0 ? (
         <p className={styles.empty}>Загрузка отчётов…</p>
       ) : reports.length ? (
-        <div className={styles.scroll} role="region" aria-label="Список отчётов" tabIndex={0}>
+        <div className={styles.scroll} role="region" aria-label="Список отчётов">
           <table className={styles.table}>
             <colgroup><col /><col /><col /><col /><col /></colgroup>
             <thead>
@@ -55,13 +59,16 @@ export function ReportList({
                 <ReportRow
                   key={report.id}
                   report={report}
-                  onToggleFavorite={() => onToggleFavorite(report.id)}
+                  pending={isLoading || pendingIds.has(report.id)}
+                  onToggleFavorite={() => onToggleFavorite(report)}
                   onOpen={() => onOpen(report)}
                 />
               ))}
             </tbody>
           </table>
         </div>
+      ) : scope === 'favorites' && !filtered ? (
+        <p className={styles.empty}>В избранном пока нет отчётов. Нажмите на звезду рядом с названием отчёта, чтобы добавить его сюда.</p>
       ) : <p className={styles.empty}>По заданным условиям отчёты не найдены.</p>}
     </div>
   );

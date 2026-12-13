@@ -149,7 +149,7 @@ internal sealed class ConversationRepository(
             var previous = await db.ConversationEntries
                 .Where(entry => entry.ConversationId == conversation.Id && entry.Position <= end)
                 .OrderByDescending(entry => entry.Position).Take(HistoryLimit)
-                .Select(entry => new ConversationTurn(entry.Question, entry.Answer))
+                .Select(entry => new ConversationTurn(entry.Question, entry.Answer, entry.NeedsClarification))
                 .ToListAsync(token);
             previous.Reverse();
             history = previous;

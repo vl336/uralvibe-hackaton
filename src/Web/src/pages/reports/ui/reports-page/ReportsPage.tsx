@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import type { ReportSummary } from '@/entities/report';
+import { getUserRoleLabel } from '@/entities/user';
+import { useAuth } from '@/features/auth';
 import { Button } from '@/shared/ui/button/Button';
 import { SegmentedControl } from '@/shared/ui/segmented-control/SegmentedControl';
 import { AppSectionLayout } from '@/widgets/app-section-layout';
-import { defaultFilters, formatReportCount, type ReportScope } from '../../model/report-history';
+import { defaultFilters, filtersForScope, formatReportCount, hasReportFilters, type ReportScope } from '../../model/report-history';
 import { useReportsCatalog } from '../../model/use-reports-catalog';
 import { ReportFilters } from '../report-filters/ReportFilters';
 import { ReportList } from '../report-list/ReportList';
@@ -13,36 +15,31 @@ import styles from './ReportsPage.module.css';
 const scopes = [
   { value: 'owned', label: 'Мои отчёты' },
   { value: 'shared', label: 'Доступные мне' },
+  { value: 'favorites', label: 'Избранное' },
 ] as const;
 
 export function ReportsPage() {
+  const { user } = useAuth();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
-  const [filters, setFilters] = useState(defaultFilters);
+  const [selectedFilters, setFilters] = useState(defaultFilters);
   const [notice, setNotice] = useState('');
-  const scope = params.get('scope') === 'shared' ? 'shared' : 'owned';
+  const scope = scopes.find((item) => item.value === params.get('scope'))?.value ?? 'owned';
+  const filters = filtersForScope(selectedFilters, scope);
   const white = params.get('theme') === 'white';
   const search = white ? '?theme=white' : '';
-  const { items, total, authors, isLoading, error, reload, toggleFavorite } = useReportsCatalog(
-    scope,
-    filters,
-    setNotice,
-  );
-
-  useEffect(() => {
-    if (scope === 'owned' && filters.author) {
-      setFilters((current) => (current.author ? { ...current, author: '' } : current));
-    }
-  }, [scope, filters.author]);
+  const {
+    items, total, authors, isLoading, error, reload, toggleFavorite, pendingIds, offset, previousPage, nextPage,
+  } = useReportsCatalog(scope, filters, setNotice);
+  const paginated = total > items.length;
+  const count = formatReportCount(total, ['отчёт', 'отчёта', 'отчётов']);
 
   function changeScope(nextScope: ReportScope) {
-    if (nextScope === 'owned' && filters.author) {
-      setFilters((current) => ({ ...current, author: '' }));
-    }
+    setFilters(filtersForScope(filters, nextScope));
     setParams((current) => {
       const next = new URLSearchParams(current);
-      if (nextScope === 'shared') next.set('scope', 'shared');
-      else next.delete('scope');
+      if (nextScope === 'owned') next.delete('scope');
+      else next.set('scope', nextScope);
       return next;
     });
   }
@@ -62,7 +59,7 @@ export function ReportsPage() {
       section="reports"
       breadcrumb="Отчёты"
       white={white}
-      role="HR-аналитик"
+      role={user ? getUserRoleLabel(user.role) : ''}
       notice={notice}
       onDismissNotice={() => setNotice('')}
       onNotifications={() => setNotice('Уведомления пока не подключены.')}
@@ -87,21 +84,26 @@ export function ReportsPage() {
         <ReportList
           scope={scope}
           reports={items}
+          filtered={hasReportFilters(filters)}
+          pendingIds={pendingIds}
           isLoading={isLoading}
           error={error}
           onRetry={reload}
-          onToggleFavorite={(id) => void toggleFavorite(id)}
+          onToggleFavorite={(report) => void toggleFavorite(report)}
           onOpen={openReport}
         />
-        <p className={styles.count} role="status">
-          {error
-            ? 'Не удалось загрузить отчёты'
-            : isLoading
-              ? 'Загрузка отчётов…'
-              : total > items.length
-                ? `Показано ${items.length} из ${formatReportCount(total, ['отчёт', 'отчёта', 'отчётов'])}`
-                : formatReportCount(total, ['отчёт', 'отчёта', 'отчётов'])}
-        </p>
+        <div className={styles.footer}>
+          <p className={styles.count} role="status">
+            {error ? 'Не удалось загрузить отчёты' : isLoading ? 'Загрузка отчётов…'
+              : paginated ? `${offset + 1}–${offset + items.length} из ${count}` : count}
+          </p>
+          {paginated && !error && (
+            <nav className={styles.pagination} aria-label="Страницы каталога">
+              <Button size="compact" variant="secondary" disabled={isLoading || offset === 0} onClick={previousPage}>Назад</Button>
+              <Button size="compact" variant="secondary" disabled={isLoading || offset + items.length >= total} onClick={nextPage}>Далее</Button>
+            </nav>
+          )}
+        </div>
       </div>
     </AppSectionLayout>
   );

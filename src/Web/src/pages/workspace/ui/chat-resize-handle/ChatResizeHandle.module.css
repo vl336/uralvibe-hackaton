@@ -1,0 +1,40 @@
+.handle {
+  position: absolute;
+  z-index: 1;
+  inset-block: 0;
+  inset-inline-start: calc(-1 * var(--workspace-column-gap));
+  display: grid;
+  place-items: center;
+  inline-size: var(--workspace-column-gap);
+  border-radius: 6px;
+  cursor: col-resize;
+  touch-action: none;
+  user-select: none;
+}
+
+.handle::before {
+  inline-size: 3px;
+  block-size: 40px;
+  border-radius: 3px;
+  background: var(--border-control);
+  opacity: 0.65;
+  transition: background-color 140ms ease, opacity 140ms ease, block-size 140ms ease;
+  content: '';
+}
+
+.handle:is(:hover, :focus-visible, :active)::before {
+  block-size: 56px;
+  background: var(--accent-primary);
+  opacity: 1;
+}
+.handle:focus-visible { outline: 1px solid var(--accent-primary); outline-offset: -2px; }
+
+@media (max-width: 900px) {
+  .handle { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .handle::before {
+    transition: none;
+  }
+}

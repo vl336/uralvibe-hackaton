@@ -4,7 +4,7 @@ namespace HrAssistant.Features.Reports.DTOs.Requests;
 
 public sealed class ListReportsRequest
 {
-    [RegularExpression("owned|shared", ErrorMessage = "Укажите owned или shared.")]
+    [RegularExpression("owned|shared|favorites", ErrorMessage = "Укажите owned, shared или favorites.")]
     public string Scope { get; init; } = "owned";
 
     [MaxLength(200)]

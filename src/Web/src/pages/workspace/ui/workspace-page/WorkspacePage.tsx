@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useLocation } from 'react-router';
+import { getUserRoleLabel } from '@/entities/user';
 import { useAuth } from '@/features/auth';
 import grain from '@/shared/styles/page-grain.module.css';
 import { Button } from '@/shared/ui/button/Button';
@@ -7,11 +8,13 @@ import { TextField } from '@/shared/ui/text-field/TextField';
 import { SectionSidebar } from '@/widgets/app-section-layout';
 import { useWorkspace } from '../../model/use-workspace';
 import { ChatPanel } from '../chat-panel/ChatPanel';
+import { ChatResizeHandle } from '../chat-resize-handle/ChatResizeHandle';
 import { ReportParameters } from '../report-parameters/ReportParameters';
 import { ReportResult } from '../report-result/ReportResult';
 import { ReportToolbar } from '../report-toolbar/ReportToolbar';
 import { WorkspaceHeader } from '../workspace-header/WorkspaceHeader';
 import styles from './WorkspacePage.module.css';
+import { useChatWidth } from './use-chat-width';
 
 export function WorkspacePage() {
   const { user } = useAuth();
@@ -24,9 +27,13 @@ export function WorkspacePage() {
   const saveDialog = useRef<HTMLDialogElement>(null);
   const chatOpenButton = useRef<HTMLButtonElement>(null);
   const chatRegion = useRef<HTMLDivElement>(null);
+  const workspaceRegion = useRef<HTMLElement>(null);
   const shareAfterSave = useRef(false);
 
   const hasResult = workspace.rawRows.length > 0 || Boolean(workspace.executedSql);
+  const parametersVisible = hasResult && parametersOpen;
+  const chatSize = useChatWidth(workspaceRegion, parametersVisible);
+  const workspaceStyle: CSSProperties & { '--chat-width': string } = { '--chat-width': `${chatSize.width}px` };
 
   useEffect(() => {
     if (hash === '#workspace-chat' || hash === '#workspace-report') {
@@ -71,18 +78,24 @@ export function WorkspacePage() {
       <SectionSidebar
         section="workspace"
         white={workspace.white}
-        role={user?.role ?? 'MEMBER'}
+        role={user ? getUserRoleLabel(user.role) : ''}
       />
       <div className={styles.workArea}>
-        <main className={styles.workspace} data-parameters={hasResult && parametersOpen} data-chat={chatOpen}>
+        <main
+          ref={workspaceRegion}
+          className={styles.workspace}
+          style={workspaceStyle}
+          data-parameters={parametersVisible}
+          data-chat={chatOpen}
+        >
           <div className={styles.header}>
             <WorkspaceHeader
               title={workspace.title}
-              saved={workspace.saved}
-              canEdit={workspace.canEdit}
-              hasReport={Boolean(workspace.report)}
+              report={workspace.report}
               hasUnsavedChanges={workspace.hasUnsavedChanges}
               isSaving={workspace.isSaving}
+              isUpdatingFavorite={workspace.isUpdatingFavorite}
+              onToggleFavorite={() => void workspace.toggleFavorite()}
               onOpenChat={chatOpen ? undefined : openChat}
               chatButtonRef={chatOpenButton}
               onSave={() => (workspace.saved ? void workspace.saveReport() : openSave(false))}
@@ -129,6 +142,15 @@ export function WorkspacePage() {
             />
           </div>
           <div className={styles.chat} ref={chatRegion} hidden={!chatOpen}>
+            {chatOpen && chatSize.maxWidth > chatSize.minWidth && (
+              <ChatResizeHandle
+                width={chatSize.width}
+                minWidth={chatSize.minWidth}
+                maxWidth={chatSize.maxWidth}
+                onResize={chatSize.setWidth}
+                onResizeEnd={chatSize.rememberWidth}
+              />
+            )}
             <ChatPanel
               title={workspace.conversationTitle ?? workspace.title}
               white={workspace.white}

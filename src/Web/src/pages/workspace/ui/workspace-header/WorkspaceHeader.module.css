@@ -8,6 +8,13 @@
 }
 
 .identity {
+  display: flex;
+  align-items: center;
+  min-inline-size: 0;
+  gap: 4px;
+}
+
+.heading {
   display: grid;
   min-inline-size: 0;
   gap: 1px;
@@ -20,8 +27,8 @@
   min-inline-size: 0;
 }
 
-.identity h1 { margin: 0; font: 400 18px/1.2 var(--font-heading); overflow-wrap: anywhere; }
-.identity > span { color: var(--text-secondary); font-size: 10px; }
+.heading h1 { margin: 0; font: 400 18px/1.2 var(--font-heading); overflow-wrap: anywhere; }
+.heading > span { color: var(--text-secondary); font-size: 10px; }
 
 .rename {
   border: 0;

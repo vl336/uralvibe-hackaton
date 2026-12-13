@@ -351,7 +351,7 @@ public sealed class HrAssistantDbContext(DbContextOptions<HrAssistantDbContext> 
             entity.Property(e => e.ReportId).HasColumnName("report_id");
             entity.HasIndex(e => e.ReportId, "ix_report_favorites_report_id");
             entity.HasOne<UserAccount>().WithMany().HasForeignKey(e => e.UserId).OnDelete(DeleteBehavior.Cascade);
-            entity.HasOne<Report>().WithMany().HasForeignKey(e => e.ReportId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<Report>().WithMany(e => e.Favorites).HasForeignKey(e => e.ReportId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<ReportAccess>(entity =>

@@ -8,6 +8,12 @@ internal static class MetricSources
     private const string Employees = "COUNT(DISTINCT f.emp_id)";
     internal const string LatestDate = "(SELECT MAX(rep_dt) FROM f_hc_month)";
 
+    public static bool RequiresPeriod(string metric, string[]? fields) => metric is
+        "average_monthly_headcount" or "turnover_rate" or "hire_count" or "termination_count" or
+        "transfer_count" or "promoted_employee_count" or "voluntary_termination_count" or "termination_reason_share" or
+        "closed_vacancy_count" or "average_vacancy_close_days" or "closed_vacancy_source_share" ||
+        fields?.Any(field => field is "year" or "month" or "report_date") == true;
+
     public static MetricSource Resolve(string metric, string date, bool useAssignments) => metric switch
     {
         "headcount" or "headcount_share" when useAssignments => Assignment(Employees, date),

@@ -48,7 +48,7 @@ internal sealed class AggregateQueryBuilder(AnalyticsPlan plan, AnalyticsAccess 
     {
         var asOf = plan.EndDate ?? plan.StartDate;
         var point = asOf is null ? MetricSources.LatestDate : parameters.Bind(asOf);
-        var useAssignments = IsBetweenSnapshots(asOf) || plan.Filters.Select(x => x.Field).Concat(dimensions)
+        var useAssignments = plan.EmployeeList || IsBetweenSnapshots(asOf) || plan.Filters.Select(x => x.Field).Concat(dimensions)
             .Any(x => x is "education" or "age_above" or "age_below" or "city" or "employment_type" or "position");
         var source = MetricSources.Resolve(metric, point, useAssignments);
         var breakdown = new QueryBreakdown(source, parameters);

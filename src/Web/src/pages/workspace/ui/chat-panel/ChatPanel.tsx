@@ -9,6 +9,12 @@ import { ChatSparkle } from '../chat-sparkle/ChatSparkle';
 import { ChatComposer } from '../chat-composer/ChatComposer';
 import styles from './ChatPanel.module.css';
 
+const SUGGESTED_PROMPTS = [
+  'Численность по подразделениям',
+  'Текучесть за последний квартал',
+  'Распределение по грейдам',
+] as const;
+
 type Props = {
   title: string;
   white: boolean;
@@ -54,40 +60,84 @@ export function ChatPanel({
     if (log.current) log.current.scrollTop = log.current.scrollHeight;
   }, [lastMessage, busy, streamingAnswer]);
 
+  const subtitle = isStreaming
+    ? (activeTool ? `Выполняет: ${activeTool}` : 'Формирует ответ…')
+    : loadingHistory
+      ? 'Загрузка диалога…'
+      : 'AI-ассистент Metron';
+
   return (
     <aside className={styles.panel} aria-labelledby="workspace-chat-heading" id="workspace-chat">
       <header className={styles.header}>
-        <h2 id="workspace-chat-heading">{title}</h2>
-        <ActionMenu
-          label="Действия чата"
-          compact
-          items={[
-            { id: 'new', label: 'Новый чат', onSelect: onNewChat },
-            { id: 'close', label: 'Закрыть чат', onSelect: onClose },
-          ]}
-        />
-        <IconButton icon="close" aria-label="Закрыть чат" onClick={onClose} />
+        <div className={styles.headerBadge} aria-hidden="true">
+          <ChatSparkle active={isStreaming} size={16} />
+        </div>
+        <div className={styles.headerTitle}>
+          <h2 id="workspace-chat-heading" title={title}>{title}</h2>
+          <p className={styles.subtitle}>{subtitle}</p>
+        </div>
+        <div className={styles.headerActions}>
+          <ActionMenu
+            label="Действия чата"
+            compact
+            align="end"
+            items={[
+              { id: 'new', label: 'Новый чат', onSelect: onNewChat },
+              { id: 'close', label: 'Закрыть чат', onSelect: onClose },
+            ]}
+          />
+          <IconButton icon="close" aria-label="Закрыть чат" onClick={onClose} />
+        </div>
       </header>
       <div className={styles.log} ref={log} role="log" aria-label="Сообщения чата" tabIndex={0}>
         {loadingHistory && (
-          <p style={{ color: 'var(--text-secondary)', fontSize: '14px' }}>Загрузка истории диалога…</p>
+          <div className={styles.emptyState}>
+            <div className={styles.emptyEmblem} aria-hidden="true">
+              <ChatSparkle active size={22} />
+            </div>
+            <p className={styles.emptyText}>Загрузка истории диалога…</p>
+          </div>
         )}
         {!loadingHistory && messages.length === 0 && !isStreaming && (
-          <p style={{ color: 'var(--text-secondary)', fontSize: '14px' }}>
-            Задайте вопрос о численности, движении, структуре или грейдах.
-          </p>
+          <div className={styles.emptyState}>
+            <div className={styles.emptyEmblem} aria-hidden="true">
+              <ChatSparkle size={22} />
+            </div>
+            <h3 className={styles.emptyHeading}>Чем помочь с аналитикой?</h3>
+            <p className={styles.emptyText}>
+              Спросите о численности, движении кадров, структуре или грейдах.
+            </p>
+            <div className={styles.suggestions} role="group" aria-label="Примеры запросов">
+              {SUGGESTED_PROMPTS.map((prompt) => (
+                <button
+                  key={prompt}
+                  type="button"
+                  className={styles.suggestionChip}
+                  onClick={() => onSend(prompt)}
+                >
+                  {prompt}
+                </button>
+              ))}
+            </div>
+          </div>
         )}
         {messages.map((message) => (
           <article key={message.id} className={styles.message} data-role={message.role}>
-            <header>
-              {message.role === 'assistant' && <ChatSparkle />}
-              {message.role === 'user' ? 'Вы' : 'Metron'}
-            </header>
             {message.role === 'assistant' ? (
-              <MarkdownText content={message.text} />
+              <header className={styles.assistantHeader}>
+                <ChatSparkle />
+                <span>Metron</span>
+              </header>
             ) : (
-              <p style={{ whiteSpace: 'pre-wrap' }}>{message.text}</p>
+              <span className={styles.srOnly}>Вы</span>
             )}
+            <div className={styles.messageBody}>
+              {message.role === 'assistant' ? (
+                <MarkdownText content={message.text} compact />
+              ) : (
+                <p className={styles.userText}>{message.text}</p>
+              )}
+            </div>
             {message === lastMessage && options.length > 0 && (
               <div className={styles.options} role="group" aria-label="Варианты ответа">
                 {options.map((option) => (
@@ -101,26 +151,42 @@ export function ChatPanel({
         ))}
         {isStreaming && (
           <article className={styles.message} data-role="assistant" aria-live="polite">
-            <header>
+            <header className={styles.assistantHeader}>
               <ChatSparkle active />
-              Metron
+              <span>Metron</span>
             </header>
-            <p style={{ whiteSpace: 'pre-wrap' }}>
-              {streamingAnswer || (activeTool ? `Выполняю инструмент: ${activeTool}…` : 'Анализирую запрос…')}
-            </p>
+            <div className={styles.messageBody}>
+              {streamingAnswer ? (
+                <MarkdownText content={streamingAnswer} compact />
+              ) : (
+                <div className={styles.thinking}>
+                  <span className={styles.thinkingDots} aria-hidden="true">
+                    <span />
+                    <span />
+                    <span />
+                  </span>
+                  <span>{activeTool ? `Выполняю инструмент: ${activeTool}…` : 'Анализирую запрос…'}</span>
+                </div>
+              )}
+            </div>
           </article>
         )}
         {!isStreaming && hasSql && (
-          <div className={styles.updated}><img alt="" src={check} />SQL готов</div>
+          <div className={styles.updated}>
+            <img alt="" src={check} />
+            <span>SQL готов</span>
+          </div>
         )}
       </div>
-      <ChatComposer
-        white={white}
-        disabled={loadingHistory}
-        isStreaming={isStreaming}
-        onSend={onSend}
-        onCancel={onCancel}
-      />
+      <div className={styles.composerWrap}>
+        <ChatComposer
+          white={white}
+          disabled={loadingHistory}
+          isStreaming={isStreaming}
+          onSend={onSend}
+          onCancel={onCancel}
+        />
+      </div>
     </aside>
   );
 }

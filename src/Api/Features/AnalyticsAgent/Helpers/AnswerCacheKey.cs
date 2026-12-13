@@ -17,8 +17,7 @@ internal static class AnswerCacheKey
             return null;
         }
 
-        var turns = history.Select(turn => new ConversationTurn(
-            QuestionNormalizer.Normalize(turn.Question), turn.Answer));
+        var turns = history.Select(turn => turn with { Question = QuestionNormalizer.Normalize(turn.Question) });
         var input = new { ownerId, scope, role, dataVersion, normalized, history = turns };
         return "v1:" + Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(input)));
     }

@@ -22,7 +22,8 @@ public sealed record ReportResponse(
     string? ShareUrl = null,
     long Version = 1,
     DateTimeOffset? CreatedAt = null,
-    DateTimeOffset? UpdatedAt = null);
+    DateTimeOffset? UpdatedAt = null,
+    bool IsFavorite = false);
 
 /// <summary>Сохранённая конфигурация графика. Позиции начинаются с нуля.</summary>
 public sealed record PanelResponse(string Id, int Position, ChartSpec ChartSpec);

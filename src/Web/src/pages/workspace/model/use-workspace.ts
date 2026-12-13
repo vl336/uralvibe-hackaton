@@ -344,7 +344,6 @@ export function useWorkspace() {
   const executedSql = activeReport?.currentSnapshot?.executedSql || activeReport?.executedSql || lastExecutedSql || '';
   const answerText = stripRechartsBlocks(activeReport?.sourceText || lastAnswerText);
   const title =
-    reportState.titleOverride ??
     reportState.report?.title ??
     reportState.report?.suggestedTitle ??
     suggestedTitle ??
@@ -454,6 +453,8 @@ export function useWorkspace() {
     setNotice,
     isSaving: reportState.isSaving,
     isRefreshing: reportState.isRefreshing,
+    isUpdatingFavorite: reportState.isUpdatingFavorite,
+    toggleFavorite: reportState.toggleFavorite,
     startNewChat,
     saveReport: saveCurrentReport,
     renameReport: reportState.renameReport,

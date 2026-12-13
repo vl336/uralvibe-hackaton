@@ -67,7 +67,7 @@ export const reportListResponseSchema = z.object({
 });
 
 export type ListReportsParams = {
-  scope?: 'owned' | 'shared';
+  scope?: 'owned' | 'shared' | 'favorites';
   query?: string;
   author?: string;
   type?: 'all' | 'table' | 'chart';
@@ -83,6 +83,7 @@ export const reportResponseSchema = z.object({
   title: z.string(),
   panels: z.array(reportPanelSchema),
   status: z.string().default('saved'),
+  isFavorite: z.boolean().default(false),
   suggestedTitle: z.string().nullable().optional(),
   sourceText: z.string().default(''),
   defaultTab: z.string().default('text'),

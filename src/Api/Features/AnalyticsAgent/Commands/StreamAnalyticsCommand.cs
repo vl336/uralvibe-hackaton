@@ -35,7 +35,7 @@ internal sealed class StreamAnalyticsCommandHandler(
         ConversationTurn[] history = !clarifying && typicalQuestions.IsStandalone(typicalId)
             ? []
             : conversation.Entries.OrderBy(entry => entry.Position)
-                .Select(entry => new ConversationTurn(entry.Question, entry.Answer))
+                .Select(entry => new ConversationTurn(entry.Question, entry.Answer, entry.NeedsClarification))
                 .ToArray();
         var topic = topics.Classify(request.Question, history);
         var run = await conversations.StartRunAsync(conversation, startedAt, typicalId, topic, cancellationToken);
