@@ -3,6 +3,14 @@ import type { Feature, FileContent } from 'write-excel-file/browser';
 export type WorkbookChart = {
   kind: 'bar' | 'horizontal-bar' | 'line' | 'area' | 'donut';
   title: string;
+  style: {
+    background: string;
+    border: string;
+    text: string;
+    muted: string;
+    grid: string;
+    colors: readonly string[];
+  };
 };
 
 type WorksheetRows = readonly (readonly unknown[])[];
@@ -20,6 +28,44 @@ function escapeXml(value: string) {
     .replaceAll('&', '&amp;')
     .replaceAll('<', '&lt;')
     .replaceAll('>', '&gt;');
+}
+
+function solidFill(color: string, alpha?: number) {
+  const hex = /^#([\da-f]{6})$/i.exec(color)?.[1];
+  if (!hex) return '';
+  const opacity = alpha === undefined ? '' : `<a:alpha val="${alpha}"/>`;
+  return `<a:solidFill><a:srgbClr val="${hex.toUpperCase()}">${opacity}</a:srgbClr></a:solidFill>`;
+}
+
+function stroke(color: string, width: number) {
+  return `<a:ln w="${width}">${solidFill(color)}</a:ln>`;
+}
+
+function textStyle(size: number, color: string, font: 'Georgia' | 'Arial') {
+  return `<a:pPr><a:defRPr sz="${size}">${solidFill(color)}<a:latin typeface="${font}"/></a:defRPr></a:pPr>`;
+}
+
+function chartText(size: number, color: string) {
+  return `<c:txPr><a:bodyPr/><a:lstStyle/><a:p>${textStyle(size, color, 'Arial')}</a:p></c:txPr>`;
+}
+
+function chartSeriesStyle(chart: WorkbookChart, index: number, pointCount: number) {
+  const { colors, background } = chart.style;
+  if (chart.kind === 'donut') {
+    return colors.slice(0, pointCount).map((color, point) => `<c:dPt><c:idx val="${point}"/>
+      <c:spPr>${solidFill(color)}${stroke(background, 19050)}</c:spPr>
+    </c:dPt>`).join('');
+  }
+  const color = colors[index];
+  if (!color) return '';
+  switch (chart.kind) {
+    case 'line':
+      return `<c:spPr>${stroke(color, 23813)}</c:spPr><c:marker><c:symbol val="none"/></c:marker>`;
+    case 'area':
+      return `<c:spPr>${solidFill(color, 16000)}${stroke(color, 23813)}</c:spPr>`;
+    default:
+      return `<c:spPr>${solidFill(color)}<a:ln><a:noFill/></a:ln></c:spPr>`;
+  }
 }
 
 function columnName(index: number) {
@@ -49,12 +95,13 @@ function numberReference(formula: string, rows: WorksheetRows, column: number) {
   </c:numCache></c:numRef>`;
 }
 
-function chartAxes(horizontal: boolean) {
+function chartAxes(horizontal: boolean, style: WorkbookChart['style']) {
   return `<c:catAx>
     <c:axId val="${categoryAxisId}"/>
     <c:scaling><c:orientation val="minMax"/></c:scaling>
     <c:axPos val="${horizontal ? 'l' : 'b'}"/>
     <c:tickLblPos val="nextTo"/>
+    ${chartText(900, style.muted)}
     <c:crossAx val="${valueAxisId}"/>
     <c:crosses val="autoZero"/>
     <c:auto val="1"/><c:lblAlgn val="ctr"/><c:lblOffset val="100"/>
@@ -62,29 +109,30 @@ function chartAxes(horizontal: boolean) {
     <c:axId val="${valueAxisId}"/>
     <c:scaling><c:orientation val="minMax"/></c:scaling>
     <c:axPos val="${horizontal ? 'b' : 'l'}"/>
-    <c:majorGridlines/>
+    <c:majorGridlines><c:spPr>${stroke(style.grid, 9525)}</c:spPr></c:majorGridlines>
     <c:tickLblPos val="nextTo"/>
+    ${chartText(900, style.muted)}
     <c:crossAx val="${categoryAxisId}"/>
     <c:crosses val="autoZero"/>
     <c:crossBetween val="between"/>
   </c:valAx>`;
 }
 
-function chartPlot(kind: WorkbookChart['kind'], series: string) {
+function chartPlot({ kind, style }: WorkbookChart, series: string) {
   const axisReferences = `<c:axId val="${categoryAxisId}"/><c:axId val="${valueAxisId}"/>`;
   switch (kind) {
     case 'donut':
       return `<c:doughnutChart><c:varyColors val="1"/>${series}<c:holeSize val="65"/></c:doughnutChart>`;
     case 'line':
-      return `<c:lineChart><c:grouping val="standard"/>${series}<c:marker val="0"/>${axisReferences}</c:lineChart>${chartAxes(false)}`;
+      return `<c:lineChart><c:grouping val="standard"/>${series}<c:marker val="0"/>${axisReferences}</c:lineChart>${chartAxes(false, style)}`;
     case 'area':
-      return `<c:areaChart><c:grouping val="standard"/>${series}${axisReferences}</c:areaChart>${chartAxes(false)}`;
+      return `<c:areaChart><c:grouping val="standard"/>${series}${axisReferences}</c:areaChart>${chartAxes(false, style)}`;
     case 'bar':
     case 'horizontal-bar': {
       const horizontal = kind === 'horizontal-bar';
       return `<c:barChart><c:barDir val="${horizontal ? 'bar' : 'col'}"/>
         <c:grouping val="clustered"/>${series}${axisReferences}
-      </c:barChart>${chartAxes(horizontal)}`;
+      </c:barChart>${chartAxes(horizontal, style)}`;
     }
   }
 }
@@ -98,29 +146,32 @@ function chartXml(sheet: string, columns: readonly string[], rows: WorksheetRows
     const column = columnName(index + 1);
     const title = stringReference(`${sheetReference}$${column}$1`, [label]);
     const values = numberReference(`${sheetReference}$${column}$2:$${column}$${lastRow}`, rows, index + 1);
-    const marker = chart.kind === 'line' ? '<c:marker><c:symbol val="none"/></c:marker>' : '';
     return `<c:ser><c:idx val="${index}"/><c:order val="${index}"/>
-      <c:tx>${title}</c:tx>${marker}<c:cat>${categories}</c:cat><c:val>${values}</c:val>
+      <c:tx>${title}</c:tx>${chartSeriesStyle(chart, index, rows.length)}
+      <c:cat>${categories}</c:cat><c:val>${values}</c:val>
     </c:ser>`;
   }).join('');
-  const title = `<c:title><c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:r>
-      <a:t>${escapeXml(chart.title || 'График')}</a:t>
-    </a:r></a:p></c:rich></c:tx></c:title>`;
+  const { style } = chart;
+  const title = `<c:title><c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p>
+      ${textStyle(1600, style.text, 'Georgia')}<a:r><a:t>${escapeXml(chart.title || 'График')}</a:t></a:r>
+    </a:p></c:rich></c:tx><c:overlay val="0"/></c:title>`;
   const legend = chart.kind === 'donut' || columns.length > 2
-    ? '<c:legend><c:legendPos val="b"/></c:legend>'
+    ? `<c:legend><c:legendPos val="b"/><c:overlay val="0"/>${chartText(1000, style.text)}</c:legend>`
     : '';
 
   return `${xmlDeclaration}<c:chartSpace xmlns:c="${chartNamespace}" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">
-    <c:chart>${title}<c:plotArea><c:layout/>${chartPlot(chart.kind, series)}</c:plotArea>
+    <c:roundedCorners val="1"/>
+    <c:chart>${title}<c:plotArea><c:layout/>${chartPlot(chart, series)}</c:plotArea>
       ${legend}<c:plotVisOnly val="1"/><c:dispBlanksAs val="gap"/>
     </c:chart>
+    <c:spPr>${solidFill(style.background)}${stroke(style.border, 9525)}</c:spPr>
   </c:chartSpace>`;
 }
 
 function chartAnchor(firstColumn: number) {
   return `<xdr:twoCellAnchor>
     <xdr:from><xdr:col>${firstColumn}</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>0</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from>
-    <xdr:to><xdr:col>${firstColumn + 10}</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>19</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to>
+    <xdr:to><xdr:col>${firstColumn + 11}</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>21</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to>
     <xdr:graphicFrame>
       <xdr:nvGraphicFramePr><xdr:cNvPr id="1" name="Chart 1"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr>
       <xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm>

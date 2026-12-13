@@ -168,6 +168,7 @@ export function ChartRenderer({ spec, rows, hideTitle = false, donutSummary }: P
               target={chartRef}
               title={spec.title}
               chartKind={chartKind}
+              colors={pie?.slices.map(({ color }) => color)}
               columns={['Категория', ...series.map(({ label }) => label)]}
               rows={exportRows}
             />

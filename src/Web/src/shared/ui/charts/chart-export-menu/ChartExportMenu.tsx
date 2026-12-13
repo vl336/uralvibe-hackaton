@@ -3,6 +3,7 @@ import { downloadResultFile } from '@/shared/lib/download-file/download-result-f
 import { createWorkbook, type ExportCell } from '@/shared/lib/spreadsheet/create-workbook';
 import type { WorkbookChart } from '@/shared/lib/spreadsheet/workbook-chart';
 import { ActionMenu } from '../../action-menu/ActionMenu';
+import { getSeriesColor } from '../model/chart-format';
 import styles from './ChartExportMenu.module.css';
 
 type Format = 'png' | 'xlsx';
@@ -11,6 +12,7 @@ type Props = {
   target: RefObject<HTMLDivElement | null>;
   title: string;
   chartKind: WorkbookChart['kind'];
+  colors?: readonly string[];
   columns: readonly string[];
   rows: readonly ExportCell[][];
 };
@@ -31,7 +33,23 @@ async function renderPng(chart: HTMLDivElement | null) {
   return blob;
 }
 
-export function ChartExportMenu({ target, title, chartKind, columns, rows }: Props) {
+function readChartStyle(target: HTMLDivElement | null, colors: readonly string[]): WorkbookChart['style'] {
+  const styles = getComputedStyle(target ?? document.documentElement);
+  const readToken = (token: string) => styles.getPropertyValue(token).trim();
+  return {
+    background: readToken('--chart-surface'),
+    border: readToken('--chart-border'),
+    text: readToken('--chart-text'),
+    muted: readToken('--chart-muted'),
+    grid: readToken('--chart-grid'),
+    colors: colors.map((color) => {
+      const token = /^var\((--[\w-]+)\)$/.exec(color)?.[1];
+      return token ? readToken(token) : color;
+    }),
+  };
+}
+
+export function ChartExportMenu({ target, title, chartKind, colors, columns, rows }: Props) {
   const [status, setStatus] = useState<'idle' | 'exporting' | 'error'>('idle');
 
   async function exportChart(format: Format) {
@@ -42,7 +60,14 @@ export function ChartExportMenu({ target, title, chartKind, columns, rows }: Pro
       const name = title.replace(/[^\p{L}\p{N}._-]+/gu, ' ').trim().slice(0, 100).trimEnd();
       const file = format === 'png'
         ? await renderPng(target.current)
-        : await createWorkbook(columns, rows, { kind: chartKind, title });
+        : await createWorkbook(columns, rows, {
+            kind: chartKind,
+            title,
+            style: readChartStyle(
+              target.current,
+              colors ?? Array.from({ length: columns.length - 1 }, (_, index) => getSeriesColor(index)),
+            ),
+          });
       downloadResultFile(file, `metron-${name || 'график'}.${format}`);
       setStatus('idle');
     } catch {
