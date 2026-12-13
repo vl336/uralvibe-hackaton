@@ -1,4 +1,3 @@
-using System.Text;
 using System.Text.Json;
 using HrAssistant.Api.Features.Common.Contracts;
 using HrAssistant.Data.Entities;
@@ -9,18 +8,16 @@ namespace HrAssistant.Features.AnalyticsAgent.Helpers;
 internal static class DashboardAnswerParser
 {
     // У старых ответов таблица могла сохраниться только в Markdown.
-    public static IEnumerable<DashboardSource> Parse(ConversationEntry entry, string answer, CachedDataSet[] sets)
+    public static IEnumerable<DashboardSource> ParseTables(ConversationEntry entry, CachedDataSet[] sets)
     {
-        var lines = answer.ReplaceLineEndings("\n").Split('\n');
-        var text = new StringBuilder();
+        var lines = entry.Answer.ReplaceLineEndings("\n").Split('\n');
         var index = 0;
         var table = 0;
-        while (index < lines.Length)
+        while (index + 2 < lines.Length)
         {
-            if (index + 2 >= lines.Length || !lines[index + 2].Contains('|')
-                || !IsHeader(lines[index], lines[index + 1], out var columns))
+            if (!lines[index + 2].Contains('|') || !IsHeader(lines[index], lines[index + 1], out var columns))
             {
-                text.AppendLine(lines[index++]);
+                index++;
                 continue;
             }
 
@@ -43,13 +40,6 @@ internal static class DashboardAnswerParser
             table++;
             yield return new DashboardSource($"{entry.ResultId}:markdown:{table}", entry.ResultId, entry.Question,
                 $"Таблица из ответа {table}", "table", Columns: columns, Rows: rows, Truncated: false, CanRefresh: false);
-        }
-
-        var content = text.ToString().Trim();
-        if (content.Length > 0)
-        {
-            yield return new DashboardSource($"{entry.ResultId}:text", entry.ResultId, entry.Question,
-                "Вывод агента", "text", Text: content, CanRefresh: false);
         }
     }
 

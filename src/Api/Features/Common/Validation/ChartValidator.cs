@@ -6,6 +6,9 @@ namespace HrAssistant.Api.Features.Common.Validation;
 
 internal static class ChartValidator
 {
+    public static bool IsValidView(string? view) =>
+        view is "bar" or "horizontal-bar" or "line" or "area" or "donut" or "pie";
+
     public static bool IsValid(ChartSpec spec, QueryDataSet dataSet, bool allowEmpty = false)
     {
         if (spec.Version != 1 || !Enum.IsDefined(spec.Type)

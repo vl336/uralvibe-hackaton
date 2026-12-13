@@ -14,7 +14,6 @@ internal static class DashboardSourceMapper
     public static IEnumerable<DashboardBinding> Bind(ConversationEntry entry)
     {
         var result = entry.Result;
-        var answer = entry.Answer;
         CachedDataSet[] sets = result.DashboardDataJson is { } json
             ? JsonSerializer.Deserialize<CachedDataSet[]>(json, JsonSerializerOptions.Web) ?? []
             : [];
@@ -22,7 +21,6 @@ internal static class DashboardSourceMapper
         foreach (var chart in result.ResultCharts.OrderBy(chart => chart.Position).ThenBy(chart => chart.Id))
         {
             var spec = ChartSpecReader.Read(chart.ChartSpec);
-            answer = answer.Replace($"График «{spec.Title}».", "", StringComparison.Ordinal);
             var data = sets.FirstOrDefault(set => set.DataSetId == chart.DataSetId);
             if (data is null) continue;
 
@@ -42,7 +40,7 @@ internal static class DashboardSourceMapper
             foreach (var kpi in Indicators(entry, data, index, spec)) yield return kpi;
         }
 
-        foreach (var block in DashboardAnswerParser.Parse(entry, answer, sets)) yield return new DashboardBinding(block);
+        foreach (var table in DashboardAnswerParser.ParseTables(entry, sets)) yield return new DashboardBinding(table);
     }
 
     private static IEnumerable<DashboardBinding> Indicators(

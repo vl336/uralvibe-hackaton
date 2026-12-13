@@ -1,4 +1,7 @@
 using FluentValidation;
+using HrAssistant.Api.Features.Common.Contracts;
+using HrAssistant.Api.Features.Common.Validation;
+using HrAssistant.Features.Common.Exceptions;
 using HrAssistant.Features.Dashboards.Commands;
 using HrAssistant.Features.Dashboards.Models;
 
@@ -20,6 +23,16 @@ internal sealed class SaveDashboardCommandValidator : AbstractValidator<SaveDash
             .WithMessage("При изменении дашборда укажите его версию.")
             .OverridePropertyName("version");
         RuleFor(command => command.Request.Widgets).Custom(ValidateWidgets);
+    }
+
+    public static void ValidateChartSources(
+        IReadOnlyList<DashboardWidget> widgets, IReadOnlyDictionary<string, DashboardSource> sources)
+    {
+        if (widgets.Any(item => item.ChartView is not null
+            && sources[item.SourceId] is not { Kind: "chart", ChartSpec: not null }))
+        {
+            throw new AgentException("Для таблиц и показателей нельзя выбрать тип графика.", StatusCodes.Status400BadRequest);
+        }
     }
 
     private static void ValidateWidgets(IReadOnlyList<DashboardWidget> widgets, ValidationContext<SaveDashboardCommand> context)
@@ -63,6 +76,11 @@ internal sealed class SaveDashboardCommandValidator : AbstractValidator<SaveDash
         if (item.Title?.Trim().Length is not (> 0 and <= 160))
         {
             return "Введите название виджета длиной до 160 символов.";
+        }
+
+        if (item.ChartView is not null && !ChartValidator.IsValidView(item.ChartView))
+        {
+            return "Укажите допустимый тип графика.";
         }
 
         if (item.W is < 2 or > 12 || item.H is < 1 or > 24 ||

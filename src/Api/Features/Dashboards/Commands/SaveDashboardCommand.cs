@@ -6,6 +6,7 @@ using HrAssistant.Features.Dashboards.DTOs.Responses;
 using HrAssistant.Features.Dashboards.Helpers;
 using HrAssistant.Features.Dashboards.Models;
 using HrAssistant.Features.Dashboards.Repositories;
+using HrAssistant.Features.Dashboards.Validation;
 using MediatR;
 
 namespace HrAssistant.Features.Dashboards.Commands;
@@ -24,8 +25,7 @@ internal sealed class SaveDashboardHandler(DashboardRepository repository, IDash
             : await GetCurrentAsync(command.Id, request, cancellationToken);
         var board = entry.Board;
         var widgets = request.Widgets.Select(item => item with { Title = item.Title.Trim() }).ToArray();
-        var sourceIds = widgets.Select(item => item.SourceId).Distinct(StringComparer.Ordinal).ToArray();
-        var sources = await SelectSourcesAsync(entry, sourceIds, cancellationToken);
+        var sources = await SelectSourcesAsync(entry, widgets, cancellationToken);
 
         board.Title = title;
         board.WidgetsJson = JsonSerializer.Serialize(widgets, JsonSerializerOptions.Web);
@@ -52,9 +52,10 @@ internal sealed class SaveDashboardHandler(DashboardRepository repository, IDash
     }
 
     private async Task<DashboardSource[]> SelectSourcesAsync(
-        DashboardEntry entry, string[] sourceIds, CancellationToken cancellationToken)
+        DashboardEntry entry, IReadOnlyList<DashboardWidget> widgets, CancellationToken cancellationToken)
     {
         // При переносе и растягивании виджета сохраняем последнее обновление его данных.
+        var sourceIds = widgets.Select(item => item.SourceId).Distinct(StringComparer.Ordinal).ToArray();
         var selected = entry.Board.ReadSources().ToDictionary(item => item.Id, StringComparer.Ordinal);
         var added = sourceIds.Where(id => !selected.ContainsKey(id)).ToArray();
         if (added.Length > 0)
@@ -66,6 +67,7 @@ internal sealed class SaveDashboardHandler(DashboardRepository repository, IDash
             }
         }
 
+        SaveDashboardCommandValidator.ValidateChartSources(widgets, selected);
         return sourceIds.Select(id => selected[id]).ToArray();
     }
 }

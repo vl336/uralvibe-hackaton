@@ -101,6 +101,60 @@ public sealed partial class ChatsAndReportsEndToEndTests
     }
 
     [Fact]
+    public async Task Dashboard_KeepsChartViewPerWidget()
+    {
+        using var owner = CreateAccessClient(userAId);
+        var request = await BuildDashboardRequestAsync(owner);
+        var first = request.Widgets.First(widget => widget.SourceId.Contains(":chart:")) with { X = 0, Y = 0, ChartView = "area" };
+        var copy = first with { Id = Guid.NewGuid(), X = 6, ChartView = "horizontal-bar" };
+        var saved = await CreateDashboardAsync(owner, request with { Widgets = [first, copy] });
+        Assert.Equal(first, saved.Widgets[0]);
+        Assert.Equal(copy, saved.Widgets[1]);
+        var original = Assert.Single(saved.Sources).ChartSpec;
+        var path = $"/api/dashboards/{saved.Id}";
+        var edit = request with { Widgets = [first with { ChartView = "line" }, copy], Version = saved.Version };
+        using var update = await owner.PutAsJsonAsync(path, edit);
+        update.EnsureSuccessStatusCode();
+        using var refresh = await owner.PostAsync($"{path}/refresh", null);
+        refresh.EnsureSuccessStatusCode();
+        var reopened = await owner.GetFromJsonAsync<DashboardResponse>(path);
+        Assert.NotNull(reopened);
+        Assert.Equal(edit.Widgets, reopened.Widgets);
+        Assert.NotNull(original);
+        Assert.Equal(original.Type, Assert.Single(reopened.Sources).ChartSpec?.Type);
+
+        using var reset = await owner.PutAsJsonAsync(path, edit with
+        {
+            Version = reopened.Version,
+            Widgets = [first with { ChartView = null }, copy]
+        });
+        reset.EnsureSuccessStatusCode();
+        var json = await owner.GetFromJsonAsync<JsonElement>(path);
+        Assert.False(json.GetProperty("widgets")[0].TryGetProperty("chartView", out _));
+        Assert.Equal("horizontal-bar", json.GetProperty("widgets")[1].GetProperty("chartView").GetString());
+    }
+
+    [Fact]
+    public async Task Dashboard_RejectsInvalidChartViews()
+    {
+        using var owner = CreateAccessClient(userAId);
+        var request = await BuildDashboardRequestAsync(owner);
+        var chart = request.Widgets.First(widget => widget.SourceId.Contains(":chart:"));
+        var table = request.Widgets.First(widget => widget.SourceId.Contains(":table:"));
+        var kpi = request.Widgets.First(widget => widget.SourceId.Contains(":kpi:"));
+        DashboardWidget[] invalid = [
+            chart with { ChartView = "unknown" },
+            table with { ChartView = "bar" },
+            kpi with { ChartView = "line" }
+        ];
+        foreach (var widget in invalid)
+        {
+            using var response = await owner.PostAsJsonAsync("/api/dashboards", request with { Widgets = [widget] });
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        }
+    }
+
+    [Fact]
     public async Task Dashboard_RejectsInvalidLayoutOrForeignSources()
     {
         using var owner = CreateAccessClient(userAId);
@@ -197,8 +251,7 @@ public sealed partial class ChatsAndReportsEndToEndTests
         Assert.Equal(saved.Version + 1, refreshed.Version);
         Assert.Contains(refreshed.Sources, source => source.Kind == "kpi" && source.Value == "1255");
         Assert.Contains(refreshed.Sources, source => source.Kind == "kpi" && source.Value == "48");
-        Assert.Equal(Assert.Single(saved.Sources, source => source.Kind == "text").Text,
-            Assert.Single(refreshed.Sources, source => source.Kind == "text").Text);
+        Assert.DoesNotContain(refreshed.Sources, source => source.Kind == "text");
         Assert.Equal(3, refreshed.Sources.Count(source => source.Kind == "chart"));
         Assert.Equal(2, refreshed.Sources.Count(source => source.Kind == "table"));
         Assert.All(refreshed.Sources.Where(source => source.Kind is "chart" or "table"), source =>
