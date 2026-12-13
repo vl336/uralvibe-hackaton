@@ -16,6 +16,7 @@ type Props = {
   isUpdatingFavorite: boolean;
   onToggleFavorite: () => void;
   onOpenChat?: () => void;
+  onBuildDashboard?: () => void;
   chatButtonRef: Ref<HTMLButtonElement>;
   onSave: () => void;
   onDiscard?: () => void;
@@ -32,6 +33,7 @@ export function WorkspaceHeader({
   isUpdatingFavorite,
   onToggleFavorite,
   onOpenChat,
+  onBuildDashboard,
   chatButtonRef,
   onSave,
   onDiscard,
@@ -91,6 +93,9 @@ export function WorkspaceHeader({
         )}
       </div>
       <div className={styles.actions}>
+        {canEdit && onBuildDashboard && (
+          <Button variant="secondary" size="compact" onClick={onBuildDashboard}>Конструктор</Button>
+        )}
         {onOpenChat && (
           <Button
             ref={chatButtonRef}

@@ -1,0 +1,13 @@
+.root { display: grid; grid-template-rows: minmax(64px, 1fr) auto; height: 100%; font-size: 13px; font-variant-numeric: tabular-nums; }
+.viewport { overflow: auto; }
+.root table { width: 100%; border-spacing: 0; text-align: left; }
+.root :is(td, th) { padding: 0 10px; height: 32px; white-space: nowrap; border-bottom: 1px solid var(--border-default); }
+.root td { max-width: 380px; text-overflow: ellipsis; overflow: hidden; }
+.root td[data-number='true'] { text-align: right; }
+.root th { position: sticky; top: 0; background: var(--surface-selected); font-weight: 500; }
+.root button { font: inherit; color: inherit; border: 0; background: transparent; padding: 0; cursor: pointer; }
+.root button:enabled:hover { color: var(--accent-primary); }
+.root footer { display: flex; align-items: center; gap: 7px; color: var(--text-secondary); font-size: 12px; min-height: 34px; }
+.root footer span { margin-right: auto; }
+.root footer button { font-size: 21px; line-height: 1; width: 24px; height: 26px; }
+.root button:disabled { opacity: .35; cursor: default; }

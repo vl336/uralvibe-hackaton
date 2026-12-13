@@ -1,0 +1,9 @@
+.preview { display: grid; width: 110px; height: 62px; align-items: center; justify-items: center; border: 1px solid var(--border-card);
+  background: var(--surface-card); border-radius: 6px; overflow: hidden; color: var(--text-primary); }
+.preview strong { text-align: center; font: 500 18px var(--font-heading); color: var(--accent-primary); }
+.text { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; font: 400 10px/1.26 var(--font-ui); margin: 4px 6px; overflow: hidden; }
+.rows { width: 100%; padding: 4px; display: grid; font: 400 9px/1.9 var(--font-ui); }
+.rows > span { display: grid; grid-template-columns: minmax(0, 1fr) 34px; padding: 0 3px; }
+.rows > span:nth-child(odd) { background: var(--surface-selected); }
+.rows span span { text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
+.rows span span + span { text-align: right; }

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { lazy, Suspense, type ReactNode } from 'react';
 import { Navigate, Route, Routes, useLocation, useSearchParams } from 'react-router';
 import { useAuth } from '@/features/auth';
 import { ResultExport } from '@/features/export-result';
@@ -14,6 +14,8 @@ import { ReportsPage } from '@/pages/reports';
 import { ResetPasswordPage } from '@/pages/reset-password';
 import { UsagePage } from '@/pages/usage';
 import { WorkspacePage } from '@/pages/workspace';
+
+const DashboardsPage = lazy(() => import('@/pages/dashboards'));
 
 function SessionLoading() {
   return (
@@ -172,6 +174,11 @@ export function AppRouter() {
         <Route path="/settings" element={<ProtectedRoute loginHref={loginHref}><ProfilePage /></ProtectedRoute>} />
         <Route path="/access" element={<ProtectedRoute loginHref={loginHref} adminOnly><AccessPage /></ProtectedRoute>} />
         <Route path="/reports" element={<ProtectedRoute loginHref={loginHref}><ReportsPage /></ProtectedRoute>} />
+        <Route path="/dashboards/:id?" element={
+          <ProtectedRoute loginHref={loginHref}>
+            <Suspense fallback={<SessionLoading />}><DashboardsPage /></Suspense>
+          </ProtectedRoute>
+        } />
         <Route path="/usage" element={<ProtectedRoute loginHref={loginHref}><UsagePage /></ProtectedRoute>} />
         <Route path="/export" element={<main><ResultExport /></main>} />
         <Route path="*" element={<Navigate to={homeHref} replace />} />

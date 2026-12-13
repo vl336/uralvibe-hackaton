@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { useLocation } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import { getUserRoleLabel } from '@/entities/user';
 import { useAuth } from '@/features/auth';
 import { ApiError } from '@/shared/api';
@@ -20,6 +20,7 @@ import { useChatWidth } from './use-chat-width';
 export function WorkspacePage() {
   const { user } = useAuth();
   const workspace = useWorkspace();
+  const navigate = useNavigate();
   const { hash } = useLocation();
 
   const [parametersOverride, setParametersOverride] = useState<boolean | null>(null);
@@ -99,6 +100,13 @@ export function WorkspacePage() {
     requestAnimationFrame(() => chatRegion.current?.querySelector('textarea')?.focus());
   }
 
+  function buildDashboard() {
+    if (workspace.hasUnsavedChanges && !window.confirm('Перейти в конструктор без сохранения изменений отчёта?')) return;
+    const params = new URLSearchParams({ conversationId: workspace.conversationId });
+    if (workspace.white) params.set('theme', 'white');
+    navigate('/dashboards/new?' + params);
+  }
+
   function closeChat() {
     setChatOpen(false);
     requestAnimationFrame(() => chatOpenButton.current?.focus());
@@ -122,6 +130,8 @@ export function WorkspacePage() {
           <div className={styles.header}>
             <WorkspaceHeader
               title={workspace.title}
+              onBuildDashboard={!workspace.isStreaming && workspace.messages.some(message => message.role === 'assistant')
+                ? buildDashboard : undefined}
               report={workspace.report}
               hasUnsavedChanges={workspace.hasUnsavedChanges}
               isSaving={workspace.isSaving}

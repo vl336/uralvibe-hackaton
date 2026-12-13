@@ -1,0 +1,28 @@
+.card {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 100%;
+  border: 1px solid var(--border-card);
+  border-radius: 12px;
+  padding: 10px 16px 12px;
+  background: var(--surface-card);
+  box-shadow: 0 2px 6px color-mix(in srgb, var(--text-primary) 4%, transparent);
+  overflow: hidden;
+  container-type: inline-size;
+}
+.card:focus-within { border-color: var(--accent-primary); }
+.header { display: flex; align-items: center; gap: 7px; min-height: 36px; margin-bottom: 6px; }
+.header :is(h2, input) { flex: 1; min-width: 0; margin: 0; font: 400 19px/1.35 var(--font-heading); }
+.header h2 { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.header input { border: 0; color: inherit; background: transparent; padding: 0; }
+.header [data-drag] { cursor: grab; touch-action: none; user-select: none; }
+.header [data-drag]:active { cursor: grabbing; }
+.grip { background: transparent; padding: 5px 3px; margin-left: -5px; border: 0; color: var(--text-secondary); display: grid; }
+.grip:hover { color: var(--accent-primary); }
+.content { min-width: 0; overflow: auto; font-size: 15px; line-height: 1.55; }
+.kpi { color: var(--accent-primary); font: 500 clamp(24px, 16cqi, 60px)/1.28 var(--font-heading); overflow-wrap: anywhere; }
+.kpi small { color: var(--text-secondary); font: 400 16px var(--font-ui); }
+@container (max-width: 250px) {
+  .header :is(h2, input) { font-size: 16px; }
+  .header { gap: 3px; }
+}
