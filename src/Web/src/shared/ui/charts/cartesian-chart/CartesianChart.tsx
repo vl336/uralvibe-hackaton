@@ -90,6 +90,8 @@ export function CartesianChart({
   }, []);
 
   const numericDomain = computeNumericDomain(data, series, kind);
+  const integerSeries = data.every((row) =>
+    series.every(({ dataKey }) => row[dataKey] == null || Number.isInteger(row[dataKey])));
   const categoryLabels = data.map((row) => row[DISPLAY_CATEGORY_KEY]);
   const horizontalYAxisWidth = computeYAxisWidth(categoryLabels, isCompact);
   const verticalYAxisWidth = isCompact ? 52 : 64;
@@ -138,7 +140,7 @@ export function CartesianChart({
   const barColors = categoryColors?.map((fill, index) => <Cell key={data[index][INTERNAL_CATEGORY_KEY]} fill={fill} />);
 
   if (kind === 'bar' && horizontal) {
-    const dynamicHeight = computeHorizontalBarHeight(data.length);
+    const dynamicHeight = Math.max(computeHorizontalBarHeight(data.length), data.length * 52 + 52);
     return (
       <div ref={containerRef} className={styles.wrapper}>
         <div className={styles.scrollCanvas}>
@@ -151,7 +153,9 @@ export function CartesianChart({
               <CartesianGrid stroke="var(--chart-grid)" strokeDasharray="3 5" horizontal={false} />
               <XAxis
                 type="number"
-                orientation="top"
+                orientation="bottom"
+                height={36}
+                allowDecimals={!integerSeries}
                 domain={numericDomain}
                 tickFormatter={formatAxisTick}
                 axisLine={false}
@@ -163,12 +167,12 @@ export function CartesianChart({
                 type="category"
                 dataKey={INTERNAL_CATEGORY_KEY}
                 width={horizontalYAxisWidth}
-                tickFormatter={formatCategory}
+                tickFormatter={(value) => labelMap.get(String(value)) ?? String(value)}
                 interval={0}
                 axisLine={false}
                 tickLine={false}
                 tickMargin={8}
-                tick={{ fill: 'var(--chart-text)', fontSize: 12 }}
+                tick={{ fill: 'var(--chart-text)', fontSize: 12, width: horizontalYAxisWidth - 10, maxLines: 3 }}
               />
               {hasNegative && hasPositive && (
                 <ReferenceLine x={0} stroke="var(--chart-border)" />
@@ -215,6 +219,7 @@ export function CartesianChart({
                 tick={{ fill: 'var(--chart-muted)', fontSize: 12 }}
               />
               <YAxis
+                allowDecimals={!integerSeries}
                 domain={numericDomain}
                 width={verticalYAxisWidth}
                 tickFormatter={formatAxisTick}
@@ -259,6 +264,7 @@ export function CartesianChart({
                 tick={{ fill: 'var(--chart-muted)', fontSize: 12 }}
               />
               <YAxis
+                allowDecimals={!integerSeries}
                 domain={numericDomain}
                 width={verticalYAxisWidth}
                 tickFormatter={formatAxisTick}
@@ -307,6 +313,7 @@ export function CartesianChart({
                 tick={{ fill: 'var(--chart-muted)', fontSize: 12 }}
               />
               <YAxis
+                allowDecimals={!integerSeries}
                 domain={numericDomain}
                 width={verticalYAxisWidth}
                 tickFormatter={formatAxisTick}

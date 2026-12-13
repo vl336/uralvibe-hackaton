@@ -353,3 +353,14 @@ test('shouldUseHorizontalBar switches dense vertical bars to horizontal', () => 
   const { data } = prepareCartesianRows(rows, spec);
   assert.equal(shouldUseHorizontalBar(spec, data), true);
 });
+
+test('Integer series keep whole axis bounds, decimal series retain precision', () => {
+  const values = [57, 72].map((count) => ({
+    __metronCategoryKey: String(count), __metronCategoryLabel: String(count), count,
+  }));
+  const series = [{ dataKey: 'count', label: 'Принято' }];
+  assert.deepEqual(computeNumericDomain(values, series, 'line'), [55, 74]);
+  assert.deepEqual(computeNumericDomain(values, series, 'area'), [55, 74]);
+  values[0].count = 57.5;
+  assert.ok(computeNumericDomain(values, series, 'line').some((tick) => !Number.isInteger(tick)));
+});

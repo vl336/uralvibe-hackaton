@@ -14,7 +14,6 @@
   cursor: ew-resize;
 }
 
-.corner[data-slot='right'] { inset-inline: 0 auto; transform: scaleX(-1); }
 .corner:hover, .corner:focus-visible, .corner[data-preview='true'] { color: var(--accent-primary); }
 .corner:focus-visible { outline: 2px solid currentColor; }
 
