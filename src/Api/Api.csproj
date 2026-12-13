@@ -10,6 +10,12 @@
     <PackageReference Include="EFCore.NamingConventions" Version="10.0.1" />
     <PackageReference Include="FluentValidation" Version="12.2.0" />
     <PackageReference Include="FluentValidation.DependencyInjectionExtensions" Version="12.2.0" />
+    <PackageReference Include="Google.Protobuf" Version="3.37.0" />
+    <PackageReference Include="Grpc.Net.Client" Version="2.85.0" />
+    <PackageReference Include="Grpc.Tools" Version="2.86.0">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
     <PackageReference Include="MailKit" Version="5.1.0" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.8" />
     <PackageReference Include="Microsoft.Extensions.Caching.StackExchangeRedis" Version="10.0.8" />
@@ -23,6 +29,17 @@
     <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="10.0.8" />
     <PackageReference Include="Microsoft.OpenApi" Version="2.13.1" />
   </ItemGroup>
+  <ItemGroup>
+    <Protobuf Include="Features/Speech/Protos/yandex/cloud/ai/stt/v3/stt.proto" GrpcServices="None" ProtoRoot="Features/Speech/Protos" />
+    <Protobuf Include="Features/Speech/Protos/yandex/cloud/ai/stt/v3/stt_service.proto" GrpcServices="Client" ProtoRoot="Features/Speech/Protos" />
+    <Protobuf Include="Features/Speech/Protos/yandex/cloud/validation.proto" GrpcServices="None" ProtoRoot="Features/Speech/Protos" />
+    <Protobuf Include="Features/Speech/Protos/yandex/cloud/api/operation.proto" GrpcServices="None" ProtoRoot="Features/Speech/Protos" />
+    <Protobuf Include="Features/Speech/Protos/yandex/cloud/operation/operation.proto" GrpcServices="None" ProtoRoot="Features/Speech/Protos" />
+    <Protobuf Include="Features/Speech/Protos/google/api/annotations.proto" GrpcServices="None" ProtoRoot="Features/Speech/Protos" />
+    <Protobuf Include="Features/Speech/Protos/google/api/http.proto" GrpcServices="None" ProtoRoot="Features/Speech/Protos" />
+    <Protobuf Include="Features/Speech/Protos/google/rpc/status.proto" GrpcServices="None" ProtoRoot="Features/Speech/Protos" />
+  </ItemGroup>
+
   <ItemGroup>
     <InternalsVisibleTo Include="Api.Tests" />
   </ItemGroup>

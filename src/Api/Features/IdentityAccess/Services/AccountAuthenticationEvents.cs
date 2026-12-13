@@ -12,6 +12,18 @@ namespace HrAssistant.Features.IdentityAccess.Services;
 internal sealed class AccountAuthenticationEvents(
     ISender sender, AnalyticsAccessProvider access, IConfiguration configuration) : JwtBearerEvents
 {
+    public override Task MessageReceived(MessageReceivedContext context)
+    {
+        var accessToken = context.Request.Query["access_token"];
+        if (!string.IsNullOrWhiteSpace(accessToken)
+            && context.HttpContext.Request.Path.StartsWithSegments("/api/speech/stream"))
+        {
+            context.Token = accessToken;
+        }
+
+        return Task.CompletedTask;
+    }
+
     public override async Task TokenValidated(TokenValidatedContext context)
     {
         if (!Guid.TryParse(context.Principal?.FindFirstValue(JwtRegisteredClaimNames.Sub), out var userId)

@@ -18,6 +18,8 @@ internal static class DependencyInjection
                 }
             });
         services.AddHttpClient<YandexSpeechKitClient>();
+        services.AddScoped<ISpeechStreamingClient, YandexSpeechStreamingClient>();
+        services.AddScoped<SpeechWebSocketHandler>();
         return services;
     }
 }
