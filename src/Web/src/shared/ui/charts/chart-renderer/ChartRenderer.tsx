@@ -22,6 +22,9 @@ type Props = {
   spec: ChartSpec;
   rows: readonly ChartRow[];
   hideTitle?: boolean;
+  hideActions?: boolean;
+  disableAnimation?: boolean;
+  fitContainer?: boolean;
   titleContent?: ReactNode;
   donutSummary?: DonutSummary;
 };
@@ -48,10 +51,12 @@ function usePrefersReducedMotion(): boolean {
   return reduced;
 }
 
-export function ChartRenderer({ spec, rows, hideTitle = false, titleContent, donutSummary }: Props) {
+export function ChartRenderer({
+  spec, rows, hideTitle = false, titleContent, donutSummary, fitContainer, hideActions, disableAnimation,
+}: Props) {
   const [donutOverride, setDonutOverride] = useState<DonutOverride>('auto');
   const chartRef = useRef<HTMLDivElement>(null);
-  const prefersReducedMotion = usePrefersReducedMotion();
+  const prefersReducedMotion = usePrefersReducedMotion() || Boolean(disableAnimation);
   const visibility = useChartVisibility();
   const donutVisibility = useChartVisibility();
   const { isVisible } = visibility;
@@ -148,8 +153,8 @@ export function ChartRenderer({ spec, rows, hideTitle = false, titleContent, don
     : cartesian.data.map((row) => [row[DISPLAY_CATEGORY_KEY], ...series.map(({ dataKey }) => row[dataKey] ?? null)]);
 
   return (
-    <div className={styles.root} ref={chartRef}>
-      <header className={styles.header}>
+    <div className={styles.root} ref={chartRef} data-fit={fitContainer}>
+      {(showHeader || !hideActions) && <header className={styles.header}>
         <div className={styles.headerRow}>
           {showHeader && (
             <div className={styles.titles}>
@@ -157,7 +162,7 @@ export function ChartRenderer({ spec, rows, hideTitle = false, titleContent, don
               {spec.subtitle && <p className={styles.subtitle}>{spec.subtitle}</p>}
             </div>
           )}
-          <div className={styles.actions} data-png-exclude="">
+          {!hideActions && <div className={styles.actions} data-png-exclude="">
             {showHeader && canToggleDonutView && (
               <button
                 type="button"
@@ -179,10 +184,10 @@ export function ChartRenderer({ spec, rows, hideTitle = false, titleContent, don
                 rows={exportRows}
               />
             )}
-          </div>
+          </div>}
         </div>
         {showHeader && statusNote && <p className={styles.note}>{statusNote}</p>}
-      </header>
+      </header>}
 
       {pie ? (
         <DonutChart

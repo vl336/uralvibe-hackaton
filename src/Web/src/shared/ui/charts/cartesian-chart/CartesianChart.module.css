@@ -1,4 +1,6 @@
 .wrapper {
+  flex-grow: var(--plot-grow, 0);
+  min-block-size: 0;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -8,13 +10,14 @@
 
 .canvas {
   inline-size: 100%;
-  block-size: 300px;
+  block-size: var(--plot-height, 300px);
+  min-block-size: 140px;
   min-inline-size: 0;
 }
 
 .scrollCanvas {
   inline-size: 100%;
-  max-block-size: 460px;
+  max-block-size: var(--plot-height, 460px);
   min-inline-size: 0;
   overflow-y: auto;
   overflow-x: hidden;
