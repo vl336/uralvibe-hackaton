@@ -28,11 +28,10 @@ internal sealed class ConversationRepository(
     public async Task<ReportConversation?> FindAsync(Guid conversationId, string resultId, CancellationToken cancellationToken)
     {
         var scopeKey = await access.RequireScopeKeyAsync(cancellationToken);
-        var entry = await Owned(scopeKey).Where(c => c.Id == conversationId)
+        return await Owned(scopeKey).Where(c => c.Id == conversationId)
             .SelectMany(c => c.Entries).Where(e => e.ResultId == resultId)
-            .Select(e => new ReportConversation(e.ConversationId, e.ExecutedSql))
+            .Select(e => new ReportConversation(e.ConversationId, currentUser.CanViewSql ? e.ExecutedSql : Array.Empty<string>()))
             .SingleOrDefaultAsync(cancellationToken);
-        return entry;
     }
 
     public async Task<List<ConversationSummaryResponse>> ListAsync(int offset, int limit, CancellationToken cancellationToken)

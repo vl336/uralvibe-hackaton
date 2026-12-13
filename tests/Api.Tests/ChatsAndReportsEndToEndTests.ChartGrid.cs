@@ -144,6 +144,44 @@ public sealed partial class ChatsAndReportsEndToEndTests
     }
 
     [Fact]
+    public async Task LegacyGridRestoresSqlFromConversation()
+    {
+        using var owner = CreateAccessClient(userAId);
+        var completed = await CompleteChartGridAsync(owner);
+        var id = completed.GetProperty("reportId").GetString();
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<HrAssistantDbContext>();
+            var snapshot = await db.ReportSnapshots.SingleAsync(item => item.ReportId == id);
+            snapshot.Sql = Assert.IsType<string>(completed.GetProperty("executedSql")[1].GetString());
+            await db.SaveChangesAsync();
+        }
+
+        var restored = await owner.GetFromJsonAsync<ReportResponse>($"/api/reports/{id}");
+        Assert.NotNull(restored);
+        Assert.Equal(restored.ExecutedSql, restored.CurrentSnapshot?.ExecutedSql);
+        Assert.Contains("SELECT rep_dt", restored.ExecutedSql);
+        Assert.Contains("SELECT department", restored.ExecutedSql);
+        Assert.Equal(0, factory.FakeQueryRunner.CallCount);
+    }
+
+    [Fact]
+    public async Task ManagerRestoresChatWithoutSql()
+    {
+        await AssignManagerScopeAsync(userAId, 101);
+        using var owner = CreateAccessClient(userAId);
+        var completed = await CompleteChartGridAsync(owner);
+        var path = $"/api/reports/{completed.GetProperty("reportId").GetString()}";
+        var restored = await owner.GetFromJsonAsync<ReportResponse>(path);
+        Assert.NotNull(restored);
+        Assert.Equal(completed.GetProperty("conversationId").GetGuid(), restored.ConversationId);
+        Assert.Null(restored.ExecutedSql);
+        Assert.NotNull(restored.CurrentSnapshot);
+        Assert.Null(restored.CurrentSnapshot.ExecutedSql);
+        Assert.Equal(3, restored.CurrentSnapshot.Charts?.Count);
+    }
+
+    [Fact]
     public async Task ChartGrid_LegacySnapshotStillOpensAndRefreshesFromSingleTemplate()
     {
         using var owner = CreateAccessClient(userAId);
