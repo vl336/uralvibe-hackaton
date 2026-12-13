@@ -5,14 +5,14 @@ import type { saveDashboard } from '@/entities/dashboard';
 import type { Report, ReportFilterRule, ReportViewConfig } from '@/entities/report';
 import type { ExportFormat } from '@/features/export-result';
 import { ApiError } from '@/shared/api';
-import type { ChartRow, ChartView } from '@/shared/ui/charts';
+import type { ChartView } from '@/shared/ui/charts';
 import { useWorkspaceChat } from '@/widgets/analytics-chat';
 import {
   exportReportFile,
   isReportView,
   type ReportView,
 } from '../lib/export-report';
-import { inferColumns } from '../lib/report-sheets';
+import { reportTable, savedColumns } from './report-table';
 import { hasLayoutChanged, type ChartLayout } from './chart-layout';
 import { filterChart, filterRows, orderCharts, reportCharts } from './report-charts';
 import { useWorkspaceReport } from './use-workspace-report';
@@ -107,7 +107,7 @@ export function useWorkspace() {
     setChartLayout(null);
     setChartViewChanges({});
     setPendingPreview(null);
-    setVisibleColumnsOverride(loaded.viewConfig?.visibleColumns ?? null);
+    setVisibleColumnsOverride(savedColumns(loaded));
     setFilterColumn(initialFilter.column);
     setFilterValue(initialFilter.value);
     setParametersResetKey((key) => key + 1);
@@ -345,18 +345,10 @@ export function useWorkspace() {
 
   const activeReport = pendingPreview?.report ?? reportState.report;
 
-  const rawRows: ChartRow[] = useMemo(() => {
-    if (activeReport?.currentSnapshot?.rows) return activeReport.currentSnapshot.rows;
-    if (lastCompletedCharts[0]?.data.rows) return lastCompletedCharts[0].data.rows;
-    return [];
-  }, [activeReport, lastCompletedCharts]);
-
-  const allColumns: string[] = useMemo(() => {
-    if (activeReport?.currentSnapshot?.columns.length) {
-      return activeReport.currentSnapshot.columns;
-    }
-    return inferColumns(rawRows);
-  }, [activeReport, rawRows]);
+  const sourceCharts = useMemo(() => reportCharts(activeReport, lastCompletedCharts), [activeReport, lastCompletedCharts]);
+  const { rows: rawRows, columns: allColumns } = useMemo(
+    () => reportTable(activeReport, sourceCharts), [activeReport, sourceCharts],
+  );
 
   const visibleColumns: string[] = useMemo(() => {
     if (visibleColumnsOverride) {
@@ -367,7 +359,6 @@ export function useWorkspace() {
   }, [allColumns, visibleColumnsOverride]);
 
   const filteredRows = useMemo(() => filterRows(rawRows, filterColumn, filterValue), [rawRows, filterColumn, filterValue]);
-  const sourceCharts = useMemo(() => reportCharts(activeReport, lastCompletedCharts), [activeReport, lastCompletedCharts]);
   const savedCharts = useMemo(() => orderCharts(sourceCharts, activeReport?.viewConfig?.chartOrder),
     [sourceCharts, activeReport]);
   const filteredCharts = useMemo(() => savedCharts.map((chart) => filterChart(chart, filterColumn, filterValue)),
@@ -407,7 +398,7 @@ export function useWorkspace() {
     const savedView = resolveReportView(reportState.report);
     if (toPersistedViewMode(view) !== savedView) return true;
 
-    const savedCols = reportState.report.viewConfig?.visibleColumns ?? allColumns;
+    const savedCols = savedColumns(reportState.report) ?? allColumns;
     if (visibleColumns.length !== savedCols.length || visibleColumns.some((col, idx) => col !== savedCols[idx])) {
       return true;
     }
@@ -423,7 +414,7 @@ export function useWorkspace() {
     setChartLayout(null);
     setChartViewChanges({});
     setPendingPreview(null);
-    setVisibleColumnsOverride(base.viewConfig?.visibleColumns ?? null);
+    setVisibleColumnsOverride(savedColumns(base));
     setFilterColumn(baseFilter.column);
     setFilterValue(baseFilter.value);
     setView(resolveReportView(base));
@@ -445,6 +436,7 @@ export function useWorkspace() {
       dataSetId,
       defaultTab: persistedDefaultTab,
       visibleColumns,
+      combinedTable: sourceCharts.length > 1 || undefined,
       filters,
       sorting: activeReport?.viewConfig?.sorting ?? [],
       chartOrder: charts.length > 1 ? layout.chartOrder : activeReport?.viewConfig?.chartOrder,
@@ -510,7 +502,7 @@ export function useWorkspace() {
     executedSql,
     answerText,
     truncated:
-      activeReport?.currentSnapshot?.truncated ?? lastCompletedCharts[0]?.data.truncated ?? false,
+      Boolean(activeReport?.currentSnapshot?.truncated || sourceCharts.some((chart) => chart.data.truncated)),
     notice,
     setNotice,
     isSaving: reportState.isSaving,

@@ -25,10 +25,10 @@ export function reportSheets(
   visibleColumns: readonly string[],
 ): WorkbookSheet[] {
   return charts.map(({ id, chartSpec, data }) => {
-    const columns = id === primaryId && visibleColumns.length
-      ? [...visibleColumns]
-      : inferColumns(data.rows);
-    if (!columns.length) columns.push(chartSpec.categoryKey, ...chartSpec.series.map((series) => series.dataKey));
+    const available = inferColumns(data.rows);
+    if (!available.length) available.push(chartSpec.categoryKey, ...chartSpec.series.map((series) => series.dataKey));
+    const selected = id === primaryId ? visibleColumns.filter((column) => available.includes(column)) : [];
+    const columns = selected.length ? selected : available;
     return {
       title: chartSpec.title,
       subtitle: chartSpec.subtitle,

@@ -1,3 +1,4 @@
+import { columnTitle } from '../../model/report-table';
 import { useEffect, useState } from 'react';
 import type { ChartRow } from '@/shared/ui/charts';
 import check from '../../assets/check.svg';
@@ -102,7 +103,7 @@ export function ResultTable({ rows, totalRowsCount, visibleColumns, truncated = 
                   aria-sort={isSorted ? (ascending ? 'ascending' : 'descending') : undefined}
                 >
                   <button type="button" onClick={() => toggleSort(column)}>
-                    {column} {isSorted && <span aria-hidden="true">{ascending ? '↑' : '↓'}</span>}
+                    {columnTitle(column)} {isSorted && <span aria-hidden="true">{ascending ? '↑' : '↓'}</span>}
                   </button>
                 </th>
               );
@@ -117,7 +118,7 @@ export function ResultTable({ rows, totalRowsCount, visibleColumns, truncated = 
                 const value = row[column];
                 const numeric = typeof value === 'number';
                 return (
-                  <td key={column} className={numeric ? styles.numeric : styles.name}>
+                  <td key={column} data-date={typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)} className={numeric ? styles.numeric : styles.name}>
                     {formatCell(value)}
                   </td>
                 );
