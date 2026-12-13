@@ -1,12 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
 import { CartesianChart } from '../cartesian-chart/CartesianChart';
+import { ChartLegend } from '../chart-legend/ChartLegend';
+import { useChartVisibility } from '../chart-legend/use-chart-visibility';
 import { DonutChart } from '../donut-chart/DonutChart';
 import {
+  computeHorizontalBarHeight,
   hasNumericData,
   prepareCartesianRows,
   prepareDonutBarRows,
   prepareDonutData,
   shouldUseHorizontalBar,
+  visibleChartSeries,
 } from '../model/chart-adaptation';
 import type { ChartRow, ChartSpec, DonutSummary } from '../model/chart-spec';
 import styles from './ChartRenderer.module.css';
@@ -43,6 +47,8 @@ function usePrefersReducedMotion(): boolean {
 export function ChartRenderer({ spec, rows, hideTitle = false, donutSummary }: Props) {
   const [donutOverride, setDonutOverride] = useState<DonutOverride>('auto');
   const prefersReducedMotion = usePrefersReducedMotion();
+  const visibility = useChartVisibility();
+  const { isVisible } = visibility;
 
   useEffect(() => {
     setDonutOverride('auto');
@@ -75,6 +81,10 @@ export function ChartRenderer({ spec, rows, hideTitle = false, donutSummary }: P
     !donutSummary &&
     (donutOverride === 'bar' || donut?.kind === 'bar-fallback');
 
+  const series = useMemo(
+    () => visibleChartSeries(spec.type === 'donut' ? spec.series.slice(0, 1) : spec.series, isVisible),
+    [spec.type, spec.series, isVisible],
+  );
   const cartesian = useMemo(() => {
     if (!hasNumbers) {
       return null;
@@ -82,8 +92,8 @@ export function ChartRenderer({ spec, rows, hideTitle = false, donutSummary }: P
     if (showBarFromDonut) {
       return prepareDonutBarRows(rows, spec);
     }
-    return prepareCartesianRows(rows, spec);
-  }, [hasNumbers, showBarFromDonut, rows, spec]);
+    return prepareCartesianRows(rows, { ...spec, series });
+  }, [hasNumbers, showBarFromDonut, rows, spec, series]);
 
   if (!isKnownType) {
     return (
@@ -131,6 +141,7 @@ export function ChartRenderer({ spec, rows, hideTitle = false, donutSummary }: P
   }
 
   const showHeader = !hideTitle && Boolean(spec.title || spec.subtitle || canToggleDonutView);
+  const horizontal = showBarFromDonut || (spec.type === 'bar' && shouldUseHorizontalBar(spec, cartesian.data));
 
   return (
     <div className={styles.root}>
@@ -160,28 +171,32 @@ export function ChartRenderer({ spec, rows, hideTitle = false, donutSummary }: P
       {spec.type === 'donut' && !showBarFromDonut && donut?.kind === 'pie' ? (
         <DonutChart
           slices={donut.slices}
-          total={donut.total}
           series={spec.series}
           donutSummary={donutSummary}
           prefersReducedMotion={prefersReducedMotion}
         />
+      ) : series.length === 0 || !hasNumericData(cartesian.data, series) ? (
+        <p
+          className={styles.hiddenSeries}
+          style={horizontal ? { blockSize: computeHorizontalBarHeight(cartesian.data.length) } : undefined}
+          role="status"
+        >
+          {series.length === 0 ? 'Выберите ряд в легенде' : 'В выбранных рядах нет числовых данных'}
+        </p>
       ) : (
         <CartesianChart
           kind={spec.type === 'donut' ? 'bar' : spec.type}
-          horizontal={
-            spec.type === 'donut'
-              ? true
-              : spec.type === 'bar'
-                ? shouldUseHorizontalBar(spec, cartesian.data)
-                : false
-          }
+          horizontal={horizontal}
           data={cartesian.data}
-          series={spec.type === 'donut' ? spec.series.slice(0, 1) : spec.series}
+          series={series}
           labelMap={cartesian.labelMap}
           hasNegative={cartesian.hasNegative}
           hasPositive={cartesian.hasPositive}
           prefersReducedMotion={prefersReducedMotion}
         />
+      )}
+      {spec.type !== 'donut' && spec.series.length > 1 && (
+        <ChartLegend variant="series" series={spec.series} visibility={visibility} />
       )}
     </div>
   );

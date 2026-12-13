@@ -8,6 +8,7 @@
 }
 
 .ringCanvas {
+  position: relative;
   inline-size: 100%;
   block-size: 240px;
   min-inline-size: 0;

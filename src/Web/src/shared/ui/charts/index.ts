@@ -1,4 +1,6 @@
 export { ChartRenderer } from './chart-renderer/ChartRenderer';
+export { ChartLegendButton } from './chart-legend-button/ChartLegendButton';
+export { useChartVisibility } from './chart-legend/use-chart-visibility';
 export {
   chartOrientationSchema,
   chartSeriesSchema,
