@@ -75,6 +75,7 @@ export function useWorkspace() {
   const white = params.get('theme') === 'white';
   const urlConversationId = params.get('conversationId');
   const urlReportId = params.get('reportId');
+  const urlShareToken = params.get('share');
 
   const [conversationId, setConversationId] = useState<string>(
     () => urlConversationId || crypto.randomUUID(),
@@ -275,9 +276,22 @@ export function useWorkspace() {
     }
 
     if (urlReportId && loadedReportIdRef.current !== urlReportId) {
-      void loadReportById(urlReportId, controller.signal).catch((err) => {
-        if (!controller.signal.aborted && err instanceof ApiError) setNotice(err.message);
-      });
+      void loadReportById(urlReportId, controller.signal, urlShareToken)
+        .then((loaded) => {
+          if (loaded && !controller.signal.aborted && urlShareToken) {
+            setParams(
+              (current) => {
+                const next = new URLSearchParams(current);
+                next.delete('share');
+                return next;
+              },
+              { replace: true },
+            );
+          }
+        })
+        .catch((err) => {
+          if (!controller.signal.aborted && err instanceof ApiError) setNotice(err.message);
+        });
     } else if (!urlReportId && loadedReportIdRef.current && !chat.isStreaming) {
       clearReport();
       setPendingPreview(null);
@@ -461,6 +475,8 @@ export function useWorkspace() {
     renameReport: reportState.renameReport,
     discardChanges,
     refreshCurrentReport: reportState.refreshCurrentReport,
+    createShareLink: reportState.createShareLink,
+    revokeShareLink: reportState.revokeShareLink,
     exportFile: (format: ExportFormat) =>
       exportReportFile({
         format,

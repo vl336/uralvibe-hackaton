@@ -54,10 +54,13 @@ public sealed class ReportsController(ISender sender) : ControllerBase
     [ProducesResponseType<ReportResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<ActionResult<ReportResponse>> Get(string reportId, CancellationToken cancellationToken) =>
+    public async Task<ActionResult<ReportResponse>> Get(
+        string reportId,
+        [FromQuery] string? shareToken,
+        CancellationToken cancellationToken) =>
         await ExecuteAsync(async () =>
         {
-            var report = await sender.Send(new GetReportQuery(reportId), cancellationToken);
+            var report = await sender.Send(new GetReportQuery(reportId, shareToken), cancellationToken);
             return report is null ? NotFound() : Ok(report);
         });
 
@@ -90,8 +93,9 @@ public sealed class ReportsController(ISender sender) : ControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<IReadOnlyList<ReportSnapshotDto>>> GetSnapshots(
         string reportId,
+        [FromQuery] string? shareToken,
         CancellationToken cancellationToken) =>
-        await ExecuteAsync(async () => Ok(await sender.Send(new GetReportSnapshotsQuery(reportId), cancellationToken)));
+        await ExecuteAsync(async () => Ok(await sender.Send(new GetReportSnapshotsQuery(reportId, shareToken), cancellationToken)));
 
     [HttpGet("{reportId}/access")]
     [ProducesResponseType<IReadOnlyList<ReportAccessGrantDto>>(StatusCodes.Status200OK)]
@@ -126,6 +130,42 @@ public sealed class ReportsController(ISender sender) : ControllerBase
         await ExecuteAsync(async () =>
         {
             await sender.Send(new RevokeReportAccessCommand(reportId, userId), cancellationToken);
+            return NoContent();
+        });
+
+    [HttpGet("{reportId}/share-link")]
+    [ProducesResponseType<ReportShareLinkDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<ReportShareLinkDto>> GetShareLink(
+        string reportId,
+        CancellationToken cancellationToken) =>
+        await ExecuteAsync(async () =>
+        {
+            var link = await sender.Send(new GetReportShareLinkQuery(reportId), cancellationToken);
+            return link is null ? NotFound() : Ok(link);
+        });
+
+    [HttpPost("{reportId}/share-link")]
+    [ProducesResponseType<ReportShareLinkDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<ReportShareLinkDto>> CreateShareLink(
+        string reportId,
+        CancellationToken cancellationToken) =>
+        await ExecuteAsync(async () => Ok(await sender.Send(new CreateReportShareLinkCommand(reportId), cancellationToken)));
+
+    [HttpDelete("{reportId}/share-link")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> RevokeShareLink(
+        string reportId,
+        CancellationToken cancellationToken) =>
+        await ExecuteAsync(async () =>
+        {
+            await sender.Send(new RevokeReportShareLinkCommand(reportId), cancellationToken);
             return NoContent();
         });
 

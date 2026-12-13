@@ -99,6 +99,12 @@ export const reportResponseSchema = z.object({
   updatedAt: z.string().nullable().optional(),
 });
 
+export const reportShareLinkSchema = z.object({
+  token: z.string(),
+  shareUrl: z.string(),
+  createdAt: z.string(),
+});
+
 export type ReportFilterRule = z.infer<typeof reportFilterRuleSchema>;
 export type ReportSortRule = z.infer<typeof reportSortRuleSchema>;
 export type ReportViewConfig = z.infer<typeof reportViewConfigSchema>;
@@ -108,3 +114,4 @@ export type ReportCapabilities = z.infer<typeof reportCapabilitiesSchema>;
 export type ReportSummary = z.infer<typeof reportSummarySchema>;
 export type ReportListResponse = z.infer<typeof reportListResponseSchema>;
 export type Report = z.infer<typeof reportResponseSchema>;
+export type ReportShareLink = z.infer<typeof reportShareLinkSchema>;

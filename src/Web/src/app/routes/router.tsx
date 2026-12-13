@@ -21,6 +21,31 @@ function SessionLoading() {
   );
 }
 
+const guestOnlyPaths = new Set([
+  '/login',
+  '/registration',
+  '/forgot-password',
+  '/reset-password',
+  '/confirm-email',
+]);
+
+function getSafeReturnUrl(params: URLSearchParams, fallback: string): string {
+  const raw = params.get('returnUrl');
+  if (!raw || !raw.startsWith('/') || raw.startsWith('//') || raw.startsWith('/\\')) {
+    return fallback;
+  }
+
+  try {
+    const parsed = new URL(raw, window.location.origin);
+    if (parsed.origin !== window.location.origin || guestOnlyPaths.has(parsed.pathname)) {
+      return fallback;
+    }
+    return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+  } catch {
+    return fallback;
+  }
+}
+
 function ProtectedRoute({
   loginHref,
   children,
@@ -31,12 +56,17 @@ function ProtectedRoute({
   adminOnly?: boolean;
 }) {
   const { status, user } = useAuth();
-  const { search } = useLocation();
+  const { pathname, search, hash } = useLocation();
   if (status === 'loading') {
     return <SessionLoading />;
   }
   if (status === 'unauthenticated') {
-    return <Navigate to={loginHref} replace />;
+    const target = `${pathname}${search}${hash}`;
+    if (pathname === '/' && !search && !hash) {
+      return <Navigate to={loginHref} replace />;
+    }
+    const separator = loginHref.includes('?') ? '&' : '?';
+    return <Navigate to={`${loginHref}${separator}returnUrl=${encodeURIComponent(target)}`} replace />;
   }
   if (adminOnly && user?.role !== 'ADMIN') {
     return <Navigate to={{ pathname: '/settings', search }} replace />;
@@ -67,6 +97,7 @@ export function AppRouter() {
   const theme = params.get('theme') === 'white' ? 'white' : 'paper';
   const themeSearch = params.get('theme') === theme ? `?theme=${theme}` : '';
   const homeHref = `/${themeSearch}`;
+  const returnHref = getSafeReturnUrl(params, homeHref);
   const loginHref = `/login${themeSearch}`;
   const registrationHref = `/registration${themeSearch}`;
   const forgotPasswordHref = `/forgot-password${themeSearch}`;
@@ -85,11 +116,11 @@ export function AppRouter() {
         <Route
           path="/login"
           element={
-            <GuestOnlyRoute homeHref={homeHref}>
+            <GuestOnlyRoute homeHref={returnHref}>
               <LoginPage
                 registrationHref={registrationHref}
                 forgotPasswordHref={forgotPasswordHref}
-                successHref={homeHref}
+                successHref={returnHref}
               />
             </GuestOnlyRoute>
           }

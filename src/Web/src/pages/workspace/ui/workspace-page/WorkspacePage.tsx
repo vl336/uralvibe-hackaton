@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useLocation } from 'react-router';
 import { getUserRoleLabel } from '@/entities/user';
 import { useAuth } from '@/features/auth';
+import { ApiError } from '@/shared/api';
 import grain from '@/shared/styles/page-grain.module.css';
 import { Button } from '@/shared/ui/button/Button';
 import { TextField } from '@/shared/ui/text-field/TextField';
@@ -23,8 +24,11 @@ export function WorkspacePage() {
 
   const [parametersOpen, setParametersOpen] = useState(true);
   const [chatOpen, setChatOpen] = useState(true);
+  const [shareUrl, setShareUrl] = useState('');
+  const [isShareBusy, setIsShareBusy] = useState(false);
   const [saveDialogKey, setSaveDialogKey] = useState(0);
   const saveDialog = useRef<HTMLDialogElement>(null);
+  const shareDialog = useRef<HTMLDialogElement>(null);
   const chatOpenButton = useRef<HTMLButtonElement>(null);
   const chatRegion = useRef<HTMLDivElement>(null);
   const workspaceRegion = useRef<HTMLElement>(null);
@@ -56,11 +60,37 @@ export function WorkspacePage() {
     saveDialog.current?.showModal();
   }
 
-  function shareCurrentReport() {
-    const shareTarget = workspace.report?.shareUrl
-      ? new URL(workspace.report.shareUrl, window.location.origin).toString()
-      : window.location.href;
-    void copy(shareTarget, 'Ссылка на отчёт скопирована.');
+  async function shareCurrentReport() {
+    if (isShareBusy) return;
+    setIsShareBusy(true);
+    try {
+      const link = await workspace.createShareLink();
+      if (!link) return;
+      const fullUrl = new URL(link.shareUrl, window.location.origin).toString();
+      setShareUrl(fullUrl);
+      shareDialog.current?.showModal();
+      await copy(fullUrl, 'Ссылка на отчёт скопирована.');
+    } catch (err) {
+      workspace.setNotice(err instanceof ApiError ? err.message : 'Не удалось создать ссылку на отчёт.');
+    } finally {
+      setIsShareBusy(false);
+    }
+  }
+
+  async function revokeCurrentShareLink() {
+    if (isShareBusy) return;
+    setIsShareBusy(true);
+    try {
+      const ok = await workspace.revokeShareLink();
+      if (!ok) return;
+      setShareUrl('');
+      shareDialog.current?.close();
+      workspace.setNotice('Доступ по ссылке отозван.');
+    } catch (err) {
+      workspace.setNotice(err instanceof ApiError ? err.message : 'Не удалось отозвать ссылку.');
+    } finally {
+      setIsShareBusy(false);
+    }
   }
 
   function openChat() {
@@ -101,7 +131,7 @@ export function WorkspacePage() {
               onSave={() => (workspace.saved ? void workspace.saveReport() : openSave(false))}
               onDiscard={workspace.discardChanges}
               onRename={() => openSave(false)}
-              onShare={() => (workspace.saved ? shareCurrentReport() : openSave(true))}
+              onShare={() => (workspace.saved ? void shareCurrentReport() : openSave(true))}
               onExport={workspace.exportFile}
             />
           </div>
@@ -188,7 +218,7 @@ export function WorkspacePage() {
             if (ok) {
               saveDialog.current?.close();
               if (share) {
-                shareCurrentReport();
+                void shareCurrentReport();
               }
             }
           }}
@@ -211,6 +241,46 @@ export function WorkspacePage() {
             </Button>
           </div>
         </form>
+      </dialog>
+      <dialog
+        ref={shareDialog}
+        className={styles.dialog}
+        aria-labelledby="share-report-title"
+      >
+        <div>
+          <h2 id="share-report-title">Поделиться отчётом</h2>
+          <TextField
+            name="shareUrl"
+            label="Ссылка для авторизованных пользователей"
+            value={shareUrl}
+            readOnly
+            onFocus={(event) => event.currentTarget.select()}
+          />
+          <div className={styles.dialogActions}>
+            <Button
+              variant="secondary"
+              size="compact"
+              disabled={isShareBusy}
+              onClick={() => void revokeCurrentShareLink()}
+            >
+              Отозвать ссылку
+            </Button>
+            <Button
+              variant="secondary"
+              size="compact"
+              onClick={() => shareDialog.current?.close()}
+            >
+              Закрыть
+            </Button>
+            <Button
+              size="compact"
+              disabled={!shareUrl}
+              onClick={() => void copy(shareUrl, 'Ссылка на отчёт скопирована.')}
+            >
+              Копировать
+            </Button>
+          </div>
+        </div>
       </dialog>
       <div className={styles.status} data-visible={Boolean(workspace.notice)}>
         <span role="status">{workspace.notice}</span>

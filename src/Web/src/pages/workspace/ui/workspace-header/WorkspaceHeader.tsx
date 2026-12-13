@@ -42,6 +42,7 @@ export function WorkspaceHeader({
   const saved = report?.status === 'saved';
   const readOnly = report?.capabilities?.canEdit === false;
   const canEdit = !readOnly;
+  const canShare = canEdit && report?.capabilities?.canShare !== false && (!saved || report?.capabilities?.canShare === true);
   const statusText = readOnly
     ? 'Только просмотр'
     : saved
@@ -118,9 +119,11 @@ export function WorkspaceHeader({
             {isSaving ? 'Сохранение…' : saved ? 'Сохранить изменения' : 'Сохранить отчёт'}
           </Button>
         )}
-        <Button variant="secondary" size="compact" className={styles.share} aria-label="Поделиться отчётом" onClick={onShare}>
-          <img alt="" src={share} />
-        </Button>
+        {canShare && (
+          <Button variant="secondary" size="compact" className={styles.share} aria-label="Поделиться отчётом" onClick={onShare}>
+            <img alt="" src={share} />
+          </Button>
+        )}
         <ActionMenu
           label="Экспорт результата"
           triggerContent={<>Экспорт <img alt="" src={chevron} /></>}

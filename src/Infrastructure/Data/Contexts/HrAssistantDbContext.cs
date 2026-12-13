@@ -22,6 +22,7 @@ public sealed class HrAssistantDbContext(DbContextOptions<HrAssistantDbContext> 
     public DbSet<ReportTemplate> ReportTemplates => Set<ReportTemplate>();
     public DbSet<ReportSnapshot> ReportSnapshots => Set<ReportSnapshot>();
     public DbSet<ReportAccess> ReportAccess => Set<ReportAccess>();
+    public DbSet<ReportShareLink> ReportShareLinks => Set<ReportShareLink>();
     public DbSet<ReportFavorite> ReportFavorites => Set<ReportFavorite>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -363,9 +364,36 @@ public sealed class HrAssistantDbContext(DbContextOptions<HrAssistantDbContext> 
             entity.Property(e => e.Permission).HasColumnName("permission").IsRequired();
             entity.Property(e => e.GrantedBy).HasColumnName("granted_by").IsRequired();
             entity.Property(e => e.GrantedAt).HasColumnName("granted_at");
+            entity.Property(e => e.ShareLinkId).HasColumnName("share_link_id");
             entity.HasIndex(e => e.UserId, "ix_report_access_user");
+            entity.HasIndex(e => e.ShareLinkId, "ix_report_access_share_link_id")
+                .HasFilter("share_link_id IS NOT NULL");
             entity.HasOne(e => e.Report)
                 .WithMany(r => r.AccessGrants)
+                .HasForeignKey(e => e.ReportId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<ReportShareLink>()
+                .WithMany()
+                .HasForeignKey(e => e.ShareLinkId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ReportShareLink>(entity =>
+        {
+            entity.ToTable("report_share_links", "public");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).HasColumnName("id");
+            entity.Property(e => e.ReportId).HasColumnName("report_id").IsRequired();
+            entity.Property(e => e.Token).HasColumnName("token").IsRequired();
+            entity.Property(e => e.CreatedBy).HasColumnName("created_by").IsRequired();
+            entity.Property(e => e.CreatedAt).HasColumnName("created_at");
+            entity.Property(e => e.RevokedAt).HasColumnName("revoked_at");
+            entity.HasIndex(e => e.Token).IsUnique();
+            entity.HasIndex(e => e.ReportId, "ux_report_share_links_active_report")
+                .IsUnique()
+                .HasFilter("revoked_at IS NULL");
+            entity.HasOne(e => e.Report)
+                .WithMany(r => r.ShareLinks)
                 .HasForeignKey(e => e.ReportId)
                 .OnDelete(DeleteBehavior.Cascade);
         });

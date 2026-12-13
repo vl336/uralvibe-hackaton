@@ -7,6 +7,7 @@ public sealed class ReportAccess
     public string Permission { get; set; } = "viewer";
     public required string GrantedBy { get; set; }
     public DateTimeOffset GrantedAt { get; set; }
+    public string? ShareLinkId { get; set; }
 
     public Report? Report { get; set; }
 }

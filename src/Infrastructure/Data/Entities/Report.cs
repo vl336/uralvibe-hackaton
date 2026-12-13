@@ -44,5 +44,7 @@ public sealed class Report
 
     public ICollection<ReportAccess> AccessGrants { get; } = [];
 
+    public ICollection<ReportShareLink> ShareLinks { get; } = [];
+
     public ICollection<ReportFavorite> Favorites { get; } = [];
 }
