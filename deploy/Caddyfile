@@ -18,6 +18,13 @@
 		}
 	}
 
+	@langfuse path /langfuse /langfuse/*
+	handle @langfuse {
+		reverse_proxy langfuse:3000 {
+			stream_timeout 5m
+		}
+	}
+
 	handle {
 		root * /srv
 		try_files {path} /index.html

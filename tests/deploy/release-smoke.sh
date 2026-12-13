@@ -46,7 +46,7 @@ docker() {
             trace "$side-pull"; [[ $mode != pull-error ]] ;;
         'run --pull never --rm --no-deps migrate')
             trace migrate; [[ $mode != migrate-error ]] ;;
-        "up -d --pull never --wait --wait-timeout 90 api caddy$tag")
+        "up -d --pull never --wait --wait-timeout 300 api caddy$tag")
             trace "$side-up${tag:+-redis}"
             if [[ $side == old ]]; then touch "$HOME/rollback"
             elif [[ $mode == up-error || $mode == unsafe ]]; then return 99; fi ;;

@@ -126,6 +126,18 @@ jobs:
             --context=dir://${{ gitverse.workspace }}/.ci-context --dockerfile=Dockerfile
             --target=caddy --skip-unused-stages --no-push --no-push-cache
 
+  docker-langfuse-pr:
+    if: ${{ gitverse.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Build Langfuse web image with /langfuse base path
+        uses: docker://gcr.io/kaniko-project/executor:v1.24.0
+        with:
+          args: >-
+            --context=git://github.com/langfuse/langfuse.git#refs/tags/v4.97.0
+            --dockerfile=web/Dockerfile --build-arg=NEXT_PUBLIC_BASE_PATH=/langfuse
+            --no-push --no-push-cache
+
   publish-metadata:
     needs: [dotnet, frontend, release-smoke, compose]
     if: ${{ gitverse.event_name == 'push' && gitverse.ref == 'refs/heads/master' }}
@@ -224,6 +236,41 @@ jobs:
             --label=org.opencontainers.image.revision=${{ gitverse.sha }}
             --label=ru.metron.compose-sha256=${{ needs.publish-metadata.outputs.compose_sha }}
             --destination=${{ env.REGISTRY }}/metron-caddy:${{ gitverse.sha }}
+
+      - name: Remove registry credentials
+        if: ${{ always() }}
+        run: rm -f -- .ci-registry/config.json
+
+  docker-langfuse:
+    needs: publish-metadata
+    if: ${{ gitverse.event_name == 'push' && gitverse.ref == 'refs/heads/master' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Prepare registry credentials
+        env:
+          REGISTRY_KEY: ${{ secrets.YC_REGISTRY_PUSH_KEY_JSON }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "${REGISTRY_KEY:?Set YC_REGISTRY_PUSH_KEY_JSON}"
+          umask 077
+          mkdir .ci-registry
+          auth=$(printf 'json_key:%s' "$REGISTRY_KEY" | base64 -w0)
+          printf '{"auths":{"cr.yandex":{"auth":"%s"}}}\n' "$auth" > .ci-registry/config.json
+
+      - name: Publish Langfuse web image
+        uses: docker://gcr.io/kaniko-project/executor:v1.24.0
+        env:
+          DOCKER_CONFIG: ${{ gitverse.workspace }}/.ci-registry
+        with:
+          args: >-
+            --context=git://github.com/langfuse/langfuse.git#refs/tags/v4.97.0
+            --dockerfile=web/Dockerfile --build-arg=NEXT_PUBLIC_BASE_PATH=/langfuse
+            --destination=${{ env.REGISTRY }}/metron-langfuse-web:${{ gitverse.sha }}
 
       - name: Remove registry credentials
         if: ${{ always() }}
