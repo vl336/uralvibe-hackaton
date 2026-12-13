@@ -17,6 +17,26 @@ namespace Api.Tests;
 public sealed partial class ChatsAndReportsEndToEndTests
 {
     [Fact]
+    public async Task AnalyticsAccess_PreservesHistoricalDepartmentButDisallowsNewAssignments()
+    {
+        await AssignManagerScopeAsync(userAId, 123);
+        using var owner = CreateAccessClient(userAId);
+        var profile = await owner.GetFromJsonAsync<CurrentUserResponse>("/api/users/me");
+        Assert.NotNull(profile);
+        Assert.Contains("analytics.execute", profile.Permissions);
+
+        await SetAccessRoleAsync(userBId, "ADMIN");
+        using var admin = CreateAccessClient(userBId);
+        using var response = await admin.PutAsJsonAsync($"/api/admin/users/{userAId}/roles", new
+        {
+            roleCode = "MANAGER",
+            allOrganizations = false,
+            organizationScopes = new[] { new { organizationUnitId = 123, includeChildren = true } }
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
     public async Task AnalyticsAccess_DoesNotGrantAnalyticsForLegacyUnknownDepartment()
     {
         using var client = CreateAccessClient(userAId);

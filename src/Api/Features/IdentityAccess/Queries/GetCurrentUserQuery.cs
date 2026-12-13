@@ -18,8 +18,9 @@ internal sealed class GetCurrentUserQueryHandler(
         var profile = await repository.FindActiveProfileAsync(query.UserId, cancellationToken);
         if (profile is null || profile.Access.Organizations.Count == 0) return profile;
 
-        var units = directory.Read(cancellationToken);
-        var valid = profile.Access.Organizations.All(scope => units.Any(unit => unit.Id == scope.OrganizationUnitId));
+        // Старые назначения могут ссылаться на подразделения до реорганизации.
+        var ids = profile.Access.Organizations.Select(scope => scope.OrganizationUnitId);
+        var valid = directory.ContainsAllIncludingHistorical(ids, cancellationToken);
         return valid ? profile : profile with { Access = AnalyticsAccess.Denied };
     }
 }
