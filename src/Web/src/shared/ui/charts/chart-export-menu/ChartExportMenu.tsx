@@ -1,0 +1,94 @@
+import { useState, type RefObject } from 'react';
+import { downloadResultFile } from '@/shared/lib/download-file/download-result-file';
+import { createWorkbook, type ExportCell } from '@/shared/lib/spreadsheet/create-workbook';
+import type { WorkbookChart } from '@/shared/lib/spreadsheet/workbook-chart';
+import { ActionMenu } from '../../action-menu/ActionMenu';
+import { getSeriesColor } from '../model/chart-format';
+import styles from './ChartExportMenu.module.css';
+
+type Format = 'png' | 'xlsx';
+
+type Props = {
+  target: RefObject<HTMLDivElement | null>;
+  title: string;
+  chartKind: WorkbookChart['kind'];
+  hideValueAxis?: boolean;
+  colors?: readonly string[];
+  columns: readonly string[];
+  rows: readonly ExportCell[][];
+};
+
+function isChartContent(node: HTMLElement) {
+  return !(node instanceof Element && node.matches('[data-png-exclude], .recharts-tooltip-wrapper'));
+}
+
+async function renderPng(chart: HTMLDivElement | null) {
+  if (!chart?.querySelector('svg.recharts-surface')) throw new Error('График ещё не отрисован.');
+  const { toBlob } = await import('html-to-image');
+  const blob = await toBlob(chart, {
+    backgroundColor: getComputedStyle(chart).getPropertyValue('--chart-surface').trim(),
+    filter: isChartContent,
+    pixelRatio: 2,
+  });
+  if (!blob?.size) throw new Error('Пустое изображение графика.');
+  return blob;
+}
+
+function readChartStyle(target: HTMLDivElement | null, colors: readonly string[]): WorkbookChart['style'] {
+  const styles = getComputedStyle(target ?? document.documentElement);
+  const readToken = (token: string) => styles.getPropertyValue(token).trim();
+  return {
+    background: readToken('--chart-surface'),
+    border: readToken('--chart-border'),
+    text: readToken('--chart-text'),
+    muted: readToken('--chart-muted'),
+    grid: readToken('--chart-grid'),
+    colors: colors.map((color) => {
+      const token = /^var\((--[\w-]+)\)$/.exec(color)?.[1];
+      return token ? readToken(token) : color;
+    }),
+  };
+}
+
+export function ChartExportMenu({ target, title, chartKind, hideValueAxis, colors, columns, rows }: Props) {
+  const [status, setStatus] = useState<'idle' | 'exporting' | 'error'>('idle');
+
+  async function exportChart(format: Format) {
+    if (status === 'exporting') return;
+
+    setStatus('exporting');
+    try {
+      const name = title.replace(/[^\p{L}\p{N}._-]+/gu, ' ').trim().slice(0, 100).trimEnd();
+      const file = format === 'png'
+        ? await renderPng(target.current)
+        : await createWorkbook(columns, rows, {
+            kind: chartKind,
+            title,
+            hideValueAxis,
+            style: readChartStyle(
+              target.current,
+              colors ?? Array.from({ length: columns.length - 1 }, (_, index) => getSeriesColor(index)),
+            ),
+          });
+      downloadResultFile(file, `metron-${name || 'график'}.${format}`);
+      setStatus('idle');
+    } catch {
+      setStatus('error');
+    }
+  }
+
+  return (
+    <div className={styles.menu} data-png-exclude="" aria-busy={status === 'exporting'}>
+      <ActionMenu
+        compact
+        align="end"
+        label={title ? `Экспорт графика: ${title}` : 'Экспорт графика'}
+        items={[
+          { id: 'png', label: 'Экспорт в PNG', disabled: status === 'exporting', onSelect: () => void exportChart('png') },
+          { id: 'xlsx', label: 'Экспорт в Excel', disabled: status === 'exporting', onSelect: () => void exportChart('xlsx') },
+        ]}
+      />
+      {status === 'error' && <span className={styles.error} role="alert">Не удалось скачать файл. Попробуйте ещё раз.</span>}
+    </div>
+  );
+}

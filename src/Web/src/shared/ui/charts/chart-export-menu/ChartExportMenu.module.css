@@ -1,0 +1,18 @@
+.menu {
+  position: relative;
+  flex: none;
+}
+
+.error {
+  position: absolute;
+  z-index: 1;
+  inset-block-start: calc(100% + 4px);
+  inset-inline-end: 0;
+  inline-size: min(220px, calc(100vw - 48px));
+  padding: 8px;
+  color: var(--chart-text);
+  background: var(--chart-surface);
+  border: 1px solid var(--chart-border);
+  border-radius: 6px;
+  font-size: var(--chart-label-size);
+}

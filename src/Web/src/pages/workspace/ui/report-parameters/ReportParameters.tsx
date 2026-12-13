@@ -10,6 +10,7 @@ type Props = {
   visibleColumns: readonly string[];
   filterColumn: string;
   filterValue: string;
+  resetKey?: number;
   onFilter: (column: string, value: string) => void;
   onColumns: (columns: string[]) => void;
 };
@@ -19,6 +20,7 @@ export function ReportParameters({
   visibleColumns,
   filterColumn,
   filterValue,
+  resetKey,
   onFilter,
   onColumns,
 }: Props) {
@@ -28,7 +30,7 @@ export function ReportParameters({
   useEffect(() => {
     setSelectedColumn(filterColumn);
     setSearchText(filterValue);
-  }, [filterColumn, filterValue]);
+  }, [filterColumn, filterValue, resetKey]);
 
   return (
     <aside className={styles.parameters} id="report-parameters" aria-label="Параметры отчёта">

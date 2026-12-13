@@ -1,4 +1,4 @@
-import { ChartRenderer, type ChartSpec } from '@/shared/ui/charts';
+import { ChartLegendButton, ChartRenderer, useChartVisibility, type ChartSpec } from '@/shared/ui/charts';
 import type { UsageDashboard } from '../../api/dashboard';
 import { formatCount, formatRatio } from '../../lib/format';
 import styles from './QualityBreakdown.module.css';
@@ -12,34 +12,46 @@ const qualitySpec: ChartSpec = {
 };
 
 export function QualityBreakdown({ quality }: { quality: UsageDashboard['quality'] }) {
+  const { isVisible, toggle } = useChartVisibility();
   const rows = [
     { label: 'Верно', count: quality.correct },
     { label: 'С ошибкой', count: quality.incorrect },
   ];
+  const selected = rows.filter(({ label }) => isVisible(label));
+  const single = selected.length === 1 ? selected[0] : null;
+
   return (
     <section className={styles.panel} aria-labelledby="usage-quality">
       <h2 id="usage-quality">{qualitySpec.title}</h2>
-      <p>Доля корректных среди проверенных ответов</p>
+      <p>{single ? 'Число ответов в выбранной категории' : 'Доля корректных среди проверенных ответов'}</p>
       {quality.evaluated > 0 ? (
         <>
-          <ChartRenderer
-            spec={qualitySpec}
-            rows={rows}
-            hideTitle
-            donutSummary={{
-              value: formatRatio(quality.accuracy),
-              caption: 'верно',
-              colors: ['var(--chart-positive)', 'var(--chart-negative)'],
-            }}
-          />
-          <dl className={styles.legend}>
+          {selected.some(({ count }) => count > 0) ? (
+            <ChartRenderer
+              spec={qualitySpec}
+              rows={rows.map((row) => isVisible(row.label) ? row : { ...row, count: 0 })}
+              hideTitle
+              donutSummary={{
+                value: single ? formatCount(single.count) : formatRatio(quality.accuracy),
+                caption: single ? single.label : 'верно',
+                colors: ['var(--chart-positive)', 'var(--chart-negative)'],
+              }}
+            />
+          ) : (
+            <div className={styles.hint} role="status">
+              {single ? 'В этой категории пока нет ответов' : 'Выберите категорию в легенде'}
+            </div>
+          )}
+          <ul className={styles.legend} aria-label="Категории ответов">
             {rows.map(({ label, count }) => (
-              <div key={label}>
-                <dt>{label}</dt>
-                <dd>{formatCount(count)}</dd>
-              </div>
+              <li key={label}>
+                <ChartLegendButton className={styles.legendItem} visible={isVisible(label)} onToggle={() => toggle(label)}>
+                  <span>{label}</span>
+                  <strong>{formatCount(count)}</strong>
+                </ChartLegendButton>
+              </li>
             ))}
-          </dl>
+          </ul>
         </>
       ) : (
         <p className={styles.empty}>

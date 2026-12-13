@@ -1,0 +1,38 @@
+.button {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  min-block-size: 26px;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition: background-color var(--chart-motion-ms) ease-out;
+}
+
+.button[aria-pressed='false'] {
+  color: var(--chart-muted);
+  text-decoration: line-through;
+}
+
+.button[aria-pressed='false'] > [aria-hidden='true'],
+.button[aria-pressed='false']::before {
+  opacity: 0.45;
+}
+
+.button[aria-pressed='false'] > span {
+  text-decoration: line-through;
+}
+
+.button:hover,
+.button:focus-visible {
+  background-color: var(--chart-selection);
+}
+
+.button:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: -2px;
+}

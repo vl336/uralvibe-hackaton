@@ -11,18 +11,17 @@ type Props = {
   role: string;
   notice?: string;
   onDismissNotice?: () => void;
-  onNotifications?: () => void;
   children: ReactNode;
 };
 
 export function AppSectionLayout({
-  section, breadcrumb, white, role, notice, onDismissNotice, onNotifications, children,
+  section, breadcrumb, white, role, notice, onDismissNotice, children,
 }: Props) {
   return (
     <div className={`${styles.shell} ${grain.grain}`}>
       <SectionSidebar section={section} white={white} role={role} />
       <main className={styles.main}>
-        <SectionToolbar breadcrumb={breadcrumb} onNotifications={onNotifications} />
+        <SectionToolbar breadcrumb={breadcrumb} />
         {children}
         {onDismissNotice && (
           <div role="status" className={styles.notice} data-visible={Boolean(notice)}>
