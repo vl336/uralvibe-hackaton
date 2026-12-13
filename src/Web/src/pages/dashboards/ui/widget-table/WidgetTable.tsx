@@ -1,5 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { formatCell, type DashboardSource } from '@/entities/dashboard';
+import { createCsv, downloadResultFile } from '@/features/export-result';
 import styles from './WidgetTable.module.css';
 
 const collator = new Intl.Collator('ru', { numeric: true, sensitivity: 'base' });
@@ -62,9 +63,14 @@ export function WidgetTable({ source }: { source: DashboardSource }) {
       <footer>
         <span aria-live="polite">{rows.length ? `${start + 1}–${Math.min(start + size, rows.length)} из ${rows.length}` : 'Нет строк'}
           {source.truncated && ' · выборка ограничена'}</span>
-        <button aria-label="Предыдущая страница" disabled={!page} onClick={() => setIndex(start - size)}>‹</button>
-        {page + 1} / {pages}
-        <button aria-label="Следующая страница" disabled={page === pages - 1} onClick={() => setIndex(start + size)}>›</button>
+        <button type="button" className={styles.csv} aria-label="Скачать все строки в CSV"
+          title="Скачать все строки в CSV" disabled={!rows.length || !columns.length}
+          onClick={() => downloadResultFile(createCsv(columns, rows), 'metron-table.csv')}>CSV</button>
+        <div className={styles.pagination}>
+          <button aria-label="Предыдущая страница" disabled={!page} onClick={() => setIndex(start - size)}>‹</button>
+          {page + 1} / {pages}
+          <button aria-label="Следующая страница" disabled={page === pages - 1} onClick={() => setIndex(start + size)}>›</button>
+        </div>
       </footer>
     </div>
   );

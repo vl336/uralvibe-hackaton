@@ -1,4 +1,4 @@
-import { createWorkbook, downloadResultFile, type ExportFormat } from '@/features/export-result';
+import { createCsv, createWorkbook, downloadResultFile, toExportCell, type ExportFormat } from '@/features/export-result';
 import type { ChartRow } from '@/shared/ui/charts';
 
 export type ReportView = 'table' | 'chart' | 'text' | 'sql';
@@ -15,22 +15,6 @@ export function inferColumns(rows: readonly ChartRow[]): string[] {
     }
   }
   return Array.from(keys);
-}
-
-function toExportCell(value: unknown): string | number | boolean | null {
-  if (value == null) return null;
-  if (typeof value === 'string' || typeof value === 'boolean') return value;
-  if (typeof value === 'number' && Number.isFinite(value)) return value;
-  return typeof value === 'object' ? JSON.stringify(value) ?? null : String(value);
-}
-
-function escapeCsvCell(value: ReturnType<typeof toExportCell>): string {
-  const raw = value == null ? '' : String(value);
-  const safe = typeof value === 'string' && /^[\s]*[=+\-@]/u.test(raw) ? `'${raw}` : raw;
-  if (/[;"\r\n]/.test(safe)) {
-    return `"${safe.replace(/"/g, '""')}"`;
-  }
-  return safe;
 }
 
 export async function exportReportFile(options: {
@@ -61,24 +45,17 @@ export async function exportReportFile(options: {
   }
 
   const columns = tableColumns.length > 0 ? tableColumns : ['Ответ'];
-  const rows = tableColumns.length > 0
-    ? options.rows.map((row) => columns.map((column) => toExportCell(row[column])))
-    : [[options.answerText]];
+  const rows: readonly ChartRow[] = tableColumns.length > 0 ? options.rows : [{ Ответ: options.answerText }];
 
   if (options.format === 'xlsx') {
     try {
-      downloadResultFile(await createWorkbook(columns, rows), 'metron-report.xlsx');
+      const cells = rows.map(row => columns.map(column => toExportCell(row[column])));
+      downloadResultFile(await createWorkbook(columns, cells), 'metron-report.xlsx');
     } catch {
       options.onNotice('Не удалось подготовить файл Excel.');
     }
     return;
   }
 
-  const header = columns.map(escapeCsvCell).join(';');
-  const lines = rows.map((row) => row.map(escapeCsvCell).join(';'));
-  const csvBody = '\uFEFF' + [header, ...lines].join('\r\n');
-  downloadResultFile(
-    new Blob([csvBody], { type: 'text/csv;charset=utf-8' }),
-    'metron-report.csv',
-  );
+  downloadResultFile(createCsv(columns, rows), 'metron-report.csv');
 }
