@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   getConversation,
+  stripRechartsBlocks,
   streamAnalyticsChat,
   type ChatMessage,
   type CompletedAnalyticsResult,
@@ -9,11 +10,10 @@ import {
 } from '@/entities/analytics';
 import { useAuth } from '@/features/auth';
 import { ApiError } from '@/shared/api';
-import { stripRechartsBlocks } from '../lib/export-report';
 
 type Options = {
   conversationId: string;
-  onHistory: (history: ConversationHistory, signal: AbortSignal) => Promise<void>;
+  onHistory?: (history: ConversationHistory, signal: AbortSignal) => Promise<void>;
   onCompleted: (result: CompletedAnalyticsResult, signal: AbortSignal) => Promise<void>;
   onNotice: (message: string) => void;
 };
@@ -55,7 +55,7 @@ export function useWorkspaceChat({ conversationId, onHistory, onCompleted, onNot
         { id: `${item.position}-q`, role: 'user', text: item.question, createdAt: item.createdAt },
         assistantMessage(item),
       ]));
-      await onHistory(history, signal);
+      await onHistory?.(history, signal);
     } catch (err) {
       if (signal.aborted) return;
       if (err instanceof ApiError && err.status === 404) {

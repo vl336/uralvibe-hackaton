@@ -8,7 +8,7 @@ import { Button } from '@/shared/ui/button/Button';
 import { TextField } from '@/shared/ui/text-field/TextField';
 import { SectionSidebar } from '@/widgets/app-section-layout';
 import { useWorkspace } from '../../model/use-workspace';
-import { ChatPanel } from '../chat-panel/ChatPanel';
+import { ChatPanel } from '@/widgets/analytics-chat';
 import { ChatResizeHandle } from '../chat-resize-handle/ChatResizeHandle';
 import { ReportParameters } from '../report-parameters/ReportParameters';
 import { ReportResult } from '../report-result/ReportResult';

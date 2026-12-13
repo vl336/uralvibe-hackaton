@@ -1,3 +1,4 @@
+export { stripRechartsBlocks } from './model/answer';
 export {
   deleteConversation,
   getConversation,

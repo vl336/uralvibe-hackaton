@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
-import type { AnalyticsChart, CompletedAnalyticsResult, ConversationHistory } from '@/entities/analytics';
+import { stripRechartsBlocks, type AnalyticsChart, type CompletedAnalyticsResult, type ConversationHistory } from '@/entities/analytics';
 import type { Report, ReportFilterRule, ReportViewConfig } from '@/entities/report';
 import type { ExportFormat } from '@/features/export-result';
 import { ApiError } from '@/shared/api';
@@ -9,12 +9,11 @@ import {
   exportReportFile,
   inferColumns,
   isReportView,
-  stripRechartsBlocks,
   type ReportView,
 } from '../lib/export-report';
 import { hasLayoutChanged, type ChartLayout } from './chart-layout';
 import { filterRows, orderCharts, reportCharts } from './report-charts';
-import { useWorkspaceChat } from './use-workspace-chat';
+import { useWorkspaceChat } from '@/widgets/analytics-chat';
 import { useWorkspaceReport } from './use-workspace-report';
 
 export type { ReportView } from '../lib/export-report';
