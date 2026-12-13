@@ -41,17 +41,22 @@
 }
 
 .actions .voice {
-  inline-size: 34px;
-  block-size: 34px;
+  inline-size: 36px;
+  block-size: 36px;
   padding: 0;
   border-radius: 8px;
 }
 
-.actions .voice[aria-pressed='true'] { background: var(--surface-selected); }
-.actions .send {
-  inline-size: 34px;
-  block-size: 34px;
+.actions .send[data-icon='send'][data-compact] {
+  inline-size: 36px;
+  block-size: 36px;
   border-radius: 8px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .form {
+    transition: none;
+  }
 }
 
 .actions [aria-disabled='true'] { cursor: default; opacity: 0.55; }

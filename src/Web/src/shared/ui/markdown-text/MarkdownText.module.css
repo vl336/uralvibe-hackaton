@@ -1,5 +1,6 @@
 .root {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
   color: var(--text-primary);
   font: 400 15px/1.55 var(--font-ui);
@@ -53,6 +54,7 @@
 }
 
 .tableWrap {
+  min-inline-size: 0;
   overflow-x: auto;
   border: 1px solid var(--border-card);
   border-radius: 6px;

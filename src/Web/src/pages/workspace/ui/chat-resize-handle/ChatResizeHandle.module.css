@@ -32,3 +32,9 @@
 @media (max-width: 900px) {
   .handle { display: none; }
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .handle::before {
+    transition: none;
+  }
+}
