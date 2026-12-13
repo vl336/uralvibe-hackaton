@@ -32,6 +32,7 @@ export function useWorkspace() {
   const white = params.get('theme') === 'white';
   const urlConversationId = params.get('conversationId');
   const urlReportId = params.get('reportId');
+  const urlShareToken = params.get('share');
 
   const [conversationId, setConversationId] = useState<string>(
     () => urlConversationId || crypto.randomUUID(),
@@ -192,9 +193,22 @@ export function useWorkspace() {
     }
 
     if (urlReportId && loadedReportIdRef.current !== urlReportId) {
-      void loadReportById(urlReportId, controller.signal).catch((err) => {
-        if (!controller.signal.aborted && err instanceof ApiError) setNotice(err.message);
-      });
+      void loadReportById(urlReportId, controller.signal, urlShareToken)
+        .then(() => {
+          if (!controller.signal.aborted && urlShareToken) {
+            setParams(
+              (current) => {
+                const next = new URLSearchParams(current);
+                next.delete('share');
+                return next;
+              },
+              { replace: true },
+            );
+          }
+        })
+        .catch((err) => {
+          if (!controller.signal.aborted && err instanceof ApiError) setNotice(err.message);
+        });
     }
 
     return () => controller.abort();
@@ -296,6 +310,8 @@ export function useWorkspace() {
     startNewChat,
     saveReport: (newTitle: string) => reportState.saveReport(newTitle, view, lastResultId),
     refreshCurrentReport: reportState.refreshCurrentReport,
+    createShareLink: reportState.createShareLink,
+    revokeShareLink: reportState.revokeShareLink,
     exportFile: (format: ExportFormat) =>
       exportReportFile({
         format,

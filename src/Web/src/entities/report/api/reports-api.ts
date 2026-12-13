@@ -1,11 +1,13 @@
-import { requestJson, requestVoid } from '@/shared/api';
+import { ApiError, requestJson, requestVoid } from '@/shared/api';
 import {
   reportListResponseSchema,
   reportResponseSchema,
+  reportShareLinkSchema,
   reportSnapshotSchema,
   type ListReportsParams,
   type Report,
   type ReportListResponse,
+  type ReportShareLink,
   type ReportSnapshot,
   type ReportViewConfig,
 } from '../model/types';
@@ -65,11 +67,57 @@ export async function getReport(
   reportId: string,
   accessToken: string,
   signal?: AbortSignal,
+  shareToken?: string | null,
 ): Promise<Report> {
-  return requestJson(`/api/reports/${encodeURIComponent(reportId)}`, {
+  const query = shareToken ? `?shareToken=${encodeURIComponent(shareToken)}` : '';
+  return requestJson(`/api/reports/${encodeURIComponent(reportId)}${query}`, {
     accessToken,
     signal,
     schema: reportResponseSchema,
+  });
+}
+
+export async function getReportShareLink(
+  reportId: string,
+  accessToken: string,
+  signal?: AbortSignal,
+): Promise<ReportShareLink | null> {
+  try {
+    return await requestJson(`/api/reports/${encodeURIComponent(reportId)}/share-link`, {
+      accessToken,
+      signal,
+      schema: reportShareLinkSchema,
+    });
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 404) {
+      return null;
+    }
+    throw err;
+  }
+}
+
+export async function createReportShareLink(
+  reportId: string,
+  accessToken: string,
+  signal?: AbortSignal,
+): Promise<ReportShareLink> {
+  return requestJson(`/api/reports/${encodeURIComponent(reportId)}/share-link`, {
+    method: 'POST',
+    accessToken,
+    signal,
+    schema: reportShareLinkSchema,
+  });
+}
+
+export async function revokeReportShareLink(
+  reportId: string,
+  accessToken: string,
+  signal?: AbortSignal,
+): Promise<void> {
+  return requestVoid(`/api/reports/${encodeURIComponent(reportId)}/share-link`, {
+    method: 'DELETE',
+    accessToken,
+    signal,
   });
 }
 

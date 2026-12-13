@@ -1,8 +1,11 @@
 export {
   createReport,
+  createReportShareLink,
   getReport,
+  getReportShareLink,
   listReports,
   refreshReport,
+  revokeReportShareLink,
   setReportFavorite,
   updateReport,
 } from './api/reports-api';
@@ -14,6 +17,7 @@ export type {
   ReportFilterRule,
   ReportListResponse,
   ReportPanel,
+  ReportShareLink,
   ReportSnapshot,
   ReportSortRule,
   ReportSummary,

@@ -1,5 +1,15 @@
 import { useCallback, useRef, useState } from 'react';
-import { createReport, getReport, refreshReport, setReportFavorite, updateReport, type Report } from '@/entities/report';
+import {
+  createReport,
+  createReportShareLink,
+  getReport,
+  refreshReport,
+  revokeReportShareLink,
+  setReportFavorite,
+  updateReport,
+  type Report,
+  type ReportShareLink,
+} from '@/entities/report';
 import { useAuth } from '@/features/auth';
 import { ApiError } from '@/shared/api';
 import type { ReportView } from '../lib/export-report';
@@ -28,17 +38,36 @@ export function useWorkspaceReport({ onLoaded, onReportIdChanged, onNotice }: Op
   const clearReport = useCallback(() => selectReport(null), [selectReport]);
 
   const loadReportById = useCallback(
-    async (reportId: string, signal?: AbortSignal) => {
+    async (reportId: string, signal?: AbortSignal, shareToken?: string | null) => {
       if (loadedReportIdRef.current !== reportId) clearReport();
       const token = await getAccessToken();
       if (!token || signal?.aborted) return;
-      const loaded = await getReport(reportId, token, signal);
+      const loaded = await getReport(reportId, token, signal, shareToken);
       if (signal?.aborted) return;
       selectReport(loaded);
       onLoaded?.(loaded);
     },
     [clearReport, getAccessToken, onLoaded, selectReport],
   );
+
+  const createShareLinkForReport = useCallback(async (reportId: string): Promise<ReportShareLink | null> => {
+    const token = await getAccessToken();
+    if (!token) {
+      onNotice('Сессия истекла. Выполните вход повторно.');
+      return null;
+    }
+    return createReportShareLink(reportId, token);
+  }, [getAccessToken, onNotice]);
+
+  const revokeShareLinkForReport = useCallback(async (reportId: string): Promise<boolean> => {
+    const token = await getAccessToken();
+    if (!token) {
+      onNotice('Сессия истекла. Выполните вход повторно.');
+      return false;
+    }
+    await revokeReportShareLink(reportId, token);
+    return true;
+  }, [getAccessToken, onNotice]);
 
   const toggleFavorite = useCallback(async () => {
     if (report?.status !== 'saved' || isSaving || pendingFavorites.current.has(report.id)) return;
@@ -142,5 +171,7 @@ export function useWorkspaceReport({ onLoaded, onReportIdChanged, onNotice }: Op
     clearReport,
     saveReport,
     refreshCurrentReport,
+    createShareLink: () => (report?.id ? createShareLinkForReport(report.id) : Promise.resolve(null)),
+    revokeShareLink: () => (report?.id ? revokeShareLinkForReport(report.id) : Promise.resolve(false)),
   };
 }
