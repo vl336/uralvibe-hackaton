@@ -194,8 +194,8 @@ export function useWorkspace() {
 
     if (urlReportId && loadedReportIdRef.current !== urlReportId) {
       void loadReportById(urlReportId, controller.signal, urlShareToken)
-        .then(() => {
-          if (!controller.signal.aborted && urlShareToken) {
+        .then((loaded) => {
+          if (loaded && !controller.signal.aborted && urlShareToken) {
             setParams(
               (current) => {
                 const next = new URLSearchParams(current);

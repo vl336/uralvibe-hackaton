@@ -37,7 +37,7 @@ export function WorkspaceHeader({
 }: Props) {
   const saved = report?.status === 'saved';
   const readOnly = report?.capabilities?.canEdit === false;
-  const canShare = !readOnly && (!saved || report?.capabilities?.canShare === true);
+  const canShare = !readOnly && report?.capabilities?.canShare !== false && (!saved || report?.capabilities?.canShare === true);
   const statusText = readOnly ? 'Только просмотр' : saved ? 'Сохранён' : report ? 'Черновик' : 'Не сохранён';
 
   return (

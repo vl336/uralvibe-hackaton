@@ -21,12 +21,29 @@ function SessionLoading() {
   );
 }
 
+const guestOnlyPaths = new Set([
+  '/login',
+  '/registration',
+  '/forgot-password',
+  '/reset-password',
+  '/confirm-email',
+]);
+
 function getSafeReturnUrl(params: URLSearchParams, fallback: string): string {
   const raw = params.get('returnUrl');
-  if (!raw || !raw.startsWith('/') || raw.startsWith('//')) {
+  if (!raw || !raw.startsWith('/') || raw.startsWith('//') || raw.startsWith('/\\')) {
     return fallback;
   }
-  return raw;
+
+  try {
+    const parsed = new URL(raw, window.location.origin);
+    if (parsed.origin !== window.location.origin || guestOnlyPaths.has(parsed.pathname)) {
+      return fallback;
+    }
+    return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+  } catch {
+    return fallback;
+  }
 }
 
 function ProtectedRoute({

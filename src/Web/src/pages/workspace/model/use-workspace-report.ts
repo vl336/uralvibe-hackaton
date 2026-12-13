@@ -38,14 +38,15 @@ export function useWorkspaceReport({ onLoaded, onReportIdChanged, onNotice }: Op
   const clearReport = useCallback(() => selectReport(null), [selectReport]);
 
   const loadReportById = useCallback(
-    async (reportId: string, signal?: AbortSignal, shareToken?: string | null) => {
+    async (reportId: string, signal?: AbortSignal, shareToken?: string | null): Promise<boolean> => {
       if (loadedReportIdRef.current !== reportId) clearReport();
       const token = await getAccessToken();
-      if (!token || signal?.aborted) return;
+      if (!token || signal?.aborted) return false;
       const loaded = await getReport(reportId, token, signal, shareToken);
-      if (signal?.aborted) return;
+      if (signal?.aborted) return false;
       selectReport(loaded);
       onLoaded?.(loaded);
+      return true;
     },
     [clearReport, getAccessToken, onLoaded, selectReport],
   );
