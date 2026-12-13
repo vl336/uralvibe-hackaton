@@ -1,6 +1,5 @@
 using System.Text.Json;
 using HrAssistant.Api.Features.Common.Contracts;
-using HrAssistant.Api.Features.Common.Interfaces;
 using HrAssistant.Data.Entities;
 using HrAssistant.Features.Reports.DTOs.Responses;
 using HrAssistant.Features.Reports.Exceptions;
@@ -16,8 +15,7 @@ internal sealed record GetReportQuery(string ReportId, string? ShareToken = null
 
 internal sealed class GetReportHandler(
     ReportRepository reports,
-    ICurrentUserContext currentUser,
-    IConversationAccess conversations,
+    IReportConversationReader conversations,
     ReportShareLinkService shareLinks) : IRequestHandler<GetReportQuery, ReportResponse?>
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
@@ -36,14 +34,25 @@ internal sealed class GetReportHandler(
             throw new ReportAccessDeniedException(report.Id);
         }
 
-        var canOpenConversation = report.OwnerId == currentUser.UserId
-            && report.ConversationId is { } id
-            && await conversations.CanReadAsync(id, cancellationToken);
-        return MapReport(report, evaluation.Capabilities, canOpenConversation ? report.ConversationId : null);
+        var response = MapReport(report, evaluation.Capabilities);
+        if (!evaluation.Capabilities.CanEdit || report.ConversationId is not { } id || report.ResultId is not { } resultId)
+            return response;
+
+        var conversation = await conversations.FindAsync(id, resultId, cancellationToken);
+        if (conversation is null) return response;
+
+        // До поддержки нескольких запросов в снимок записывался только основной SQL.
+        if (evaluation.Capabilities.CanViewSql && response.CurrentSnapshot is { Charts.Count: > 1 } snapshot
+            && conversation.ExecutedSql.Length > 1 && conversation.ExecutedSql.Contains(snapshot.ExecutedSql))
+        {
+            var sql = ReportSnapshotMapper.JoinSql(conversation.ExecutedSql);
+            response = response with { ExecutedSql = sql, CurrentSnapshot = snapshot with { ExecutedSql = sql } };
+        }
+
+        return response with { ConversationId = conversation.Id };
     }
 
-    internal static ReportResponse MapReport(
-        Report report, ReportCapabilitiesDto capabilities, Guid? conversationId = null)
+    internal static ReportResponse MapReport(Report report, ReportCapabilitiesDto capabilities)
     {
         var chartSpec = !string.IsNullOrWhiteSpace(report.ChartSpec)
             ? JsonSerializer.Deserialize<ChartSpec>(report.ChartSpec, JsonOptions)
@@ -79,7 +88,6 @@ internal sealed class GetReportHandler(
             report.Version,
             report.CreatedAt,
             report.UpdatedAt,
-            report.Favorites.Count > 0,
-            conversationId);
+            report.Favorites.Count > 0);
     }
 }

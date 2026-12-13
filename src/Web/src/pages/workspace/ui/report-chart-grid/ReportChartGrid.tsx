@@ -14,19 +14,22 @@ import {
 import { SortableContext, sortableKeyboardCoordinates } from '@dnd-kit/sortable';
 import { useState } from 'react';
 import type { AnalyticsChart } from '@/entities/analytics';
+import type { ChartView } from '@/shared/ui/charts';
 import { chartSlots, placeChart, resizeChart, type ChartLayout, type Placement } from '../../model/chart-layout';
 import { ReportChartCard } from '../report-chart-card/ReportChartCard';
 import styles from './ReportChartGrid.module.css';
 
 type Props = {
   charts: readonly AnalyticsChart[];
+  chartViews: Readonly<Record<string, ChartView>>;
+  onChartViewChange: (id: string, view: ChartView) => void;
   fullWidthChartIds: string[];
   onLayoutChange?: (layout: ChartLayout) => void;
 };
 
 const instructions = 'Нажмите пробел, перемещайте график стрелками. Пробел закрепит позицию, Escape отменит перенос.';
 
-export function ReportChartGrid({ charts, fullWidthChartIds, onLayoutChange }: Props) {
+export function ReportChartGrid({ charts, chartViews, onChartViewChange, fullWidthChartIds, onLayoutChange }: Props) {
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
@@ -83,6 +86,8 @@ export function ReportChartGrid({ charts, fullWidthChartIds, onLayoutChange }: P
             <ReportChartCard
               key={chart.id}
               chart={chart}
+              chartView={chartViews[chart.id]}
+              onChartViewChange={(view) => onChartViewChange(chart.id, view)}
               slot={slots.get(chart.id) ?? 'wide'}
               onResize={onLayoutChange ? () => onLayoutChange(resizeChart(layout, chart.id)) : undefined}
             />

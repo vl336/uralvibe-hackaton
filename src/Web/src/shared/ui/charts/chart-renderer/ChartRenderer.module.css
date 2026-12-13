@@ -67,28 +67,6 @@
   line-height: 1.4;
 }
 
-.modeToggle {
-  padding: 4px 10px;
-  border: 1px solid var(--chart-border);
-  border-radius: 6px;
-  background: var(--chart-page);
-  color: var(--chart-text);
-  font-family: var(--chart-font);
-  font-size: 12px;
-  line-height: 1.4;
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.modeToggle:hover {
-  background: var(--chart-selection);
-}
-
-.modeToggle:focus-visible {
-  outline: 2px solid var(--accent-primary);
-  outline-offset: 2px;
-}
-
 .empty {
   margin: 0;
   padding: 24px 0;

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { chartResponseSchema, chartSpecSchema } from '@/shared/ui/charts';
+import { chartResponseSchema, chartSpecSchema, chartViewSchema } from '@/shared/ui/charts';
 
 export const reportFilterRuleSchema = z.object({
   column: z.string(),
@@ -20,6 +20,7 @@ export const reportViewConfigSchema = z.object({
   sorting: z.array(reportSortRuleSchema),
   chartOrder: z.array(z.string()).nullish(),
   fullWidthChartIds: z.array(z.string()).nullish(),
+  chartViews: z.record(z.string(), chartViewSchema).nullish(),
 });
 
 export const reportPanelSchema = z.object({
@@ -82,8 +83,8 @@ export type ListReportsParams = {
 };
 
 export const reportResponseSchema = z.object({
-  id: z.string(),
   conversationId: z.string().nullish(),
+  id: z.string(),
   title: z.string(),
   panels: z.array(reportPanelSchema),
   status: z.string().default('saved'),

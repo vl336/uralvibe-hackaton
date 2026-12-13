@@ -39,16 +39,11 @@ internal static class TypicalAnswer
         if (presentation == TypicalPresentation.Continue || data.Truncated) return null;
         if (data.Rows.Count == 0) return "За выбранный период данных нет.";
         var title = Labels[plan.Metric];
-        var period = (plan.StartDate, plan.EndDate) switch
-        {
-            ({ } start, { } end) when start != end => $" за период {start} — {end}",
-            _ when data.Rows[0].TryGetValue("report_date", out var date) && !plan.GroupBy.Contains("report_date") => $" на {date}",
-            _ => ""
-        };
+        var (period, coverage) = SnapshotPeriod.Describe(plan, data);
         if (presentation == TypicalPresentation.Chart)
         {
             if (plan.GroupBy is not [var category]) return null;
-            var seriesKey = data.Columns.Contains("quantity") ? "quantity" : plan.Metric;
+            var seriesKey = data.Columns.Contains("share_pct") ? "share_pct" : plan.Metric;
             var type = category is "year" or "report_date" ? "line" : "bar";
             var spec = new Dictionary<string, object>
             {
@@ -56,8 +51,9 @@ internal static class TypicalAnswer
                 ["series"] = new[] { new { dataKey = seriesKey, label = Labels[seriesKey] } }
             };
             if (type == "bar") spec["orientation"] = "vertical";
+            if (coverage.Length > 0) spec["subtitle"] = coverage;
             var json = JsonSerializer.Serialize(new { dataSetId = data.DataSetId, suggestedReportTitle = title, chartSpec = spec });
-            return "```recharts\n" + json + "\n```";
+            return $"{title}{period}. {coverage}".TrimEnd() + "\n\n```recharts\n" + json + "\n```";
         }
 
         var columns = data.Columns.Where(c => c != "report_date" || plan.GroupBy.Contains(c)).ToArray();
@@ -69,7 +65,7 @@ internal static class TypicalAnswer
                 return $"Доля категории «{category}»{period} — {Cell(row["share_pct"])} %.";
             return string.Join(". ", columns.Select(c => $"{Labels[c]}{(c == plan.Metric ? period : "")} — {Cell(row[c])}")) + ".";
         }
-        return Table(title + period, columns, data);
+        return Table($"{title}{period} {coverage}".TrimEnd(), columns, data);
     }
 
     private static string Table(string title, IReadOnlyList<string> columns, QueryDataSet data)

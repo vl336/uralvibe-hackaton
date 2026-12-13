@@ -50,6 +50,11 @@ export function formatChartNumber(value: number, unit?: string | null): string {
   return unit ? `${formatted} ${unit}` : formatted;
 }
 
+export function getCategoryOrder(labels: readonly string[], numeric: boolean): number[] | null {
+  const positions = labels.map(numeric ? toChartNumber : parseDateTimestamp);
+  return positions.length > 1 && positions.every((position) => position !== null) ? positions : null;
+}
+
 export function formatAxisTick(value: number): string {
   if (!Number.isFinite(value)) {
     return '';
@@ -89,6 +94,7 @@ function isValidDay(year: number, month: number, day: number): boolean {
 
 export function parseDateTimestamp(raw: string): number | null {
   const trimmed = raw.trim();
+  if (/^(?:19|20)\d{2}$/.test(trimmed)) return Date.UTC(Number(trimmed), 0, 1);
   const ym = YEAR_MONTH_RE.exec(trimmed);
   if (ym) {
     const year = Number(ym[1]);

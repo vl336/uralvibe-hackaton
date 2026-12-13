@@ -32,10 +32,21 @@ public sealed partial class ChatsAndReportsEndToEndTests
 
         string[] order = [ids[2], ids[0], ids[1]];
         string[] fullWidth = [ids[1]];
-        using var save = await owner.PatchAsJsonAsync(path, new { viewConfig = GridConfig(order, fullWidth), version = 1 });
+        var viewConfig = GridConfig(order, fullWidth) with
+        {
+            ChartViews = new Dictionary<string, string> { [ids[0]] = "area", [ids[1]] = "horizontal-bar" }
+        };
+        using var save = await owner.PatchAsJsonAsync(path, new { viewConfig, version = 1 });
         save.EnsureSuccessStatusCode();
         var saved = await owner.GetFromJsonAsync<JsonElement>(path);
         Assert.Equal("saved", saved.GetProperty("status").GetString());
+        Assert.Equal(completed.GetProperty("conversationId").GetGuid(), saved.GetProperty("conversationId").GetGuid());
+        var sql = saved.GetProperty("currentSnapshot").GetProperty("executedSql").GetString();
+        Assert.Equal(saved.GetProperty("executedSql").GetString(), sql);
+        Assert.Equal(2, sql?.Split(";\n\n").Length);
+        Assert.Contains("SELECT rep_dt", sql);
+        Assert.Contains("SELECT department", sql);
+        Assert.DoesNotContain(DepartmentPlan, sql);
         Assert.Equal(order, saved.GetProperty("viewConfig").GetProperty("chartOrder").Deserialize<string[]>());
         Assert.Equal(fullWidth, saved.GetProperty("viewConfig").GetProperty("fullWidthChartIds").Deserialize<string[]>());
         Assert.True(JsonElement.DeepEquals(charts, saved.GetProperty("currentSnapshot").GetProperty("charts")));
@@ -44,13 +55,19 @@ public sealed partial class ChatsAndReportsEndToEndTests
         using var refresh = await owner.PostAsync($"{path}/refresh", null);
         refresh.EnsureSuccessStatusCode();
         Assert.Equal(2, factory.FakeQueryRunner.CallCount);
-        var refreshed = (await refresh.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("charts");
+        var snapshot = await refresh.Content.ReadFromJsonAsync<JsonElement>();
+        var refreshedSql = snapshot.GetProperty("executedSql").GetString();
+        Assert.Contains("SELECT department", refreshedSql);
+        Assert.Equal(2, refreshedSql?.Split(";\n\n").Length);
+        var refreshed = snapshot.GetProperty("charts");
         Assert.Equal(ids, ChartIds(refreshed));
         AssertGridData(refreshed, 1255, 48);
 
         var reopened = await owner.GetFromJsonAsync<JsonElement>(path);
         Assert.Equal(order, reopened.GetProperty("viewConfig").GetProperty("chartOrder").Deserialize<string[]>());
         Assert.Equal(fullWidth, reopened.GetProperty("viewConfig").GetProperty("fullWidthChartIds").Deserialize<string[]>());
+        Assert.Equal("area", reopened.GetProperty("viewConfig").GetProperty("chartViews").GetProperty(ids[0]).GetString());
+        Assert.Equal("horizontal-bar", reopened.GetProperty("viewConfig").GetProperty("chartViews").GetProperty(ids[1]).GetString());
         Assert.True(JsonElement.DeepEquals(refreshed, reopened.GetProperty("currentSnapshot").GetProperty("charts")));
         Assert.DoesNotContain("private_department_plan", reopened.GetRawText());
         var history = await owner.GetFromJsonAsync<JsonElement>($"{path}/snapshots");
@@ -73,7 +90,9 @@ public sealed partial class ChatsAndReportsEndToEndTests
             GridConfig([ids[0], ids[1], foreignId]),
             GridConfig([ids[0], ids[1]]),
             GridConfig(ids, [ids[0], ids[0]]),
-            GridConfig(ids, [foreignId])
+            GridConfig(ids, [foreignId]),
+            GridConfig(ids) with { ChartViews = new Dictionary<string, string> { [foreignId] = "line" } },
+            GridConfig(ids) with { ChartViews = new Dictionary<string, string> { [ids[0]] = "unknown" } }
         ];
 
         foreach (var viewConfig in invalidConfigs)
@@ -122,6 +141,44 @@ public sealed partial class ChatsAndReportsEndToEndTests
         var refreshed = (await retry.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("charts");
         Assert.Equal(ChartIds(charts), ChartIds(refreshed));
         AssertGridData(refreshed, 1255, 48);
+    }
+
+    [Fact]
+    public async Task LegacyGridRestoresSqlFromConversation()
+    {
+        using var owner = CreateAccessClient(userAId);
+        var completed = await CompleteChartGridAsync(owner);
+        var id = completed.GetProperty("reportId").GetString();
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<HrAssistantDbContext>();
+            var snapshot = await db.ReportSnapshots.SingleAsync(item => item.ReportId == id);
+            snapshot.Sql = Assert.IsType<string>(completed.GetProperty("executedSql")[1].GetString());
+            await db.SaveChangesAsync();
+        }
+
+        var restored = await owner.GetFromJsonAsync<ReportResponse>($"/api/reports/{id}");
+        Assert.NotNull(restored);
+        Assert.Equal(restored.ExecutedSql, restored.CurrentSnapshot?.ExecutedSql);
+        Assert.Contains("SELECT rep_dt", restored.ExecutedSql);
+        Assert.Contains("SELECT department", restored.ExecutedSql);
+        Assert.Equal(0, factory.FakeQueryRunner.CallCount);
+    }
+
+    [Fact]
+    public async Task ManagerRestoresChatWithoutSql()
+    {
+        await AssignManagerScopeAsync(userAId, 101);
+        using var owner = CreateAccessClient(userAId);
+        var completed = await CompleteChartGridAsync(owner);
+        var path = $"/api/reports/{completed.GetProperty("reportId").GetString()}";
+        var restored = await owner.GetFromJsonAsync<ReportResponse>(path);
+        Assert.NotNull(restored);
+        Assert.Equal(completed.GetProperty("conversationId").GetGuid(), restored.ConversationId);
+        Assert.Null(restored.ExecutedSql);
+        Assert.NotNull(restored.CurrentSnapshot);
+        Assert.Null(restored.CurrentSnapshot.ExecutedSql);
+        Assert.Equal(3, restored.CurrentSnapshot.Charts?.Count);
     }
 
     [Fact]

@@ -10,7 +10,7 @@
 
 .canvas {
   inline-size: 100%;
-  block-size: var(--plot-height, 300px);
+  block-size: var(--plot-height, var(--chart-canvas-height, 300px));
   min-block-size: 140px;
   min-inline-size: 0;
 }

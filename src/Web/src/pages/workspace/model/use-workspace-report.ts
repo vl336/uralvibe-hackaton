@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   createReport,
   createReportShareLink,
@@ -38,7 +38,18 @@ export function useWorkspaceReport({ onLoaded, onReportIdChanged, onNotice }: Op
   const pendingFavorites = useRef(new Set<string>());
   const loadedReportIdRef = useRef<string | null>(null);
 
+  const session = useRef(new AbortController());
+
+  useEffect(() => {
+    if (session.current.signal.aborted) session.current = new AbortController();
+    return () => session.current.abort();
+  }, []);
+
   const selectReport = useCallback((next: Report | null) => {
+    session.current.abort();
+    session.current = new AbortController();
+    setIsSaving(false);
+    setIsRefreshing(false);
     loadedReportIdRef.current = next?.id ?? null;
     setReport(next);
     setIsUpdatingFavorite(next !== null && pendingFavorites.current.has(next.id));
@@ -47,15 +58,17 @@ export function useWorkspaceReport({ onLoaded, onReportIdChanged, onNotice }: Op
   const clearReport = useCallback(() => selectReport(null), [selectReport]);
 
   const loadReportById = useCallback(
-    async (reportId: string, signal?: AbortSignal, shareToken?: string | null): Promise<boolean> => {
+    async (reportId: string, signal?: AbortSignal, shareToken?: string | null): Promise<Report | null> => {
       if (loadedReportIdRef.current !== reportId) clearReport();
+      const request = session.current.signal;
+      const active = signal ? AbortSignal.any([signal, request]) : request;
       const token = await getAccessToken();
-      if (!token || signal?.aborted) return false;
-      const loaded = await getReport(reportId, token, signal, shareToken);
-      if (signal?.aborted) return false;
+      if (!token || active.aborted) return null;
+      const loaded = await getReport(reportId, token, active, shareToken);
+      if (active.aborted) return null;
       selectReport(loaded);
       onLoaded?.(loaded);
-      return true;
+      return loaded;
     },
     [clearReport, getAccessToken, onLoaded, selectReport],
   );
@@ -118,9 +131,11 @@ export function useWorkspaceReport({ onLoaded, onReportIdChanged, onNotice }: Op
     async ({ title, view, viewConfig, lastResultId, pendingResultId }: SaveReportPayload): Promise<boolean> => {
       const trimmedTitle = title.trim();
       if (!trimmedTitle || isSaving || isUpdatingFavorite) return false;
+      const { signal } = session.current;
       setIsSaving(true);
       try {
         const token = await getAccessToken();
+        if (signal.aborted) return false;
         if (!token) {
           onNotice('Сессия истекла. Выполните вход повторно.');
           return false;
@@ -139,6 +154,7 @@ export function useWorkspaceReport({ onLoaded, onReportIdChanged, onNotice }: Op
               resultId: pendingResultId ?? undefined,
             },
             token,
+            signal,
           );
         } else {
           const created = await createReport(
@@ -147,7 +163,9 @@ export function useWorkspaceReport({ onLoaded, onReportIdChanged, onNotice }: Op
               resultId: lastResultId,
             },
             token,
+            signal,
           );
+          if (signal.aborted) return false;
           updated = await updateReport(
             created.id,
             {
@@ -156,18 +174,21 @@ export function useWorkspaceReport({ onLoaded, onReportIdChanged, onNotice }: Op
               version: created.version,
             },
             token,
+            signal,
           );
         }
 
+        if (signal.aborted) return false;
         selectReport(updated);
         onReportIdChanged?.(updated.id);
         onNotice('Отчёт сохранён.');
         return true;
       } catch (err) {
+        if (signal.aborted) return false;
         onNotice(err instanceof ApiError ? err.message : 'Не удалось сохранить отчёт.');
         return false;
       } finally {
-        setIsSaving(false);
+        if (!signal.aborted) setIsSaving(false);
       }
     },
     [getAccessToken, isSaving, isUpdatingFavorite, onNotice, onReportIdChanged, report, selectReport],
@@ -177,9 +198,11 @@ export function useWorkspaceReport({ onLoaded, onReportIdChanged, onNotice }: Op
     async (newTitle: string): Promise<boolean> => {
       const trimmedTitle = newTitle.trim();
       if (!report?.id || !trimmedTitle || isSaving || isUpdatingFavorite) return false;
+      const { signal } = session.current;
       setIsSaving(true);
       try {
         const token = await getAccessToken();
+        if (signal.aborted) return false;
         if (!token) {
           onNotice('Сессия истекла. Выполните вход повторно.');
           return false;
@@ -192,16 +215,19 @@ export function useWorkspaceReport({ onLoaded, onReportIdChanged, onNotice }: Op
             version: report.version,
           },
           token,
+          signal,
         );
 
+        if (signal.aborted) return false;
         selectReport(updated);
         onNotice('Отчёт переименован.');
         return true;
       } catch (err) {
+        if (signal.aborted) return false;
         onNotice(err instanceof ApiError ? err.message : 'Не удалось переименовать отчёт.');
         return false;
       } finally {
-        setIsSaving(false);
+        if (!signal.aborted) setIsSaving(false);
       }
     },
     [getAccessToken, isSaving, isUpdatingFavorite, onNotice, report, selectReport],
@@ -212,20 +238,23 @@ export function useWorkspaceReport({ onLoaded, onReportIdChanged, onNotice }: Op
       onNotice('Нет сохранённого отчёта для обновления.');
       return;
     }
+    const { signal } = session.current;
     setIsRefreshing(true);
     try {
       const token = await getAccessToken();
+      if (signal.aborted) return;
       if (!token) {
         onNotice('Сессия истекла. Выполните вход повторно.');
         return;
       }
-      const snapshot = await refreshReport(report.id, token);
-      setReport((prev) => (prev ? { ...prev, currentSnapshot: snapshot } : prev));
+      const snapshot = await refreshReport(report.id, token, signal);
+      if (signal.aborted) return;
+      setReport((prev) => prev?.id === report.id ? { ...prev, currentSnapshot: snapshot } : prev);
       onNotice('Данные отчёта обновлены.');
     } catch (err) {
-      onNotice(err instanceof ApiError ? err.message : 'Не удалось обновить данные отчёта.');
+      if (!signal.aborted) onNotice(err instanceof ApiError ? err.message : 'Не удалось обновить данные отчёта.');
     } finally {
-      setIsRefreshing(false);
+      if (!signal.aborted) setIsRefreshing(false);
     }
   }, [getAccessToken, isRefreshing, onNotice, report?.id]);
 

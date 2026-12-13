@@ -9,9 +9,11 @@ export {
   chartSeriesSchema,
   chartSpecSchema,
   chartTypeSchema,
+  chartViewSchema,
   type ChartOrientation,
   type ChartRow,
   type ChartSeries,
   type ChartSpec,
   type ChartType,
+  type ChartView,
 } from './model/chart-spec';

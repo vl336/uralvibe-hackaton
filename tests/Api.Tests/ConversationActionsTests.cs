@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using HrAssistant.Features.AnalyticsAgent.DTOs.Responses;
+using HrAssistant.Features.Reports.DTOs.Responses;
 using Xunit;
 
 namespace Api.Tests;
@@ -71,5 +72,8 @@ public sealed partial class ChatsAndReportsEndToEndTests
         Assert.Equal(HttpStatusCode.NotFound, continuation.StatusCode);
         using var report = await owner.GetAsync($"/api/reports/{reportId}");
         Assert.Equal(HttpStatusCode.OK, report.StatusCode);
+        var retained = await report.Content.ReadFromJsonAsync<ReportResponse>();
+        Assert.NotNull(retained);
+        Assert.Null(retained.ConversationId);
     }
 }

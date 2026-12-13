@@ -73,11 +73,19 @@ print(tags[0].decode())
 prepare_services() {
     local available
     available=$("$@" config --services)
+    local pull_services=()
     services=(api caddy)
     # У предыдущего выпуска может не быть Redis. Сверяемся с его собственным Compose.
     if grep -Fxq answer-cache <<< "$available"; then
-        "$@" pull --policy missing answer-cache
         services+=(answer-cache)
+        pull_services+=(answer-cache)
+    fi
+    if grep -Fxq langfuse <<< "$available"; then
+        services+=(langfuse langfuse-worker langfuse-postgres langfuse-clickhouse langfuse-redis langfuse-minio)
+        pull_services+=(langfuse langfuse-worker langfuse-postgres langfuse-clickhouse langfuse-redis langfuse-minio)
+    fi
+    if ((${#pull_services[@]})); then
+        "$@" pull --policy missing "${pull_services[@]}"
     fi
 }
 
@@ -109,6 +117,13 @@ verify_https() {
         printf '%s %s\n' "$path" "$status"
         [[ "$status" == 200 ]] || return 1
     done
+    if [[ " ${services[*]} " == *" langfuse "* ]]; then
+        status=$(curl --noproxy '*' --silent --show-error --fail --max-time 8 \
+            --retry 3 --retry-all-errors --retry-max-time 35 --output /dev/null \
+            --write-out '%{http_code}' "https://$host/langfuse/api/public/health") || return 1
+        printf '%s %s\n' /langfuse/api/public/health "$status"
+        [[ "$status" == 200 ]] || return 1
+    fi
 }
 
 if ! "${candidate[@]}" run --pull never --rm --no-deps migrate; then
@@ -116,7 +131,7 @@ if ! "${candidate[@]}" run --pull never --rm --no-deps migrate; then
     exit 1
 fi
 
-if "${candidate[@]}" up -d --pull never --wait --wait-timeout 90 "${services[@]}" && verify_https; then
+if "${candidate[@]}" up -d --pull never --wait --wait-timeout 300 "${services[@]}" && verify_https; then
     if [[ "$previous" != "$release" ]]; then
         printf '%s\n' "$previous" > previous-release
         cp -- compose.yaml previous-compose.yaml
@@ -132,7 +147,7 @@ fi
 if "$rollback_safe"; then
     echo 'Проверка релиза не прошла. Восстанавливаем предыдущие образы.' >&2
     prepare_services docker compose
-    docker compose up -d --pull never --wait --wait-timeout 90 "${services[@]}"
+    docker compose up -d --pull never --wait --wait-timeout 300 "${services[@]}"
     verify_https
 else
     echo 'Безопасность отката не подтверждена. Сверьте схему БД и предыдущий выпуск перед откатом образов.' >&2

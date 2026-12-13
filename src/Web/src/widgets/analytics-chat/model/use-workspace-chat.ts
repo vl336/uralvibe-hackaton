@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   getConversation,
-  stripRechartsBlocks,
   streamAnalyticsChat,
+  streamingText,
+  visibleAnswer,
   type ChatMessage,
   type CompletedAnalyticsResult,
   type ConversationEntry,
@@ -13,7 +14,7 @@ import { ApiError } from '@/shared/api';
 
 type Options = {
   conversationId: string;
-  onHistory?: (history: ConversationHistory, signal: AbortSignal) => Promise<void>;
+  onHistory: (history: ConversationHistory, signal: AbortSignal) => Promise<void>;
   onCompleted: (result: CompletedAnalyticsResult, signal: AbortSignal) => Promise<void>;
   onNotice: (message: string) => void;
 };
@@ -22,7 +23,7 @@ function assistantMessage(result: CompletedAnalyticsResult | ConversationEntry):
   return {
     id: result.resultId,
     role: 'assistant',
-    text: stripRechartsBlocks(result.answer),
+    text: visibleAnswer(result.answer, result.charts),
     needsClarification: result.needsClarification,
     clarificationOptions: result.clarificationOptions,
     resultId: result.resultId,
@@ -55,7 +56,7 @@ export function useWorkspaceChat({ conversationId, onHistory, onCompleted, onNot
         { id: `${item.position}-q`, role: 'user', text: item.question, createdAt: item.createdAt },
         assistantMessage(item),
       ]));
-      await onHistory?.(history, signal);
+      await onHistory(history, signal);
     } catch (err) {
       if (signal.aborted) return;
       if (err instanceof ApiError && err.status === 404) {
@@ -144,7 +145,7 @@ export function useWorkspaceChat({ conversationId, onHistory, onCompleted, onNot
   return {
     messages: pendingQuestion ? [...messages, pendingQuestion] : messages,
     isStreaming,
-    streamingAnswer,
+    streamingAnswer: streamingText(streamingAnswer),
     activeTool,
     loadingHistory,
     loadHistory,

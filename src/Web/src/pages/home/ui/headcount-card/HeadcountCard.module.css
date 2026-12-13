@@ -12,6 +12,9 @@
 .legend { display: grid; align-content: space-between; gap: 4px; min-block-size: 190px; margin: 0; padding: 0; list-style: none; }
 .legend .legendItem { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; align-items: center; gap: 10px; inline-size: 100%; min-block-size: 25px; text-align: start; font-size: 14px; overflow-wrap: anywhere; }
 .dot { inline-size: 10px; block-size: 10px; border-radius: 50%; }
+.body[data-radial='false'] { grid-template-columns: minmax(0, 1fr); --chart-canvas-height: 230px; }
+.body[data-radial='false'] .legend { grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); min-block-size: 0; }
+.hint { margin: 0; text-align: center; color: var(--text-secondary); }
 
 @media (max-width: 700px) {
   .card { min-block-size: 0; padding: 16px; }

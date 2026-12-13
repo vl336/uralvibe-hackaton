@@ -1,4 +1,4 @@
-export { stripRechartsBlocks } from './model/answer';
+export { streamingText, visibleAnswer } from './model/answer-text';
 export {
   deleteConversation,
   getConversation,

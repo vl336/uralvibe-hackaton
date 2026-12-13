@@ -8,7 +8,7 @@ internal static class ChartLayoutValidator
 {
     public static void Validate(ReportViewConfig? config, ReportSnapshot? snapshot)
     {
-        if (config is null || (config.ChartOrder is null && config.FullWidthChartIds is null))
+        if (config is null || (config.ChartOrder is null && config.FullWidthChartIds is null && config.ChartViews is null))
         {
             return;
         }
@@ -22,6 +22,16 @@ internal static class ChartLayoutValidator
         if (config.FullWidthChartIds is { } wide && !IsUniqueSubset(wide, ids))
         {
             throw new ArgumentException("Для отображения на всю ширину укажите графики текущего результата без повторов.");
+        }
+
+        if (config.ChartViews is { } views)
+        {
+            IReadOnlyList<string> viewIds = ids.Count == 0 && snapshot is not null ? [snapshot.ReportId] : ids;
+            if (views.Keys.Any(id => !viewIds.Contains(id, StringComparer.Ordinal))
+                || views.Values.Any(view => view is not ("bar" or "horizontal-bar" or "line" or "area" or "donut" or "pie")))
+            {
+                throw new ArgumentException("Укажите допустимые типы для графиков текущего результата.");
+            }
         }
     }
 

@@ -1,7 +1,7 @@
 import {
+  getCategoryOrder,
   getSeriesColor,
   NEUTRAL_COLOR,
-  parseDateTimestamp,
   toChartNumber,
 } from './chart-format.ts';
 import type { ChartRow, ChartSeries, ChartSpec } from './chart-spec';
@@ -54,6 +54,7 @@ export function hasNumericData(
 export function prepareCartesianRows(
   rows: readonly ChartRow[],
   spec: ChartSpec,
+  numericCategoryOrder = false,
 ): {
   data: NormalizedCartesianRow[];
   labelMap: ReadonlyMap<string, string>;
@@ -71,10 +72,10 @@ export function prepareCartesianRows(
   });
 
   if (spec.type === 'line' || spec.type === 'area') {
-    const timestamps = rawItems.map((item) => parseDateTimestamp(item.displayLabel));
-    if (timestamps.length > 1 && timestamps.every((ts): ts is number => ts !== null)) {
-      const indexed = rawItems.map((item, idx) => ({ item, ts: timestamps[idx] }));
-      indexed.sort((a, b) => a.ts - b.ts);
+    const positions = getCategoryOrder(rawItems.map((item) => item.displayLabel), numericCategoryOrder);
+    if (positions) {
+      const indexed = rawItems.map((item, index) => ({ item, position: positions[index] }));
+      indexed.sort((a, b) => a.position - b.position);
       rawItems.splice(0, rawItems.length, ...indexed.map((entry) => entry.item));
     }
   }
