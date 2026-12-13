@@ -49,3 +49,8 @@ public sealed record ReportAccessGrantDto(
     string Permission,
     string GrantedBy,
     DateTimeOffset GrantedAt);
+
+public sealed record ReportShareLinkDto(
+    string Token,
+    string ShareUrl,
+    DateTimeOffset CreatedAt);

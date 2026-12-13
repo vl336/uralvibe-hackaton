@@ -1,0 +1,98 @@
+using System.Net;
+using System.Net.Http.Json;
+using HrAssistant.Features.Reports.DTOs.Responses;
+using Xunit;
+
+namespace Api.Tests;
+
+public sealed partial class ChatsAndReportsEndToEndTests
+{
+    [Fact]
+    public async Task ShareLink_AllowsAuthorizedUserInSameScope_AndRevokesCleanly()
+    {
+        using var owner = CreateAccessClient(userAId);
+        using var viewer = CreateAccessClient(userBId);
+        using var anonymous = factory.CreateClient();
+
+        var result = await CompleteChartAsync(owner);
+        var resultId = result.GetProperty("resultId").GetString();
+        using var savedResponse = await owner.PostAsJsonAsync("/api/reports", new { resultId });
+        Assert.Equal(HttpStatusCode.Created, savedResponse.StatusCode);
+        var savedReport = await savedResponse.Content.ReadFromJsonAsync<ReportResponse>();
+        Assert.NotNull(savedReport);
+
+        var reportPath = $"/api/reports/{savedReport.Id}";
+        using var initialGetLink = await owner.GetAsync($"{reportPath}/share-link");
+        Assert.Equal(HttpStatusCode.NotFound, initialGetLink.StatusCode);
+
+        using var createdLinkResponse = await owner.PostAsync($"{reportPath}/share-link", null);
+        Assert.Equal(HttpStatusCode.OK, createdLinkResponse.StatusCode);
+        var createdLink = await createdLinkResponse.Content.ReadFromJsonAsync<ReportShareLinkDto>();
+        Assert.NotNull(createdLink);
+        Assert.False(string.IsNullOrWhiteSpace(createdLink.Token));
+        Assert.Contains($"share={Uri.EscapeDataString(createdLink.Token)}", createdLink.ShareUrl, StringComparison.Ordinal);
+
+        var fetchedLink = await owner.GetFromJsonAsync<ReportShareLinkDto>($"{reportPath}/share-link");
+        Assert.NotNull(fetchedLink);
+        Assert.Equal(createdLink.Token, fetchedLink.Token);
+
+        using var anonymousRead = await anonymous.GetAsync($"{reportPath}?shareToken={Uri.EscapeDataString(createdLink.Token)}");
+        Assert.Equal(HttpStatusCode.Unauthorized, anonymousRead.StatusCode);
+
+        using var viewerWithoutToken = await viewer.GetAsync(reportPath);
+        Assert.Equal(HttpStatusCode.Forbidden, viewerWithoutToken.StatusCode);
+
+        using var viewerWithToken = await viewer.GetAsync($"{reportPath}?shareToken={Uri.EscapeDataString(createdLink.Token)}");
+        Assert.Equal(HttpStatusCode.OK, viewerWithToken.StatusCode);
+        var sharedReport = await viewerWithToken.Content.ReadFromJsonAsync<ReportResponse>();
+        Assert.NotNull(sharedReport);
+        Assert.False(sharedReport.Capabilities?.CanEdit);
+        Assert.False(sharedReport.Capabilities?.CanRefresh);
+        Assert.False(sharedReport.Capabilities?.CanShare);
+
+        var sharedCatalog = await viewer.GetFromJsonAsync<ReportListResponse>("/api/reports?scope=shared");
+        Assert.NotNull(sharedCatalog);
+        Assert.Contains(sharedCatalog.Items, item => item.Id == savedReport.Id && item.Scope == "shared");
+
+        using var revoked = await owner.DeleteAsync($"{reportPath}/share-link");
+        Assert.Equal(HttpStatusCode.NoContent, revoked.StatusCode);
+
+        using var afterRevokeWithToken = await viewer.GetAsync($"{reportPath}?shareToken={Uri.EscapeDataString(createdLink.Token)}");
+        Assert.Equal(HttpStatusCode.Forbidden, afterRevokeWithToken.StatusCode);
+
+        using var afterRevokeWithoutToken = await viewer.GetAsync(reportPath);
+        Assert.Equal(HttpStatusCode.Forbidden, afterRevokeWithoutToken.StatusCode);
+
+        var catalogAfterRevoke = await viewer.GetFromJsonAsync<ReportListResponse>("/api/reports?scope=shared");
+        Assert.NotNull(catalogAfterRevoke);
+        Assert.DoesNotContain(catalogAfterRevoke.Items, item => item.Id == savedReport.Id);
+    }
+
+    [Fact]
+    public async Task ShareLink_BlocksDifferentScope_AndUsersWithoutSharePermission()
+    {
+        using var owner = CreateAccessClient(userAId);
+        using var viewer = CreateAccessClient(userBId);
+
+        var result = await CompleteChartAsync(owner);
+        var resultId = result.GetProperty("resultId").GetString();
+        using var savedResponse = await owner.PostAsJsonAsync("/api/reports", new { resultId });
+        Assert.Equal(HttpStatusCode.Created, savedResponse.StatusCode);
+        var savedReport = await savedResponse.Content.ReadFromJsonAsync<ReportResponse>();
+        Assert.NotNull(savedReport);
+
+        var reportPath = $"/api/reports/{savedReport.Id}";
+        using var createdLinkResponse = await owner.PostAsync($"{reportPath}/share-link", null);
+        Assert.Equal(HttpStatusCode.OK, createdLinkResponse.StatusCode);
+        var createdLink = await createdLinkResponse.Content.ReadFromJsonAsync<ReportShareLinkDto>();
+        Assert.NotNull(createdLink);
+
+        await AssignManagerScopeAsync(userBId, 101);
+
+        using var differentScopeRead = await viewer.GetAsync($"{reportPath}?shareToken={Uri.EscapeDataString(createdLink.Token)}");
+        Assert.Equal(HttpStatusCode.Forbidden, differentScopeRead.StatusCode);
+
+        using var managerCreateLink = await viewer.PostAsync($"{reportPath}/share-link", null);
+        Assert.Equal(HttpStatusCode.Forbidden, managerCreateLink.StatusCode);
+    }
+}

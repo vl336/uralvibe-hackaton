@@ -11,6 +11,7 @@ namespace HrAssistant.Features.Reports.Services;
 
 internal interface IReportAccessPolicy
 {
+    Task<bool> IsScopePermittedAsync(Report report, CancellationToken cancellationToken);
     Task<ReportAccessEvaluation> EvaluateAsync(Report report, CancellationToken cancellationToken);
     Task<ReportAccessEvaluation> EnsureCanReadAsync(Report report, CancellationToken cancellationToken);
     Task<ReportAccessEvaluation> EnsureCanEditAsync(Report report, CancellationToken cancellationToken);
@@ -24,6 +25,14 @@ internal sealed class ReportAccessPolicy(
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private static readonly HashSet<string> AllowedSyntheticSources = new(StringComparer.OrdinalIgnoreCase) { "hr", "hr-synthetic" };
+
+    public async Task<bool> IsScopePermittedAsync(Report report, CancellationToken cancellationToken)
+    {
+        var access = await accessProvider.GetAsync(cancellationToken);
+        return access.IsAllowed
+            && report.AccessScope == access.ScopeKey
+            && IsDataScopePermitted(report.DataScope, currentUser.Role);
+    }
 
     public async Task<ReportAccessEvaluation> EvaluateAsync(Report report, CancellationToken cancellationToken)
     {

@@ -11,11 +11,11 @@ using MediatR;
 
 namespace HrAssistant.Features.Reports.Queries;
 
-internal sealed record GetReportQuery(string ReportId) : IRequest<ReportResponse?>;
+internal sealed record GetReportQuery(string ReportId, string? ShareToken = null) : IRequest<ReportResponse?>;
 
 internal sealed class GetReportHandler(
     ReportRepository reports,
-    IReportAccessPolicy accessPolicy) : IRequestHandler<GetReportQuery, ReportResponse?>
+    ReportShareLinkService shareLinks) : IRequestHandler<GetReportQuery, ReportResponse?>
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
@@ -27,7 +27,7 @@ internal sealed class GetReportHandler(
             return null;
         }
 
-        var evaluation = await accessPolicy.EvaluateAsync(report, cancellationToken);
+        var evaluation = await shareLinks.EvaluateWithShareTokenAsync(report, request.ShareToken, cancellationToken);
         if (!evaluation.CanRead)
         {
             throw new ReportAccessDeniedException(report.Id);

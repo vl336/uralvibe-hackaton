@@ -10,6 +10,7 @@ internal static class DependencyInjection
     {
         services.AddExceptionHandler<PanelExceptionHandler>();
         services.AddScoped<IReportAccessPolicy, ReportAccessPolicy>();
+        services.AddScoped<ReportShareLinkService>();
         services.AddScoped<IReportDraftCreator, ReportDraftService>();
         services.AddScoped<ReportCatalogRepository>();
         return services.AddScoped<ReportRepository>();

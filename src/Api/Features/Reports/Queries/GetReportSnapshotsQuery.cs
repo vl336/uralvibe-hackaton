@@ -6,11 +6,12 @@ using MediatR;
 
 namespace HrAssistant.Features.Reports.Queries;
 
-internal sealed record GetReportSnapshotsQuery(string ReportId) : IRequest<IReadOnlyList<ReportSnapshotDto>>;
+internal sealed record GetReportSnapshotsQuery(string ReportId, string? ShareToken = null)
+    : IRequest<IReadOnlyList<ReportSnapshotDto>>;
 
 internal sealed class GetReportSnapshotsHandler(
     ReportRepository reports,
-    IReportAccessPolicy accessPolicy)
+    ReportShareLinkService shareLinks)
     : IRequestHandler<GetReportSnapshotsQuery, IReadOnlyList<ReportSnapshotDto>>
 {
     public async Task<IReadOnlyList<ReportSnapshotDto>> Handle(
@@ -20,7 +21,11 @@ internal sealed class GetReportSnapshotsHandler(
         var report = await reports.FindAsync(request.ReportId, cancellationToken)
             ?? throw new ReportNotFoundException(request.ReportId);
 
-        var evaluation = await accessPolicy.EnsureCanReadAsync(report, cancellationToken);
+        var evaluation = await shareLinks.EvaluateWithShareTokenAsync(report, request.ShareToken, cancellationToken);
+        if (!evaluation.CanRead)
+        {
+            throw new ReportAccessDeniedException(report.Id);
+        }
 
         return report.Snapshots
             .OrderByDescending(s => s.SnapshotNo)
