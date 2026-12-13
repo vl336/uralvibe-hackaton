@@ -26,6 +26,7 @@ internal sealed class ReportDraftService(
         string? suggestedReportTitle,
         IReadOnlyList<ChartResponse> charts,
         QueryDataSet dataSet,
+        IReadOnlyList<string> chartSql,
         CancellationToken cancellationToken)
     {
         var scopeKey = await access.RequireScopeKeyAsync(cancellationToken);
@@ -97,7 +98,7 @@ internal sealed class ReportDraftService(
             CreatedAt = now
         };
 
-        var snapshot = ReportSnapshotMapper.Create(reportId, 1, dataSet, charts, now);
+        var snapshot = ReportSnapshotMapper.Create(reportId, 1, dataSet, charts, chartSql, now);
 
         dbContext.Reports.Add(report);
         dbContext.ReportTemplates.Add(template);

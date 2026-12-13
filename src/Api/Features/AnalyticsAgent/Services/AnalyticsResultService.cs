@@ -60,7 +60,7 @@ internal sealed class AnalyticsResultService(
         {
             reportId = await reportDraftCreator.CreateDraftAsync(conversation.Id, run.Id, saved.OwnerId, saved.Id,
                 formatted.Answer, saved.SuggestedReportTitle, charts, primaryDataSet,
-                cancellationToken);
+                formatted.Charts.Select(chart => chart.DataSet.Sql).ToArray(), cancellationToken);
         }
 
         var usage = conversations.Finish(run);

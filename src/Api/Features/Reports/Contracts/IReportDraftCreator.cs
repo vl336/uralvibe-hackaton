@@ -14,5 +14,6 @@ public interface IReportDraftCreator
         string? suggestedReportTitle,
         IReadOnlyList<ChartResponse> charts,
         QueryDataSet dataSet,
+        IReadOnlyList<string> chartSql,
         CancellationToken cancellationToken);
 }

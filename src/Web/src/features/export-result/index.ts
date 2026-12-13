@@ -1,4 +1,4 @@
 export { ResultExport } from './ui/result-export/ResultExport';
-export { createWorkbook } from '@/shared/lib/spreadsheet/create-workbook';
+export { createWorkbook, createMultiSheetWorkbook, type WorkbookSheet } from '@/shared/lib/spreadsheet/create-workbook';
 export { downloadResultFile } from '@/shared/lib/download-file/download-result-file';
 export type { ExportFormat } from './model/export-format';

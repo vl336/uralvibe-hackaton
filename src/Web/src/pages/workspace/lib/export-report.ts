@@ -1,31 +1,12 @@
-import { createWorkbook, downloadResultFile, type ExportFormat } from '@/features/export-result';
+import type { AnalyticsChart } from '@/entities/analytics';
+import { createMultiSheetWorkbook, createWorkbook, downloadResultFile, type ExportFormat } from '@/features/export-result';
 import type { ChartRow } from '@/shared/ui/charts';
+import { reportSheets, toExportCell } from './report-sheets';
 
 export type ReportView = 'table' | 'chart' | 'text' | 'sql';
 
 export function isReportView(value: string | null | undefined): value is ReportView {
   return value === 'table' || value === 'chart' || value === 'text' || value === 'sql';
-}
-
-export function stripRechartsBlocks(text: string): string {
-  return text.replace(/```recharts[\s\S]*?```/g, '').trim();
-}
-
-export function inferColumns(rows: readonly ChartRow[]): string[] {
-  const keys = new Set<string>();
-  for (const row of rows) {
-    for (const key of Object.keys(row)) {
-      keys.add(key);
-    }
-  }
-  return Array.from(keys);
-}
-
-function toExportCell(value: unknown): string | number | boolean | null {
-  if (value == null) return null;
-  if (typeof value === 'string' || typeof value === 'boolean') return value;
-  if (typeof value === 'number' && Number.isFinite(value)) return value;
-  return typeof value === 'object' ? JSON.stringify(value) ?? null : String(value);
 }
 
 function escapeCsvCell(value: ReturnType<typeof toExportCell>): string {
@@ -44,6 +25,8 @@ export async function exportReportFile(options: {
   allColumns: readonly string[];
   visibleColumns: readonly string[];
   rows: readonly ChartRow[];
+  charts: readonly AnalyticsChart[];
+  primaryChartId?: string;
   onNotice: (message: string) => void;
 }) {
   if (options.format === 'sql') {
@@ -59,7 +42,7 @@ export async function exportReportFile(options: {
   }
 
   const tableColumns = options.visibleColumns.length > 0 ? options.visibleColumns : options.allColumns;
-  if (tableColumns.length === 0 && !options.answerText.trim()) {
+  if (!options.charts.length && !tableColumns.length && !options.answerText.trim()) {
     options.onNotice('Сначала получите результат для экспорта.');
     return;
   }
@@ -71,7 +54,10 @@ export async function exportReportFile(options: {
 
   if (options.format === 'xlsx') {
     try {
-      downloadResultFile(await createWorkbook(columns, rows), 'metron-report.xlsx');
+      const workbook = options.charts.length > 1
+        ? await createMultiSheetWorkbook(reportSheets(options.charts, options.primaryChartId, options.visibleColumns))
+        : await createWorkbook(columns, rows);
+      downloadResultFile(workbook, 'metron-report.xlsx');
     } catch {
       options.onNotice('Не удалось подготовить файл Excel.');
     }
