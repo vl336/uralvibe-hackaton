@@ -2,6 +2,7 @@
 .header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; min-block-size: 32px; }
 .header h2 { margin: 0; font: 400 25px/1.26 var(--font-heading); }
 .header p { margin: 0; color: var(--text-secondary); font-size: 12px; }
+.headerActions { display: flex; align-items: center; gap: 8px; margin-inline-start: auto; }
 .body { display: grid; grid-template-columns: minmax(0, 190px) minmax(0, 1fr); align-items: center; gap: 22px; margin-block-start: 23px; }
 .figure { position: relative; display: grid; place-items: center; min-inline-size: 0; }
 .plot { inline-size: min(100%, 176px); aspect-ratio: 1; }

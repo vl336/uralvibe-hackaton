@@ -1,6 +1,6 @@
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
 import { ChartLegend } from '../chart-legend/ChartLegend';
-import { useChartVisibility } from '../chart-legend/use-chart-visibility';
+import type { ChartVisibility } from '../chart-legend/use-chart-visibility';
 import { ChartTooltip } from '../chart-tooltip/ChartTooltip';
 import { visibleDonutData, type DonutSlice } from '../model/chart-adaptation';
 import type { ChartSeries, DonutSummary } from '../model/chart-spec';
@@ -8,6 +8,7 @@ import styles from './DonutChart.module.css';
 
 type Props = {
   slices: readonly DonutSlice[];
+  visibility: ChartVisibility;
   series: readonly ChartSeries[];
   donutSummary?: DonutSummary;
   prefersReducedMotion: boolean;
@@ -15,11 +16,11 @@ type Props = {
 
 export function DonutChart({
   slices,
+  visibility,
   series,
   donutSummary,
   prefersReducedMotion,
 }: Props) {
-  const visibility = useChartVisibility();
   const { visible, legend, total } = visibleDonutData(slices, visibility.isVisible);
   const plot = visible.length === 0 ? (
     <div className={styles.summary} role="status">Выберите категорию в легенде</div>

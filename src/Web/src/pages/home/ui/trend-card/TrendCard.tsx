@@ -1,4 +1,6 @@
+import { useRef } from 'react';
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { ChartExportMenu } from '@/shared/ui/charts';
 import type { HeadcountDashboard } from '../../api/headcount';
 import paper from '../../assets/dynamics-paper.png';
 import { HomeSurface } from '../home-surface/HomeSurface';
@@ -10,8 +12,10 @@ const periodFormat = new Intl.DateTimeFormat('ru-RU', { month: 'short', year: 'n
 const changeFormat = new Intl.NumberFormat('ru-RU', {
   style: 'percent', signDisplay: 'exceptZero', maximumFractionDigits: 1,
 });
+const title = 'Динамика численности';
 
 export function TrendCard({ dashboard }: { dashboard: HeadcountDashboard | null }) {
+  const chartRef = useRef<HTMLDivElement>(null);
   const months = dashboard?.months ?? [];
   const first = months[0];
   const latest = months.at(-1);
@@ -24,8 +28,20 @@ export function TrendCard({ dashboard }: { dashboard: HeadcountDashboard | null 
   return (
     <HomeSurface id="trend-title" className={styles.card} paper={paper}>
       <header className={styles.header}>
-        <h2 id="trend-title">Динамика численности</h2>
-        {first && latest && <p>{periodFormat.formatRange(new Date(first.date), new Date(latest.date))}</p>}
+        <h2 id="trend-title">{title}</h2>
+        {first && latest && (
+          <div className={styles.headerActions}>
+            <p>{periodFormat.formatRange(new Date(first.date), new Date(latest.date))}</p>
+            <ChartExportMenu
+              target={chartRef}
+              title={title}
+              chartKind="area"
+              hideValueAxis
+              columns={['Дата', 'Численность, чел.']}
+              rows={months.map(({ date, count }) => [date, count])}
+            />
+          </div>
+        )}
       </header>
       {latest && (
         <>
@@ -33,7 +49,7 @@ export function TrendCard({ dashboard }: { dashboard: HeadcountDashboard | null 
             <strong>{countFormat.format(latest.count)}</strong>
             {change !== null && <span>{changeFormat.format(change)} за 3 месяца</span>}
           </div>
-          <div className={styles.plot} role="img" aria-label={months.map(({ date, count }) =>
+          <div className={styles.plot} ref={chartRef} role="img" aria-label={months.map(({ date, count }) =>
             `${periodFormat.format(new Date(date))} — ${countFormat.format(count)} чел.`).join(', ')}>
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={months} baseValue="dataMin" margin={{ top: 20, right: 18, bottom: 5, left: 46 }} accessibilityLayer={false}>
