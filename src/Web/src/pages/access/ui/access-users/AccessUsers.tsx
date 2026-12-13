@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { getUserInitials } from '@/entities/user';
+import { getUserInitials, getUserRoleLabel } from '@/entities/user';
 import type { AccessRole, AdminUser } from '@/features/access-admin';
 import { Select } from '@/shared/ui/select/Select';
 import { TextField } from '@/shared/ui/text-field/TextField';
@@ -25,7 +25,7 @@ function scopeLabel(user: AdminUser) {
 export function AccessUsers({ users, roles, selectedId, disabled, onSelect }: Props) {
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState('');
-  const roleNames = new Map(roles.map(({ code, name }) => [code, name]));
+  const roleNames = new Map(roles.map(({ code, name }) => [code, getUserRoleLabel(code, name)]));
   const query = search.trim().toLocaleLowerCase('ru');
   const visibleUsers = users.filter(({ name, email, roleCode }) =>
     (!roleFilter || roleFilter === roleCode)
@@ -42,7 +42,7 @@ export function AccessUsers({ users, roles, selectedId, disabled, onSelect }: Pr
           value={search} onChange={(event) => setSearch(event.currentTarget.value)} />
         <Select label="Фильтр по роли" value={roleFilter} onChange={(event) => setRoleFilter(event.currentTarget.value)}>
           <option value="">Все роли</option>
-          {roles.map(({ code, name }) => <option key={code} value={code}>{name}</option>)}
+          {roles.map(({ code, name }) => <option key={code} value={code}>{getUserRoleLabel(code, name)}</option>)}
         </Select>
       </div>
       {visibleUsers.length > 0 ? (
@@ -58,7 +58,7 @@ export function AccessUsers({ users, roles, selectedId, disabled, onSelect }: Pr
                     <span>{user.name}<small>{user.email}</small></span>
                   </button>
                 </td>
-                <td>{roleNames.get(user.roleCode) ?? user.roleCode}</td>
+                <td>{roleNames.get(user.roleCode) ?? getUserRoleLabel(user.roleCode)}</td>
                 <td>{scopeLabel(user)}</td>
               </tr>
             ))}
