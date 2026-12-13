@@ -65,10 +65,19 @@ internal sealed class ConversationRepository(
             .ToListAsync(cancellationToken);
     }
 
-    public async Task<List<ConversationSummaryResponse>> ListAsync(int offset, int limit, CancellationToken cancellationToken)
+    public async Task<List<ConversationSummaryResponse>> ListAsync(
+        int offset, int limit, bool archived, string? search, CancellationToken cancellationToken)
     {
         var scopeKey = await access.RequireScopeKeyAsync(cancellationToken);
-        return await Owned(scopeKey).Where(c => c.Entries.Any()).OrderByDescending(c => c.UpdatedAt).ThenBy(c => c.Id)
+        var query = Owned(scopeKey).Where(c => c.IsArchived == archived && c.Entries.Any());
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var text = search.Trim().ToLowerInvariant();
+            query = query.Where(c => (c.Title != null && c.Title.ToLower().Contains(text))
+                || c.Entries.Any(entry => entry.Question.ToLower().Contains(text)));
+        }
+
+        return await query.OrderByDescending(c => c.UpdatedAt).ThenBy(c => c.Id)
             .Skip(offset).Take(limit)
             .Select(c => new ConversationSummaryResponse(c.Id,
                 c.Entries.OrderBy(entry => entry.Position).Select(entry => entry.Question).First(),
@@ -104,6 +113,14 @@ internal sealed class ConversationRepository(
         var scopeKey = await access.RequireScopeKeyAsync(cancellationToken);
         var updated = await Owned(scopeKey).Where(c => c.Id == id)
             .ExecuteUpdateAsync(setters => setters.SetProperty(c => c.Title, title), cancellationToken);
+        return updated > 0;
+    }
+
+    public async Task<bool> SetArchivedAsync(Guid id, bool archived, CancellationToken cancellationToken)
+    {
+        var scopeKey = await access.RequireScopeKeyAsync(cancellationToken);
+        var updated = await Owned(scopeKey).Where(c => c.Id == id)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(c => c.IsArchived, archived), cancellationToken);
         return updated > 0;
     }
 

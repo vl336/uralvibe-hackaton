@@ -58,9 +58,11 @@
 
 | Запрос | Ответ |
 | --- | --- |
-| `GET /api/analytics-agent/conversations?offset=0&limit=50` | Массив `{conversationId, firstQuestion, updatedAt, title}` по убыванию времени обновления. |
+| `GET /api/analytics-agent/conversations?offset=0&limit=50&archived=false` | Необязательный параметр `search` ищет по названию и вопросам до пагинации (до 200 символов). Для архива передайте `archived=true`. Массив `{conversationId, firstQuestion, updatedAt, title}` по убыванию времени обновления. |
 | `GET /api/analytics-agent/conversations/{conversationId}?limit=50` | Объект `{conversationId, items, title}` с последними парами по возрастанию `position`. |
 | `PATCH /api/analytics-agent/conversations/{conversationId}` с телом `{"title":"Новое название"}` | `204 No Content`. Название обрезается по краям и ограничено 120 символами. |
+| `PUT /api/analytics-agent/conversations/{conversationId}/archive` | 204. Переносит свой диалог в архив. История остаётся доступной по ID. |
+| `DELETE /api/analytics-agent/conversations/{conversationId}/archive` | 204. Возвращает диалог в активные. |
 | `DELETE /api/analytics-agent/conversations/{conversationId}` | `204 No Content`. Диалог скрывается из истории, связанные отчёты остаются доступны. |
 
 `title` равен `null`, если диалог ещё не переименован. Запрос по ID возвращает 404 для чужого, удалённого или неизвестного диалога.
@@ -102,6 +104,7 @@
 | --- | --- |
 | `chartOrder` | Все ID графиков текущего снимка по порядку чтения, каждый ровно один раз. |
 | `fullWidthChartIds` | ID графиков, которые занимают полную строку. Пустой массив задаёт половинную ширину для всех карточек. |
+| `combinedTable` | Передайте `true`, когда выбор столбцов относится ко всем наборам. У старых отчётов список относится к первому набору. |
 | `chartViews` | Объект с выбранными видами по ID графиков. Варианты `bar`, `horizontal-bar`, `line`, `area`, `donut`, `pie`. Исходные данные и описания хранятся в снимке отчёта. |
 
 При замене результата берите ID нового черновика. Повторяющиеся и чужие ID дают 400. В ответе на `refresh` поле `charts` находится в самом снимке. Обновляйте его целиком, сохраняя раскладку по ID. Если один из графиков несовместим с обновлёнными данными, остаётся предыдущий снимок.
@@ -114,6 +117,7 @@
 | --- | --- | --- |
 | `GET /api/reports?scope=favorites` | Без тела | 200, `{items, total, authors, offset, limit}`. В строке `scope` равен `owned` или `shared`. |
 | `PUT /api/reports/{reportId}/favorite` | Без тела | 204, отчёт добавлен в избранное. |
+| `DELETE /api/reports/{reportId}` | Без тела | 204. Только владелец сохранённого отчёта. Удаляются версии и доступ по ссылке, сохраняется диалог. |
 | `DELETE /api/reports/{reportId}/favorite` | Без тела | 204, отметка снята. |
 | `POST /api/reports` | `{"resultId":"res_…"}` или `{"title":"Численность"}`. Можно передать оба поля. | 201, `{id, title, panels, isFavorite, …}`. Явное название имеет приоритет над предложением агента. |
 | `GET /api/reports/{reportId}` | Без тела | 200, `{id, title, panels, isFavorite, …}`. У панелей есть `id`, `position` и `chartSpec`. Порядок по возрастанию позиции с нуля. |

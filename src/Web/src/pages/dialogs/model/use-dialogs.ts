@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
-import { deleteConversation, listConversations, renameConversation, type ConversationSummary } from '@/entities/analytics';
+import { deleteConversation, listConversations, renameConversation, setConversationArchived, type ConversationSummary } from '@/entities/analytics';
 import { useAuth } from '@/features/auth';
 import { ApiError } from '@/shared/api';
 
 const pageSize = 25;
 
-export type DialogChange = { kind: 'rename'; title: string } | { kind: 'delete' };
+export type DialogChange = { kind: 'rename'; title: string } | { kind: 'delete' | 'archive' | 'restore' };
 
-type Request = { offset: number };
+type Request = { offset: number; archived: boolean; search: string };
 
 type DialogsState = {
   items: ConversationSummary[];
@@ -18,7 +18,7 @@ type DialogsState = {
 
 export function useDialogs() {
   const { getAccessToken } = useAuth();
-  const [request, setRequest] = useState<Request>({ offset: 0 });
+  const [request, setRequest] = useState<Request>({ offset: 0, archived: false, search: '' });
   const [state, setState] = useState<DialogsState>({
     items: [],
     nextOffset: null,
@@ -30,7 +30,7 @@ export function useDialogs() {
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
-    const { offset } = request;
+    const { offset, archived, search } = request;
 
     function showError(message: string) {
       if (!signal.aborted) {
@@ -47,7 +47,7 @@ export function useDialogs() {
           return;
         }
 
-        const batch = await listConversations(token, { offset, limit: pageSize + 1, signal });
+        const batch = await listConversations(token, { offset, archived, search, limit: pageSize + 1, signal });
         if (signal.aborted) return;
 
         setState((current) => {
@@ -68,8 +68,11 @@ export function useDialogs() {
       }
     }
 
-    void load();
-    return () => controller.abort();
+    const timer = window.setTimeout(() => void load(), search && offset === 0 ? 250 : 0);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
   }, [getAccessToken, request]);
 
   async function changeDialog(id: string, change: DialogChange) {
@@ -86,7 +89,8 @@ export function useDialogs() {
     }
 
     try {
-      await deleteConversation(id, token);
+      if (change.kind === 'delete') await deleteConversation(id, token);
+      else await setConversationArchived(id, change.kind === 'archive', token);
     } catch (error) {
       if (!(error instanceof ApiError && error.status === 404)) throw error;
     }
@@ -99,14 +103,18 @@ export function useDialogs() {
   }
 
   return {
-    items: state.items,
+    items: loading && request.offset === 0 ? [] : state.items,
+    archived: request.archived,
+    search: request.search,
+    setSearch: (search: string) => setRequest({ ...request, search, offset: 0 }),
+    setArchived: (archived: boolean) => setRequest({ ...request, archived, offset: 0 }),
     loading,
     error: loading ? null : state.error,
-    hasMore: state.nextOffset !== null,
+    hasMore: state.nextOffset !== null && !(loading && request.offset === 0),
     loadMore: () => {
-      if (!loading && state.nextOffset !== null) setRequest({ offset: state.nextOffset });
+      if (!loading && state.nextOffset !== null) setRequest({ ...request, offset: state.nextOffset });
     },
-    retry: () => setRequest({ offset: state.nextOffset ?? 0 }),
+    retry: () => setRequest({ ...request, offset: state.nextOffset ?? 0 }),
     changeDialog,
   };
 }

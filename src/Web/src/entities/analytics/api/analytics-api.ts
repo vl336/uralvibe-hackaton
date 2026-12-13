@@ -17,9 +17,11 @@ const conversationSummaryListSchema = z.array(conversationSummarySchema);
 
 export async function listConversations(
   accessToken: string,
-  options: { offset?: number; limit?: number; signal?: AbortSignal } = {},
+  options: { offset?: number; limit?: number; archived?: boolean; search?: string; signal?: AbortSignal } = {},
 ): Promise<ConversationSummary[]> {
   const params = new URLSearchParams();
+  if (options.archived) params.set('archived', 'true');
+  if (options.search?.trim()) params.set('search', options.search.trim());
   if (options.offset !== undefined) params.set('offset', String(options.offset));
   if (options.limit !== undefined) params.set('limit', String(options.limit));
   const query = params.toString();
@@ -60,6 +62,13 @@ export function renameConversation(conversationId: string, title: string, access
   return requestVoid(`/api/analytics-agent/conversations/${encodeURIComponent(conversationId)}`, {
     method: 'PATCH',
     body: { title },
+    accessToken,
+  });
+}
+
+export function setConversationArchived(conversationId: string, archived: boolean, accessToken: string): Promise<void> {
+  return requestVoid(`/api/analytics-agent/conversations/${encodeURIComponent(conversationId)}/archive`, {
+    method: archived ? 'PUT' : 'DELETE',
     accessToken,
   });
 }

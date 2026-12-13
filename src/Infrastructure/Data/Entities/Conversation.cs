@@ -10,6 +10,8 @@ public sealed class Conversation
 
     public string? Title { get; set; }
 
+    public bool IsArchived { get; set; }
+
     public DateTimeOffset? DeletedAt { get; set; }
 
     public DateTimeOffset UpdatedAt { get; set; }

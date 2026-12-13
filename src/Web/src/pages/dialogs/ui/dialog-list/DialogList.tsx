@@ -13,10 +13,11 @@ type Props = {
   items: readonly ConversationSummary[];
   themeSearch: string;
   loading: boolean;
+  archived: boolean;
   onAction: (item: ConversationSummary, kind: DialogChange['kind']) => void;
 };
 
-export function DialogList({ items, themeSearch, loading, onAction }: Props) {
+export function DialogList({ items, themeSearch, loading, archived, onAction }: Props) {
   return (
     <ul className={styles.list} aria-label="История диалогов">
       {items.map((item) => {
@@ -39,6 +40,8 @@ export function DialogList({ items, themeSearch, loading, onAction }: Props) {
               align="end"
               items={[
                 { id: 'rename', label: 'Переименовать чат', disabled: loading, onSelect: () => onAction(item, 'rename') },
+                { id: 'archive', label: archived ? 'Восстановить чат' : 'В архив', disabled: loading,
+                  onSelect: () => onAction(item, archived ? 'restore' : 'archive') },
                 { id: 'delete', label: 'Удалить чат', disabled: loading, onSelect: () => onAction(item, 'delete') },
               ]}
             />

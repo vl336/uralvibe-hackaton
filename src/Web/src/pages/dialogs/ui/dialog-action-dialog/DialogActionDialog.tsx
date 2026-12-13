@@ -21,6 +21,13 @@ export function DialogActionDialog({ kind, title, onConfirm, onClose }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const rename = kind === 'rename';
+  const actions = {
+    rename: ['Переименовать чат', '', 'Сохранить'],
+    delete: ['Удалить чат?', 'Чат исчезнет из истории. Сохранённые отчёты останутся доступны.', 'Удалить'],
+    archive: ['Отправить чат в архив?', 'Чат можно будет восстановить из вкладки «Архив».', 'В архив'],
+    restore: ['Восстановить чат?', 'Чат вернётся в список активных диалогов.', 'Восстановить'],
+  };
+  const [heading, description, submitLabel] = actions[kind];
 
   useEffect(() => {
     if (dialog.current && !dialog.current.open) dialog.current.showModal();
@@ -44,12 +51,12 @@ export function DialogActionDialog({ kind, title, onConfirm, onClose }: Props) {
     setError('');
     setBusy(true);
     try {
-      await onConfirm(rename ? { kind: 'rename', title: newTitle } : { kind: 'delete' });
+      await onConfirm(rename ? { kind: 'rename', title: newTitle } : { kind });
       close();
     } catch (error) {
       setError(error instanceof ApiError
         ? error.message
-        : rename ? 'Не удалось переименовать чат.' : 'Не удалось удалить чат.');
+        : rename ? 'Не удалось переименовать чат.' : 'Не удалось изменить чат.');
       setBusy(false);
     }
   }
@@ -66,7 +73,7 @@ export function DialogActionDialog({ kind, title, onConfirm, onClose }: Props) {
       }}
     >
       <form className={styles.form} onSubmit={(event) => void submit(event)}>
-        <h2 id={headingId}>{rename ? 'Переименовать чат' : 'Удалить чат?'}</h2>
+        <h2 id={headingId}>{heading}</h2>
         {rename ? (
           <TextField
             name="title"
@@ -79,7 +86,7 @@ export function DialogActionDialog({ kind, title, onConfirm, onClose }: Props) {
           />
         ) : (
           <>
-            <p id={descriptionId}>Чат исчезнет из истории. Сохранённые отчёты останутся доступны.</p>
+            <p id={descriptionId}>{description}</p>
             {error && <p role="alert">{error}</p>}
           </>
         )}
@@ -88,7 +95,7 @@ export function DialogActionDialog({ kind, title, onConfirm, onClose }: Props) {
             Отмена
           </Button>
           <Button type="submit" size="compact" disabled={busy}>
-            {rename ? 'Сохранить' : 'Удалить'}
+            {submitLabel}
           </Button>
         </div>
       </form>

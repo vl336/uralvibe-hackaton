@@ -39,3 +39,14 @@
 @media (max-width: 650px) {
   .heading h1 { font-size: 30px; }
 }
+
+.filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  align-items: end;
+  gap: 16px;
+}
+
+@media (width < 700px) {
+  .filters { grid-template-columns: minmax(0, 1fr); }
+}

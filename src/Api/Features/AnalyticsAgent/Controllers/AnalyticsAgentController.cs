@@ -40,8 +40,10 @@ public sealed class AnalyticsAgentController(ISender sender) : ControllerBase
     public async Task<ActionResult<List<ConversationSummaryResponse>>> List(
         CancellationToken cancellationToken,
         [FromQuery, Range(0, int.MaxValue)] int offset = 0,
-        [FromQuery, Range(1, 100)] int limit = 50) =>
-        Ok(await sender.Send(new ListConversationsQuery(offset, limit), cancellationToken));
+        [FromQuery, Range(1, 100)] int limit = 50,
+        [FromQuery] bool archived = false,
+        [FromQuery, StringLength(200)] string? search = null) =>
+        Ok(await sender.Send(new ListConversationsQuery(offset, limit, archived, search), cancellationToken));
 
     [HttpGet("conversations/{conversationId:guid}")]
     [ProducesResponseType<ConversationResponse>(StatusCodes.Status200OK)]
@@ -65,6 +67,22 @@ public sealed class AnalyticsAgentController(ISender sender) : ControllerBase
         var renamed = await sender.Send(new RenameConversationCommand(conversationId, request.Title.Trim()), cancellationToken);
         return renamed ? NoContent() : NotFound();
     }
+
+    [HttpPut("conversations/{conversationId:guid}/archive")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public Task<IActionResult> Archive(Guid conversationId, CancellationToken cancellationToken) =>
+        SetArchivedAsync(conversationId, true, cancellationToken);
+
+    [HttpDelete("conversations/{conversationId:guid}/archive")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public Task<IActionResult> Restore(Guid conversationId, CancellationToken cancellationToken) =>
+        SetArchivedAsync(conversationId, false, cancellationToken);
+
+    private async Task<IActionResult> SetArchivedAsync(Guid id, bool archived, CancellationToken cancellationToken) =>
+        await sender.Send(new SetConversationArchiveCommand(id, archived), cancellationToken)
+            ? NoContent() : NotFound();
 
     [HttpDelete("conversations/{conversationId:guid}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]

@@ -3,6 +3,8 @@ import { useNavigate, useSearchParams } from 'react-router';
 import type { ConversationSummary } from '@/entities/analytics';
 import { getUserRoleLabel } from '@/entities/user';
 import { useAuth } from '@/features/auth';
+import { SegmentedControl } from '@/shared/ui/segmented-control/SegmentedControl';
+import { TextField } from '@/shared/ui/text-field/TextField';
 import { Button } from '@/shared/ui/button/Button';
 import { AppSectionLayout } from '@/widgets/app-section-layout';
 import { useDialogs, type DialogChange } from '../../model/use-dialogs';
@@ -16,7 +18,10 @@ export function DialogsPage() {
   const [params] = useSearchParams();
   const white = params.get('theme') === 'white';
   const search = white ? '?theme=white' : '';
-  const { items, loading, error, hasMore, loadMore, retry, changeDialog } = useDialogs();
+  const {
+    items, loading, error, hasMore, loadMore, retry, changeDialog,
+    archived, setArchived, search: query, setSearch,
+  } = useDialogs();
   const [action, setAction] = useState<{ item: ConversationSummary; kind: DialogChange['kind'] } | null>(null);
   const newDialogButton = useRef<HTMLButtonElement>(null);
 
@@ -36,9 +41,17 @@ export function DialogsPage() {
           <h1>Диалоги</h1>
           <Button ref={newDialogButton} size="medium" onClick={startDialog}>+ Новый диалог</Button>
         </div>
+        <div className={styles.filters}>
+          <TextField compact type="search" maxLength={200} label="Поиск по названию или вопросу"
+            value={query} onChange={(event) => setSearch(event.target.value)} />
+          <SegmentedControl label="Раздел диалогов" options={[
+            { value: 'active', label: 'Активные' }, { value: 'archive', label: 'Архив' },
+          ]} value={archived ? 'archive' : 'active'} onChange={(value) => setArchived(value === 'archive')} />
+        </div>
         {items.length > 0 && (
           <DialogList
             items={items}
+            archived={archived}
             themeSearch={search}
             loading={loading}
             onAction={(item, kind) => setAction({ item, kind })}
@@ -54,7 +67,9 @@ export function DialogsPage() {
           </div>
         )}
         {!loading && !error && !hasMore && items.length === 0 && (
-          <p className={styles.message}>Здесь появятся диалоги после первого ответа Metron.</p>
+          <p className={styles.message}>
+            {query.trim() ? 'Диалоги не найдены.' : archived ? 'Архив пуст.' : 'Здесь появятся диалоги после первого ответа Metron.'}
+          </p>
         )}
         {hasMore && !error && (
           <div className={styles.actions}>

@@ -36,6 +36,29 @@ public sealed partial class ChatsAndReportsEndToEndTests
     }
 
     [Fact]
+    public async Task ConversationArchive_OwnerCanSearchRestoreAndReadHistory()
+    {
+        using var owner = CreateAccessClient(userAId);
+        using var other = CreateAccessClient(userBId);
+        var result = await CompleteChartAsync(owner);
+        var id = result.GetProperty("conversationId").GetGuid();
+        const string history = "/api/analytics-agent/conversations";
+        var chat = $"{history}/{id}";
+        var archive = $"{chat}/archive";
+        using var rename = await owner.PatchAsJsonAsync(chat, new { title = "Отчёт HR-42" });
+        rename.EnsureSuccessStatusCode();
+        Assert.Empty((await owner.GetFromJsonAsync<ConversationSummaryResponse[]>($"{history}?search=notpresent"))!);
+        Assert.Equal(HttpStatusCode.NotFound, (await other.PutAsync(archive, null)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await owner.PutAsync(archive, null)).StatusCode);
+        Assert.Empty((await owner.GetFromJsonAsync<ConversationSummaryResponse[]>(history))!);
+        Assert.Single((await owner.GetFromJsonAsync<ConversationSummaryResponse[]>($"{history}?archived=true&search=hr-42"))!);
+        Assert.Empty((await other.GetFromJsonAsync<ConversationSummaryResponse[]>($"{history}?archived=true"))!);
+        Assert.Equal(HttpStatusCode.OK, (await owner.GetAsync(chat)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await owner.DeleteAsync(archive)).StatusCode);
+        Assert.Single((await owner.GetFromJsonAsync<ConversationSummaryResponse[]>(history))!);
+    }
+
+    [Fact]
     public async Task OwnerCanRenameAndDeleteChat_WithoutRemovingItsReport()
     {
         using var owner = CreateAccessClient(userAId);
