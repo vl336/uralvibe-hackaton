@@ -3,6 +3,7 @@ using HrAssistant.Api.Features.Common.Interfaces;
 using HrAssistant.Data.Contexts;
 using HrAssistant.Data.Entities;
 using HrAssistant.Features.Reports.DTOs.Responses;
+using HrAssistant.Features.Reports.Exceptions;
 using HrAssistant.Features.Reports.Helpers;
 using HrAssistant.Features.Reports.Models;
 using Microsoft.EntityFrameworkCore;
@@ -21,12 +22,12 @@ internal sealed class ReportShareLinkService(
         CancellationToken cancellationToken)
     {
         var evaluation = await accessPolicy.EvaluateAsync(report, cancellationToken);
-        if (evaluation.CanRead || string.IsNullOrWhiteSpace(shareToken) || report.Status != "saved")
+        if (shareToken is null || report.Status != "saved")
         {
             return evaluation;
         }
 
-        if (!await accessPolicy.IsScopePermittedAsync(report, cancellationToken))
+        if (!evaluation.CanRead && !await accessPolicy.IsScopePermittedAsync(report, cancellationToken))
         {
             return evaluation;
         }
@@ -40,8 +41,10 @@ internal sealed class ReportShareLinkService(
 
         if (link is null)
         {
-            return evaluation;
+            throw new ReportAccessDeniedException(report.Id, "Ссылка на отчёт недействительна или отозвана. Попросите владельца прислать новую.");
         }
+
+        if (evaluation.CanRead) return evaluation;
 
         await EnsureViewerGrantAsync(report, link, cancellationToken);
 

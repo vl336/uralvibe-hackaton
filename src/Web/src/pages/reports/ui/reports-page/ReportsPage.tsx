@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router';
 import type { ReportSummary } from '@/entities/report';
 import { getUserRoleLabel } from '@/entities/user';
 import { useAuth } from '@/features/auth';
+import { DeleteReportDialog } from '@/features/delete-report';
 import { Button } from '@/shared/ui/button/Button';
 import { SegmentedControl } from '@/shared/ui/segmented-control/SegmentedControl';
 import { AppSectionLayout } from '@/widgets/app-section-layout';
@@ -19,7 +20,8 @@ const scopes = [
 ] as const;
 
 export function ReportsPage() {
-  const { user } = useAuth();
+  const { user, getAccessToken } = useAuth();
+  const [deleting, setDeleting] = useState<ReportSummary | null>(null);
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const [selectedFilters, setFilters] = useState(defaultFilters);
@@ -90,6 +92,7 @@ export function ReportsPage() {
           onRetry={reload}
           onToggleFavorite={(report) => void toggleFavorite(report)}
           onOpen={openReport}
+          onDelete={setDeleting}
         />
         <div className={styles.footer}>
           <p className={styles.count} role="status">
@@ -104,6 +107,15 @@ export function ReportsPage() {
           )}
         </div>
       </div>
+      {deleting && (
+        <DeleteReportDialog report={deleting} getAccessToken={getAccessToken} onClose={() => setDeleting(null)}
+          onDeleted={() => {
+            setDeleting(null);
+            if (offset > 0 && items.length === 1) previousPage();
+            else reload();
+            setNotice('Отчёт удалён.');
+          }} />
+      )}
     </AppSectionLayout>
   );
 }

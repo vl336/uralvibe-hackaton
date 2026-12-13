@@ -154,3 +154,7 @@ export async function refreshReport(
     schema: reportSnapshotSchema,
   });
 }
+
+export async function deleteReport(reportId: string, accessToken: string): Promise<void> {
+  return requestVoid(`/api/reports/${encodeURIComponent(reportId)}`, { method: 'DELETE', accessToken });
+}

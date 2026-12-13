@@ -98,6 +98,7 @@ export function useWorkspace() {
   const [chartViewChanges, setChartViewChanges] = useState<Record<string, ChartView>>({});
   const [pendingPreview, setPendingPreview] = useState<PendingPreview | null>(null);
   const [parametersResetKey, setParametersResetKey] = useState(0);
+  const [loadError, setLoadError] = useState('');
   const [notice, setNotice] = useState('');
 
   const loadedConversationIdRef = useRef<string | null>(null);
@@ -279,6 +280,7 @@ export function useWorkspace() {
 
   useEffect(() => {
     const controller = new AbortController();
+    setLoadError('');
     const state = location.state as WorkspaceLocationState;
     const initialQuestion = state?.initialQuestion?.trim();
 
@@ -299,7 +301,7 @@ export function useWorkspace() {
       void loadHistory(urlConversationId, controller.signal);
     }
 
-    if (urlReportId && loadedReportIdRef.current !== urlReportId) {
+    if (urlReportId && (urlShareToken || loadedReportIdRef.current !== urlReportId)) {
       void loadReportById(urlReportId, controller.signal, urlShareToken)
         .then((loaded) => {
           if (!loaded || controller.signal.aborted) return;
@@ -317,7 +319,11 @@ export function useWorkspace() {
           }
         })
         .catch((err) => {
-          if (!controller.signal.aborted && err instanceof ApiError) setNotice(err.message);
+          if (controller.signal.aborted) return;
+          if (err instanceof ApiError && err.status === 404) setLoadError('Отчёт удалён или не существует.');
+          else if (err instanceof ApiError && err.status === 403 && urlShareToken) {
+            setLoadError(err.detail ?? 'Роль или область доступа не позволяет открыть отчёт по этой ссылке.');
+          } else setLoadError(err instanceof ApiError ? err.message : 'Не удалось получить данные отчёта.');
         });
     } else if (!urlReportId && loadedReportIdRef.current && !chat.isStreaming) {
       clearReport();
@@ -326,7 +332,7 @@ export function useWorkspace() {
 
     return () => controller.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [urlConversationId, urlReportId]);
+  }, [urlConversationId, urlReportId, urlShareToken]);
 
   const startNewChat = useCallback(() => {
     const nextId = crypto.randomUUID();
@@ -471,6 +477,7 @@ export function useWorkspace() {
       ? null : params.get('dashboardId'),
     dashboardShare: params.get('shareToken'),
     ...chat,
+    loadError,
     loadingHistory: chat.loadingHistory || Boolean(urlReportId && !reportState.report && !notice),
     report: reportState.report,
     title,

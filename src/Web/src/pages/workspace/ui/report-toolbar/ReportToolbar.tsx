@@ -5,6 +5,7 @@ import type { WorkspaceTab } from '../workspace-page/use-workspace-tabs';
 import styles from './ReportToolbar.module.css';
 
 type Props = {
+  hasResult: boolean;
   parametersOpen: boolean;
   chartCount: number;
   view: WorkspaceTab;
@@ -16,6 +17,7 @@ type Props = {
 };
 
 export function ReportToolbar({
+  hasResult,
   parametersOpen,
   chartCount,
   view,
@@ -42,6 +44,7 @@ export function ReportToolbar({
           size="compact"
           variant="secondary"
           className={styles.parameters}
+          disabled={!hasResult}
           aria-expanded={parametersOpen}
           aria-controls="report-parameters"
           onClick={onToggleParameters}

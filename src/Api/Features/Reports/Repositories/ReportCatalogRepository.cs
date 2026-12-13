@@ -56,6 +56,12 @@ internal sealed class ReportCatalogRepository(
     public Task<Report?> FindSavedAsync(string reportId, CancellationToken cancellationToken) =>
         SavedReports.SingleOrDefaultAsync(report => report.Id == reportId, cancellationToken);
 
+    public async Task DeleteAsync(Report report, CancellationToken cancellationToken)
+    {
+        db.Reports.Remove(report);
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
     public Task SetFavoriteAsync(string reportId, bool favorite, CancellationToken cancellationToken)
     {
         var userId = Guid.Parse(user.UserId);

@@ -15,6 +15,7 @@ type Props = {
   error: string | null;
   onRetry: () => void;
   onToggleFavorite: (report: ReportSummary) => void;
+  onDelete: (report: ReportSummary) => void;
   onOpen: (report: ReportSummary) => void;
 };
 
@@ -28,6 +29,7 @@ export function ReportList({
   onRetry,
   onToggleFavorite,
   onOpen,
+  onDelete,
 }: Props) {
   return (
     <div className={styles.surface} aria-busy={isLoading}>
@@ -61,6 +63,7 @@ export function ReportList({
                   report={report}
                   pending={isLoading || pendingIds.has(report.id)}
                   onToggleFavorite={() => onToggleFavorite(report)}
+                  onDelete={() => onDelete(report)}
                   onOpen={() => onOpen(report)}
                 />
               ))}

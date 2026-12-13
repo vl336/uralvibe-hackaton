@@ -114,3 +114,6 @@
 @media (max-width: 900px) {
   .workspace[data-dashboard='true'] .result:not([hidden]) { block-size: max(75dvh, 640px); }
 }
+
+.loadError { max-inline-size: 560px; margin: 15vh auto; padding: 24px; }
+.loadError h1 { font: 400 28px/1.2 var(--font-heading); }

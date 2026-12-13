@@ -9,9 +9,10 @@ type Props = {
   pending: boolean;
   onToggleFavorite: () => void;
   onOpen: () => void;
+  onDelete: () => void;
 };
 
-export function ReportRow({ report, pending, onToggleFavorite, onOpen }: Props) {
+export function ReportRow({ report, pending, onToggleFavorite, onOpen, onDelete }: Props) {
   const { title, view, rows, author, updated, scope, isFavorite, capabilities } = report;
   const parts = updated.split('-');
   const formattedUpdated = parts.length === 3 ? `${parts[2]}.${parts[1]}.${parts[0]}` : updated;
@@ -37,6 +38,8 @@ export function ReportRow({ report, pending, onToggleFavorite, onOpen }: Props) 
           <ActionMenu compact align="end" label={`Действия: ${title}`} items={[
             { id: 'open', label: 'Открыть отчёт', disabled: pending, onSelect: onOpen },
             { id: 'favorite', label: isFavorite ? 'Убрать из избранного' : 'В избранное', disabled: pending, onSelect: onToggleFavorite },
+            ...(scope === 'owned' && capabilities.canEdit
+              ? [{ id: 'delete', label: 'Удалить отчёт', disabled: pending, onSelect: onDelete }] : []),
           ]} />
         </div>
       </td>

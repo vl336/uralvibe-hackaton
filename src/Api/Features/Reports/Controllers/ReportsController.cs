@@ -64,6 +64,16 @@ public sealed class ReportsController(ISender sender) : ControllerBase
             return report is null ? NotFound() : Ok(report);
         });
 
+    [HttpDelete("{reportId}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public Task<ActionResult> Delete(string reportId, CancellationToken cancellationToken) =>
+        ExecuteAsync(async () =>
+        {
+            await sender.Send(new DeleteReportCommand(reportId), cancellationToken);
+            return NoContent();
+        });
+
     [HttpPatch("{reportId}")]
     [ProducesResponseType<ReportResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
