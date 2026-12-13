@@ -95,4 +95,51 @@ public sealed partial class ChatsAndReportsEndToEndTests
         using var managerCreateLink = await viewer.PostAsync($"{reportPath}/share-link", null);
         Assert.Equal(HttpStatusCode.Forbidden, managerCreateLink.StatusCode);
     }
+
+    [Fact]
+    public async Task ShareLink_RejectsDraft_IsIdempotent_AllowsSnapshots_AndPreservesManualGrants()
+    {
+        using var owner = CreateAccessClient(userAId);
+        using var manualViewer = CreateAccessClient(userBId);
+
+        var draftResult = await CompleteChartAsync(owner);
+        var draftReportId = draftResult.GetProperty("reportId").GetString();
+        using var draftCreateLink = await owner.PostAsync($"/api/reports/{draftReportId}/share-link", null);
+        Assert.Equal(HttpStatusCode.BadRequest, draftCreateLink.StatusCode);
+
+        var resultId = draftResult.GetProperty("resultId").GetString();
+        using var savedResponse = await owner.PostAsJsonAsync("/api/reports", new { resultId });
+        Assert.Equal(HttpStatusCode.Created, savedResponse.StatusCode);
+        var savedReport = await savedResponse.Content.ReadFromJsonAsync<ReportResponse>();
+        Assert.NotNull(savedReport);
+
+        var reportPath = $"/api/reports/{savedReport.Id}";
+        using var manualGrant = await owner.PostAsJsonAsync(
+            $"{reportPath}/access",
+            new HrAssistant.Features.Reports.DTOs.Requests.GrantReportAccessRequest(userBId.ToString()));
+        Assert.Equal(HttpStatusCode.OK, manualGrant.StatusCode);
+
+        var firstLink = await (await owner.PostAsync($"{reportPath}/share-link", null))
+            .Content.ReadFromJsonAsync<ReportShareLinkDto>();
+        var secondLink = await (await owner.PostAsync($"{reportPath}/share-link", null))
+            .Content.ReadFromJsonAsync<ReportShareLinkDto>();
+        Assert.NotNull(firstLink);
+        Assert.NotNull(secondLink);
+        Assert.Equal(firstLink.Token, secondLink.Token);
+
+        using var snapshotsRead = await manualViewer.GetAsync(
+            $"{reportPath}/snapshots?shareToken={Uri.EscapeDataString(firstLink.Token)}");
+        Assert.Equal(HttpStatusCode.OK, snapshotsRead.StatusCode);
+
+        using var revoked = await owner.DeleteAsync($"{reportPath}/share-link");
+        Assert.Equal(HttpStatusCode.NoContent, revoked.StatusCode);
+
+        using var manualReadAfterRevoke = await manualViewer.GetAsync(reportPath);
+        Assert.Equal(HttpStatusCode.OK, manualReadAfterRevoke.StatusCode);
+
+        var reissuedLink = await (await owner.PostAsync($"{reportPath}/share-link", null))
+            .Content.ReadFromJsonAsync<ReportShareLinkDto>();
+        Assert.NotNull(reissuedLink);
+        Assert.NotEqual(firstLink.Token, reissuedLink.Token);
+    }
 }

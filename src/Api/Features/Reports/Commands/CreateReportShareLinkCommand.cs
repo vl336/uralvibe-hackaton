@@ -55,8 +55,26 @@ internal sealed class CreateReportShareLinkHandler(
         };
 
         db.ReportShareLinks.Add(link);
-        await db.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+            return ReportShareLinkService.ToDto(link);
+        }
+        catch (DbUpdateException)
+        {
+            db.Entry(link).State = EntityState.Detached;
+            var concurrent = await db.ReportShareLinks
+                .AsNoTracking()
+                .SingleOrDefaultAsync(
+                    item => item.ReportId == report.Id && item.RevokedAt == null,
+                    cancellationToken);
 
-        return ReportShareLinkService.ToDto(link);
+            if (concurrent is not null)
+            {
+                return ReportShareLinkService.ToDto(concurrent);
+            }
+
+            throw;
+        }
     }
 }
