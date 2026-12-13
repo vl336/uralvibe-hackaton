@@ -35,6 +35,7 @@ export function TrendCard({ dashboard }: { dashboard: HeadcountDashboard | null 
             <ChartExportMenu
               target={chartRef}
               title={title}
+              chartKind="area"
               columns={['Дата', 'Численность, чел.']}
               rows={months.map(({ date, count }) => [date, count])}
             />

@@ -136,6 +136,8 @@ export function ChartRenderer({ spec, rows, hideTitle = false, donutSummary }: P
   const showHeader = !hideTitle && Boolean(spec.title || spec.subtitle || canToggleDonutView);
   const series = spec.type === 'donut' ? spec.series.slice(0, 1) : spec.series;
   const pie = !showBarFromDonut && donut?.kind === 'pie' ? donut : null;
+  const horizontal = spec.type === 'donut' || (spec.type === 'bar' && shouldUseHorizontalBar(spec, cartesian.data));
+  const chartKind = pie ? 'donut' : horizontal ? 'horizontal-bar' : spec.type;
   const exportRows = pie
     ? pie.slices.map(({ name, value }) => [name, value])
     : cartesian.data.map((row) => [row[DISPLAY_CATEGORY_KEY], ...series.map(({ dataKey }) => row[dataKey] ?? null)]);
@@ -165,6 +167,7 @@ export function ChartRenderer({ spec, rows, hideTitle = false, donutSummary }: P
             <ChartExportMenu
               target={chartRef}
               title={spec.title}
+              chartKind={chartKind}
               columns={['Категория', ...series.map(({ label }) => label)]}
               rows={exportRows}
             />
@@ -184,13 +187,7 @@ export function ChartRenderer({ spec, rows, hideTitle = false, donutSummary }: P
       ) : (
         <CartesianChart
           kind={spec.type === 'donut' ? 'bar' : spec.type}
-          horizontal={
-            spec.type === 'donut'
-              ? true
-              : spec.type === 'bar'
-                ? shouldUseHorizontalBar(spec, cartesian.data)
-                : false
-          }
+          horizontal={horizontal}
           data={cartesian.data}
           series={series}
           labelMap={cartesian.labelMap}

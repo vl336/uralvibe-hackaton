@@ -41,6 +41,7 @@ export function HeadcountCard({ dashboard }: { dashboard: HeadcountDashboard | n
               <ChartExportMenu
                 target={chartRef}
                 title={title}
+                chartKind="donut"
                 columns={['Дивизион', 'Численность, чел.', 'Доля, %']}
                 rows={visible.map(({ name, count }) => [name, count, 100 * count / total])}
               />

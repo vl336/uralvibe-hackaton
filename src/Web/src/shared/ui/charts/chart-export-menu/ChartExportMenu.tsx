@@ -1,6 +1,7 @@
 import { useState, type RefObject } from 'react';
 import { downloadResultFile } from '@/shared/lib/download-file/download-result-file';
 import { createWorkbook, type ExportCell } from '@/shared/lib/spreadsheet/create-workbook';
+import type { WorkbookChart } from '@/shared/lib/spreadsheet/workbook-chart';
 import { ActionMenu } from '../../action-menu/ActionMenu';
 import styles from './ChartExportMenu.module.css';
 
@@ -9,6 +10,7 @@ type Format = 'png' | 'xlsx';
 type Props = {
   target: RefObject<HTMLDivElement | null>;
   title: string;
+  chartKind: WorkbookChart['kind'];
   columns: readonly string[];
   rows: readonly ExportCell[][];
 };
@@ -29,7 +31,7 @@ async function renderPng(chart: HTMLDivElement | null) {
   return blob;
 }
 
-export function ChartExportMenu({ target, title, columns, rows }: Props) {
+export function ChartExportMenu({ target, title, chartKind, columns, rows }: Props) {
   const [status, setStatus] = useState<'idle' | 'exporting' | 'error'>('idle');
 
   async function exportChart(format: Format) {
@@ -38,7 +40,9 @@ export function ChartExportMenu({ target, title, columns, rows }: Props) {
     setStatus('exporting');
     try {
       const name = title.replace(/[^\p{L}\p{N}._-]+/gu, ' ').trim().slice(0, 100).trimEnd();
-      const file = format === 'png' ? await renderPng(target.current) : await createWorkbook(columns, rows);
+      const file = format === 'png'
+        ? await renderPng(target.current)
+        : await createWorkbook(columns, rows, { kind: chartKind, title });
       downloadResultFile(file, `metron-${name || 'график'}.${format}`);
       setStatus('idle');
     } catch {
