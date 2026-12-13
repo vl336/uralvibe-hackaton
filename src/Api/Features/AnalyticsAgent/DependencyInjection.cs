@@ -32,6 +32,7 @@ internal static class DependencyInjection
         services.AddScoped<CachedAgentStream>();
         services.AddScoped<ConversationRepository>();
         services.AddScoped<IResultChartReader, AnalyticsResultRepository>();
+        services.AddScoped<IDashboardSourceReader, DashboardSourceReader>();
         services.AddScoped<AnalyticsResultService>();
         return services.AddScoped<AgentSseStream>();
     }

@@ -2,6 +2,7 @@ using HrAssistant.Api.Features.Common.Interfaces;
 using HrAssistant.Api.Features.Common.Services;
 using HrAssistant.Data.Contexts;
 using HrAssistant.Features.AnalyticsAgent;
+using HrAssistant.Features.Dashboards;
 using HrAssistant.Features.Evaluations;
 using HrAssistant.Features.Reports;
 using HrAssistant.Features.Speech;
@@ -25,6 +26,7 @@ internal static class DependencyInjection
         services.AddAgentChat(redis);
         services.AddTypicalQuestions();
         services.AddReports();
+        services.AddDashboards();
         services.AddSpeech();
         services.AddUsage();
         return services.AddAnalyticsAgent("AnalyticsAgent", "Langfuse");

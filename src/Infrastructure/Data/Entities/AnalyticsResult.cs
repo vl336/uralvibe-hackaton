@@ -12,5 +12,7 @@ public sealed class AnalyticsResult
 
     public string? SuggestedReportTitle { get; set; }
 
+    public string? DashboardDataJson { get; set; }
+
     public ICollection<ResultChart> ResultCharts { get; } = [];
 }
