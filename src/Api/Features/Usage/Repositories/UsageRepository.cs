@@ -6,6 +6,13 @@ namespace HrAssistant.Features.Usage.Repositories;
 
 internal sealed class UsageRepository(HrAssistantDbContext db)
 {
+    public IAsyncEnumerable<PersonalUsageSample> StreamPersonalRuns(Guid ownerId) =>
+        (from conversation in db.Conversations.AsNoTracking()
+         where conversation.OwnerId == ownerId
+         join run in db.AnalyticsRuns on conversation.Id equals run.ConversationId
+         select new PersonalUsageSample(run.StartedAt, (long)(run.InputTokens ?? 0) + (run.OutputTokens ?? 0)))
+        .AsAsyncEnumerable();
+
     public Task<List<UsageSample>> ListAsync(
         DateTimeOffset start, DateTimeOffset end, CancellationToken cancellationToken)
     {

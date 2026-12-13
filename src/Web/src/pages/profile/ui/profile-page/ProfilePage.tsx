@@ -4,6 +4,7 @@ import { getUserInitials, getUserRoleLabel } from '@/entities/user';
 import { useAuth } from '@/features/auth';
 import { AppSectionLayout } from '@/widgets/app-section-layout';
 import { ProfileAccess } from '../profile-access/ProfileAccess';
+import { ProfileActivity } from '../profile-activity/ProfileActivity';
 import { ProfileAppearance } from '../profile-appearance/ProfileAppearance';
 import { ProfileDetails } from '../profile-details/ProfileDetails';
 import { ProfileSession } from '../profile-session/ProfileSession';
@@ -54,6 +55,7 @@ export function ProfilePage() {
           onSignOut={signOut}
           onPasswordChanged={() => setNotice('Пароль успешно изменён.')}
         />
+        <ProfileActivity key={user.id} />
       </div>
     </AppSectionLayout>
   );

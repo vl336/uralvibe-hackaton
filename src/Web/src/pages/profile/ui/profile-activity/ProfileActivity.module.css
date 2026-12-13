@@ -1,0 +1,28 @@
+.activity {
+  grid-column: 1 / -1;
+  background: var(--surface-card);
+  border-color: var(--border-card);
+}
+
+.totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 36px;
+  margin: 0;
+  padding: 0 0 14px;
+  border-block-end: 1px solid var(--border-card);
+}
+
+.totals > div { display: flex; flex-direction: column-reverse; gap: 2px; }
+.totals dt { color: var(--text-secondary); font-size: 13px; }
+.totals dd { margin: 0; font: 400 26px/1.15 var(--font-heading); font-variant-numeric: tabular-nums; }
+.error { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
+.error button {
+  padding: 6px 12px;
+  border: 1px solid var(--border-control);
+  border-radius: 6px;
+  background: var(--surface-card);
+  color: var(--text-primary);
+  cursor: pointer;
+}
+.error button:hover { background: var(--surface-selected); }
