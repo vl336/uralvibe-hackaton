@@ -12,7 +12,7 @@ API использует `hr_app` на Yandex Managed PostgreSQL. Аналити
 
 На [облачном раннере GitVerse](https://gitverse.ru/docs/cicd/docs/runners/cloud-hosted/) нет `docker.sock`. Проверка Compose использует standalone CLI только для `config --quiet`. Kaniko собирает оба target в PR без отправки в реестр. На `master` задание `publish` ждёт успешного `check`, собирает и отправляет оба образа с полным SHA коммита. GitVerse ограничивает время одного облачного задания 30 минут. Если сборка не укладывается в лимит или требуется запуск Docker-контейнеров внутри CI, используйте выделенный [self-hosted runner](https://gitverse.ru/docs/cicd/docs/runners/self-hosted/) вне production VM.
 
-Для проверки CI достаточно открыть PR в `master`. Публикация образов начинается после push в `master`, а деплой запускается вручную.
+Для проверки CI достаточно открыть PR в `master`. Публикация образов начинается после push коммита в `master`, а деплой запускается вручную.
 
 ### Секреты и доступ
 
