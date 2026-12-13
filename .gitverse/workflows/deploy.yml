@@ -36,7 +36,7 @@ jobs:
           trap 'rm -rf -- "$temp"' EXIT
           printf '%s\n' "$DEPLOY_SSH_KEY" | tr -d '\r' > "$temp/id"
           printf '%s\n' "$DEPLOY_KNOWN_HOSTS" | tr -d '\r' > "$temp/known_hosts"
-          ssh-keygen -F 62.84.116.248 -f "$temp/known_hosts" >/dev/null
+          ssh-keygen -F 51.250.9.213 -f "$temp/known_hosts" >/dev/null
           git show "$RELEASE_SHA:compose.yaml" > "$temp/compose.yaml"
 
           python3 -c 'import json, os, sys; json.dump({
@@ -46,4 +46,4 @@ jobs:
           }, sys.stdout)' "$temp/compose.yaml" |
           ssh -T -i "$temp/id" -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=10 \
             -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$temp/known_hosts" \
-            -o GlobalKnownHostsFile=/dev/null metron-deploy@62.84.116.248
+            -o GlobalKnownHostsFile=/dev/null metron-deploy@51.250.9.213
