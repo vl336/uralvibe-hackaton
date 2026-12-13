@@ -6,7 +6,7 @@ const roleLabels = new Map([
   ['USER', 'Участник'],
 ]);
 
-export function getUserRoleLabel(role: string): string {
+export function getUserRoleLabel(role: string, fallback?: string): string {
   const normalized = role.trim().toUpperCase();
-  return roleLabels.get(normalized) ?? role;
+  return roleLabels.get(normalized) ?? fallback ?? role;
 }

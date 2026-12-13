@@ -64,7 +64,7 @@ export function AccessPage() {
               <h2>Права по ролям</h2>
               <dl className={styles.roles}>
                 {data.roles.map(({ code, name }) => (
-                  <div key={code}><dt>{name}</dt><dd>{roleDescriptions.get(code)}</dd></div>
+                  <div key={code}><dt>{getUserRoleLabel(code, name)}</dt><dd>{roleDescriptions.get(code)}</dd></div>
                 ))}
               </dl>
               {data.roles.filter(({ code }) => code !== 'MEMBER').map((role) => (

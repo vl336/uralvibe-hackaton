@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { getUserRoleLabel } from '@/entities/user';
 import type { AccessRole } from '@/features/access-admin';
 import { Button } from '@/shared/ui/button/Button';
 import styles from './RolePermissions.module.css';
@@ -41,7 +42,7 @@ export function RolePermissions({ role, available, onSave }: Props) {
   return (
     <form className={styles.form} onSubmit={(event) => void submit(event)}>
       <fieldset disabled={saving}>
-        <legend>Разрешения роли «{role.name}»</legend>
+        <legend>Разрешения роли «{getUserRoleLabel(role.code, role.name)}»</legend>
         {available.filter((permission) => role.code === 'ADMIN'
           ? permission === 'analytics.execute'
           : permission !== 'access.roles.manage').map((permission) => (
