@@ -2,9 +2,28 @@ using HrAssistant.Features.Common.Contracts;
 
 namespace HrAssistant.Features.AnalyticsAgent.Services.DataAccess;
 
-internal sealed class OrganizationDirectory(ConnectionFactory connections) : IOrganizationDirectory
+internal sealed class OrganizationDirectory(ConnectionFactory connections, IAnalyticsDataVersion version) : IOrganizationDirectory
 {
+    private readonly Lock sync = new();
+    private string? loadedVersion;
+    private IReadOnlyList<OrganizationUnit> units = [];
+
     public IReadOnlyList<OrganizationUnit> Read(CancellationToken cancellationToken)
+    {
+        lock (sync)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var current = version.Current;
+            if (current is null) return [];
+            if (current == loadedVersion) return units;
+
+            units = Load(cancellationToken);
+            loadedVersion = current;
+            return units;
+        }
+    }
+
+    private IReadOnlyList<OrganizationUnit> Load(CancellationToken cancellationToken)
     {
         using var connection = connections.Open(cancellationToken);
         using var command = connection.CreateCommand();
@@ -25,6 +44,6 @@ internal sealed class OrganizationDirectory(ConnectionFactory connections) : IOr
             units.Add(new OrganizationUnit(rows.GetInt32(0), name, string.Join(" / ", path)));
         }
 
-        return units;
+        return units.AsReadOnly();
     }
 }

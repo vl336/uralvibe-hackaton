@@ -17,6 +17,18 @@ namespace Api.Tests;
 public sealed partial class ChatsAndReportsEndToEndTests
 {
     [Fact]
+    public async Task AnalyticsAccess_DoesNotGrantAnalyticsForLegacyUnknownDepartment()
+    {
+        using var client = CreateAccessClient(userAId);
+        await AssignManagerScopeAsync(userAId, 1);
+        var profile = await client.GetFromJsonAsync<CurrentUserResponse>("/api/users/me");
+        Assert.NotNull(profile);
+        Assert.Equal("MANAGER", profile.Role);
+        Assert.DoesNotContain("analytics.execute", profile.Permissions);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/api/analytics-agent/headcount")).StatusCode);
+    }
+
+    [Fact]
     public async Task AnalyticsAccess_UsesCurrentRoleAndScopeWithoutNewLogin()
     {
         using var client = CreateAccessClient(userAId);

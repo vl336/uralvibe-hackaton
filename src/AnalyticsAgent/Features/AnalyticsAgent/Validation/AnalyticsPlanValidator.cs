@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using HrAssistant.Features.AnalyticsAgent.Exceptions;
 using HrAssistant.Features.AnalyticsAgent.Models;
 using HrAssistant.Features.AnalyticsAgent.Services;
@@ -63,13 +64,16 @@ internal static class AnalyticsPlanValidator
     private static bool IsListField(string field) => field is
         "division" or "enterprise" or "shop" or "unit" or "personnel_category" or "position" or "grade" or "employment_type";
 
+    private static readonly Regex PayMentions = new(
+        @"\b(?<excluded>без\s+(?:(?:указания|уч[её]та|вывода)\s+)?|исключая\s+)?"
+        + @"(?:зарплат[а-яё]*|оклад[а-яё]*|заработн[а-яё]+\s+плат[а-яё]*|фот)\b",
+        RegexOptions.IgnoreCase | RegexOptions.NonBacktracking);
+
     public static void CheckQuestionAccess(AnalyticsAccess access, string question)
     {
         if (AllowsMetric(access, "average_salary") || AllowsMetric(access, "monthly_salary_fund")) return;
 
-        if (System.Text.RegularExpressions.Regex.IsMatch(question,
-            @"(?i)\b(?:зарплат[а-яё]*|оклад[а-яё]*|заработн[а-яё]+\s+плат[а-яё]*|фот)\b",
-            System.Text.RegularExpressions.RegexOptions.NonBacktracking))
+        if (PayMentions.Matches(question).Any(match => !match.Groups["excluded"].Success))
         {
             throw new AgentException("Вашей роли недоступны данные об оплате труда.", 403);
         }
