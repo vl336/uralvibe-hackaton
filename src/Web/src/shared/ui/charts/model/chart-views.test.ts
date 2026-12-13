@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { ChartSpec } from './chart-spec.ts';
+import { DISPLAY_CATEGORY_KEY, prepareCartesianRows } from './chart-adaptation.ts';
 import { getChartViews } from './chart-views.ts';
 
 const spec: ChartSpec = {
@@ -29,4 +30,13 @@ test('a new circular view requires one complete nonnegative series with distinct
   assert.deepEqual(getChartViews(whole, [{ ...months[0], count: null }, months[1]], false), [...bars, ...trends]);
   assert.deepEqual(getChartViews({ ...whole, series: [...spec.series, { dataKey: 'other', label: 'Другое' }] },
     months, false), [...bars, ...trends]);
+});
+
+test('ordered numeric categories offer a line and are sorted numerically', () => {
+  const grades = [{ category: '10', count: 15 }, { category: 2, count: 42 }, { category: 1, count: 33 }];
+  assert.deepEqual(getChartViews(spec, grades, false), bars);
+  assert.deepEqual(getChartViews(spec, grades, false, true), [...bars, ...trends]);
+  assert.deepEqual(getChartViews(spec, [grades[0], grades[0]], false, true), bars);
+  const { data } = prepareCartesianRows(grades, { ...spec, type: 'line' }, true);
+  assert.deepEqual(data.map((row) => row[DISPLAY_CATEGORY_KEY]), ['1', '2', '10']);
 });

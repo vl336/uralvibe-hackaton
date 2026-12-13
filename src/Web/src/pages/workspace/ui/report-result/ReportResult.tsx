@@ -3,6 +3,7 @@ import { Button } from '@/shared/ui/button/Button';
 import { ChartRenderer, type ChartRow, type ChartView } from '@/shared/ui/charts';
 import { MarkdownText } from '@/shared/ui/markdown-text/MarkdownText';
 import type { ChartLayout } from '../../model/chart-layout';
+import { isGradeCategory } from '../../model/report-charts';
 import type { ReportView } from '../../model/use-workspace';
 import { ReportChartGrid } from '../report-chart-grid/ReportChartGrid';
 import { ResultTable } from '../result-table/ResultTable';
@@ -66,6 +67,7 @@ export function ReportResult({
               spec={charts[0].chartSpec}
               rows={charts[0].data.rows}
               truncated={charts[0].data.truncated}
+              numericCategoryOrder={isGradeCategory(charts[0].chartSpec.categoryKey)}
               chartView={chartViews[charts[0].id]}
               onChartViewChange={(type) => onChartViewChange(charts[0].id, type)}
             />

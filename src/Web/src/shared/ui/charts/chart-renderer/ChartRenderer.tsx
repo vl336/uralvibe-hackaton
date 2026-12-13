@@ -26,6 +26,7 @@ type Props = {
   titleContent?: ReactNode;
   donutSummary?: DonutSummary;
   truncated?: boolean;
+  numericCategoryOrder?: boolean;
   chartView?: ChartView;
   onChartViewChange?: (view: ChartView) => void;
 };
@@ -51,7 +52,8 @@ function usePrefersReducedMotion(): boolean {
 }
 
 export function ChartRenderer({
-  spec, rows, hideTitle = false, titleContent, donutSummary, truncated = false, chartView, onChartViewChange,
+  spec, rows, hideTitle = false, titleContent, donutSummary, truncated = false,
+  numericCategoryOrder = false, chartView, onChartViewChange,
 }: Props) {
   const [localView, setLocalView] = useState<ChartView>();
   const chartRef = useRef<HTMLDivElement>(null);
@@ -72,8 +74,8 @@ export function ChartRenderer({
   );
 
   const chartViews = useMemo(
-    () => hasNumbers && !donutSummary ? getChartViews(spec, rows, truncated) : [],
-    [hasNumbers, donutSummary, spec, rows, truncated],
+    () => hasNumbers && !donutSummary ? getChartViews(spec, rows, truncated, numericCategoryOrder) : [],
+    [hasNumbers, donutSummary, spec, rows, truncated, numericCategoryOrder],
   );
   const requestedView = onChartViewChange ? chartView : chartView ?? localView;
   const selectedView = requestedView && chartViews.includes(requestedView) ? requestedView : undefined;
@@ -104,8 +106,8 @@ export function ChartRenderer({
     if (showBarFromDonut && series.length > 0) {
       return prepareDonutBarRows(rows, spec);
     }
-    return prepareCartesianRows(rows, { ...spec, type: cartesianKind, series });
-  }, [hasNumbers, showBarFromDonut, rows, spec, series, cartesianKind]);
+    return prepareCartesianRows(rows, { ...spec, type: cartesianKind, series }, numericCategoryOrder);
+  }, [hasNumbers, showBarFromDonut, rows, spec, series, cartesianKind, numericCategoryOrder]);
 
   if (!hasNumbers || !cartesian) {
     const message = !isKnownType

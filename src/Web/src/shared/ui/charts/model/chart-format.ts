@@ -50,6 +50,11 @@ export function formatChartNumber(value: number, unit?: string | null): string {
   return unit ? `${formatted} ${unit}` : formatted;
 }
 
+export function getCategoryOrder(labels: readonly string[], numeric: boolean): number[] | null {
+  const positions = labels.map(numeric ? toChartNumber : parseDateTimestamp);
+  return positions.length > 1 && positions.every((position) => position !== null) ? positions : null;
+}
+
 export function formatAxisTick(value: number): string {
   if (!Number.isFinite(value)) {
     return '';
