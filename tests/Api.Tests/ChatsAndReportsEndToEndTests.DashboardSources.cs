@@ -14,6 +14,23 @@ namespace Api.Tests;
 public sealed partial class ChatsAndReportsEndToEndTests
 {
     [Fact]
+    public async Task DashboardLibrary_SeparatesConversationsOfSameOwner()
+    {
+        using var owner = CreateAccessClient(userAId);
+        var first = await CompleteChartGridAsync(owner);
+        var second = await CompleteChartGridAsync(owner);
+        foreach (var answer in new[] { first, second })
+        {
+            var conversationId = answer.GetProperty("conversationId").GetGuid();
+            var resultId = answer.GetProperty("resultId").GetString();
+            var sources = await owner.GetFromJsonAsync<DashboardSource[]>($"/api/dashboards/library/{conversationId}");
+            Assert.NotNull(sources);
+            Assert.NotEmpty(sources);
+            Assert.All(sources, source => Assert.Equal(resultId, source.ResultId));
+        }
+    }
+
+    [Fact]
     public async Task DashboardLibrary_CombinesAnswersAndKeepsDataWhenReportIsReplaced()
     {
         using var owner = CreateAccessClient(userAId);

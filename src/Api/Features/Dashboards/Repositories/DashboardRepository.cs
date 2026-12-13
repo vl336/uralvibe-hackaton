@@ -15,12 +15,18 @@ internal sealed class DashboardRepository(
     IAnalyticsAccessProvider accessProvider,
     TimeProvider clock)
 {
-    public async Task<IReadOnlyList<DashboardSummary>> ListAsync(CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<DashboardSummary>> ListAsync(Guid? conversationId, CancellationToken cancellationToken)
     {
         var ownerId = Guid.Parse(user.UserId);
         var scope = (await GetAccessAsync(cancellationToken)).ScopeKey;
-        return await db.Dashboards.AsNoTracking()
-            .Where(item => item.OwnerId == ownerId && item.AccessScope == scope)
+        var dashboards = db.Dashboards.AsNoTracking()
+            .Where(item => item.OwnerId == ownerId && item.AccessScope == scope);
+        if (conversationId is { } id)
+        {
+            dashboards = dashboards.Where(item => item.ConversationId == id);
+        }
+
+        return await dashboards
             .OrderByDescending(item => item.UpdatedAt)
             .ThenBy(item => item.Id)
             .Select(item => new DashboardSummary(

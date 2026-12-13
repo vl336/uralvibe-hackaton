@@ -21,8 +21,8 @@ public sealed class DashboardsController(ISender sender) : ControllerBase
         sender.Send(new GetDashboardLibraryQuery(conversationId), cancellationToken);
 
     [HttpGet]
-    public Task<IReadOnlyList<DashboardSummary>> List(CancellationToken cancellationToken) =>
-        sender.Send(new ListDashboardsQuery(), cancellationToken);
+    public Task<IReadOnlyList<DashboardSummary>> List([FromQuery] Guid? conversationId, CancellationToken cancellationToken) =>
+        sender.Send(new ListDashboardsQuery(conversationId), cancellationToken);
 
     [HttpGet("{id}")]
     public Task<DashboardResponse> Get(string id, [FromQuery] string? shareToken, CancellationToken cancellationToken) =>

@@ -19,6 +19,46 @@ namespace Api.Tests;
 public sealed partial class ChatsAndReportsEndToEndTests
 {
     [Fact]
+    public async Task DashboardList_FiltersByConversationWithinOwnerAndAccessScope()
+    {
+        using var owner = CreateAccessClient(userAId);
+        using var viewer = CreateAccessClient(userBId);
+        var first = await CreateDashboardAsync(owner, await BuildDashboardRequestAsync(owner));
+        var second = await CreateDashboardAsync(owner, await BuildDashboardRequestAsync(owner));
+        Assert.NotEqual(first.ConversationId, second.ConversationId);
+
+        var all = await owner.GetFromJsonAsync<DashboardSummary[]>("/api/dashboards");
+        Assert.NotNull(all);
+        Assert.Equal(new[] { first.Id, second.Id }.Order(), all.Select(item => item.Id).Order());
+        foreach (var board in new[] { first, second })
+        {
+            var path = $"/api/dashboards?conversationId={board.ConversationId}";
+            var summary = Assert.Single(await owner.GetFromJsonAsync<DashboardSummary[]>(path) ?? []);
+            Assert.Equal(board.Id, summary.Id);
+            Assert.Equal(board.ConversationId, summary.ConversationId);
+            Assert.Empty(await viewer.GetFromJsonAsync<DashboardSummary[]>(path) ?? []);
+        }
+
+        await AssignManagerScopeAsync(userAId, 123);
+        Assert.Empty(await owner.GetFromJsonAsync<DashboardSummary[]>($"/api/dashboards?conversationId={first.ConversationId}") ?? []);
+    }
+
+    [Fact]
+    public async Task Dashboard_RejectsMixingSourcesFromDifferentConversationsOfSameOwner()
+    {
+        using var owner = CreateAccessClient(userAId);
+        var first = await BuildDashboardRequestAsync(owner);
+        var second = await BuildDashboardRequestAsync(owner);
+        var mixed = first with { Widgets = [first.Widgets[0], second.Widgets[1]] };
+        using var create = await owner.PostAsJsonAsync("/api/dashboards", mixed);
+        Assert.Equal(HttpStatusCode.BadRequest, create.StatusCode);
+
+        var saved = await CreateDashboardAsync(owner, first);
+        using var update = await owner.PutAsJsonAsync($"/api/dashboards/{saved.Id}", mixed with { Version = saved.Version });
+        Assert.Equal(HttpStatusCode.BadRequest, update.StatusCode);
+    }
+
+    [Fact]
     public async Task Dashboard_PersistsLayoutAndSelectedSources_AndRejectsStaleEdits()
     {
         using var owner = CreateAccessClient(userAId);
