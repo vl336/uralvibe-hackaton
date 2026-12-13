@@ -7,15 +7,16 @@
   font-variant-numeric: tabular-nums;
 }
 
-.table + .table { break-before: page; }
 .table thead { display: table-header-group; }
 .table tr { break-inside: avoid; }
 .table th, .table td {
-  padding: 6px 9px;
+  padding: 5px 9px;
   border-block-end: 1px solid var(--border-default);
   vertical-align: top;
   text-align: start;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .table th {
   font-weight: 600;
@@ -29,9 +30,5 @@
 .preview .table { font-size: 11px; }
 .preview th, .preview td {
   padding: 4px 6px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
-.full { break-before: avoid; }
-.full td { white-space: pre-wrap; hyphens: auto; }
+.full .table { line-height: 16px; }

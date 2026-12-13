@@ -9,6 +9,8 @@
   border-radius: 8px;
   overflow-wrap: anywhere;
   break-inside: avoid;
+  overflow: hidden;
+  container-type: inline-size;
 }
 
 .title {
@@ -72,5 +74,12 @@
 }
 
 .note { display: none; }
-.content[data-continued] + .note { display: block; }
+.content[data-continued] + .note {
+  display: block;
+  flex: none;
+  block-size: 13px;
+}
+@container (max-width: 216px) {
+  .content[data-continued] + .note { block-size: 26px; }
+}
 .content[data-kind='text'][data-continued] { mask-image: linear-gradient(black 80%, transparent); }

@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import type { Overflow } from '../../lib/print-appendix';
 
 const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 
@@ -19,12 +20,24 @@ function needsAppendix(body: HTMLElement) {
     || Array.from(body.querySelectorAll('th, td')).some((cell) => cell.scrollWidth > cell.clientWidth);
 }
 
-function prepareGrid(root: HTMLElement): Set<string> {
-  const continued = new Set<string>();
+// Ширина потока в колонках даёт число листов для текста с реальными шрифтами и переносами.
+function textSheets(root: HTMLElement, body: HTMLElement) {
+  const content = body.firstElementChild;
+  if (body.dataset.kind !== 'text' || !content) return 1;
+  const flow = document.createElement('div');
+  flow.dataset.printFlow = '';
+  flow.append(content.cloneNode(true));
+  root.append(flow);
+  const sheets = Math.max(1, Math.round(flow.scrollWidth / flow.clientWidth));
+  flow.remove();
+  return sheets;
+}
+
+function prepareGrid(root: HTMLElement): Map<string, Overflow> {
+  const continued = new Map<string, Overflow>();
   for (const body of root.querySelectorAll<HTMLElement>('[data-print-body]')) {
     if (!needsAppendix(body)) continue;
     body.dataset.continued = '';
-    continued.add(body.dataset.printBody ?? '');
 
     // Учитываем высоту ссылки на приложение, оставляя в миниатюре только целые строки.
     const plot = body.querySelector<HTMLElement>('[data-print-plot]');
@@ -34,13 +47,17 @@ function prepareGrid(root: HTMLElement): Set<string> {
     for (const row of rows.filter((item) => item.getBoundingClientRect().bottom > bottom)) {
       row.hidden = true;
     }
+    continued.set(body.dataset.printBody ?? '', {
+      sheets: textSheets(root, body),
+      visibleRows: body.querySelectorAll('tbody tr:not([hidden])').length,
+    });
   }
   return continued;
 }
 
 export function useDashboardPrint(title: string, onDone: () => void) {
   const root = useRef<HTMLDivElement>(null);
-  const [continued, setContinued] = useState<Set<string>>();
+  const [continued, setContinued] = useState<Map<string, Overflow>>();
   const done = useEffectEvent(onDone);
 
   useEffect(() => {

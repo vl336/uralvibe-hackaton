@@ -21,11 +21,16 @@
 
 .header h1, .header h2 {
   margin: 0;
+  min-inline-size: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
   overflow-wrap: anywhere;
   font: 500 24px/1.25 var(--font-heading);
 }
 
-.header h1[data-long='true'] { font-size: 19px; }
+.header [data-long='true'] { font-size: 19px; }
 
 .header strong {
   flex-shrink: 0;
@@ -33,23 +38,41 @@
   font: 500 17px/1.25 var(--font-heading);
 }
 
-.page { break-inside: avoid; }
-.page + .page, .appendix { break-before: page; }
+/* 186 мм между полями A4. Оставляем запас на округление при печати. */
+.page {
+  block-size: 184mm;
+  break-inside: avoid;
+  overflow: hidden;
+}
+.page + .page { break-before: page; }
 
 .grid {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
-  grid-auto-rows: 67px;
+  grid-auto-rows: 65px;
   gap: 9px;
 }
 
-.appendix { overflow-wrap: anywhere; }
-.appendix div:has(> p, > ul, > h3) { display: block; }
-.appendix :is(p, ul, h3) { margin-block-end: 10px; }
-.appendix h3 { break-after: avoid; }
-.appendix div:has(> table) { overflow: visible; }
-.appendix table { table-layout: fixed; }
-.appendix tr { break-inside: avoid; }
+.cut {
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.document [data-print-flow] {
+  inline-size: 100%;
+  block-size: 570px;
+  column-count: 1;
+  column-fill: auto;
+  column-gap: 0;
+  overflow-wrap: anywhere;
+}
+
+.document [data-print-flow] > div { display: block; }
+.document [data-print-flow] :is(p, ul, h3) { margin-block-end: 10px; }
+.document [data-print-flow] h3 { break-after: avoid; }
+.document [data-print-flow] table { table-layout: fixed; }
+.document [data-print-flow] tr { break-inside: avoid; }
 
 @page dashboard {
   size: A4 landscape;

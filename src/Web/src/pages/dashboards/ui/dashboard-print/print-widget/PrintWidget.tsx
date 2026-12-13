@@ -7,6 +7,7 @@ import styles from './PrintWidget.module.css';
 type Props = {
   widget: DashboardWidget;
   source?: DashboardSource;
+  note?: string;
 };
 
 function content(widget: DashboardWidget, source?: DashboardSource) {
@@ -28,7 +29,7 @@ function content(widget: DashboardWidget, source?: DashboardSource) {
   }
 }
 
-export function PrintWidget({ widget, source }: Props) {
+export function PrintWidget({ widget, source, note }: Props) {
   return (
     <article
       className={styles.card}
@@ -42,7 +43,7 @@ export function PrintWidget({ widget, source }: Props) {
       <div className={styles.content} data-print-body={widget.id} data-kind={source?.kind}>
         {content(widget, source)}
       </div>
-      <span className={styles.note}>Подробнее в приложении</span>
+      <span className={styles.note}>{note ?? 'Подробнее в приложении'}</span>
       {source?.truncated && <span className={styles.limit}>Источник ограничил число строк</span>}
     </article>
   );

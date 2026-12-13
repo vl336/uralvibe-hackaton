@@ -2,6 +2,12 @@ import type { DashboardWidget } from '@/entities/dashboard';
 
 // В альбомный A4 входят восемь рядов сетки с учётом шапки и полей.
 const pageRows = 8;
+export const maxPrintPages = 10;
+
+export function printGrid(widgets: readonly DashboardWidget[]) {
+  const all = printPages(widgets);
+  return { pages: all.slice(0, maxPrintPages), total: all.length };
+}
 
 export function printPages(widgets: readonly DashboardWidget[]): DashboardWidget[][] {
   const pages: DashboardWidget[][] = [];

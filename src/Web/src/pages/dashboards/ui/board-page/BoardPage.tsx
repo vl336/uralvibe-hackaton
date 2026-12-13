@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { DashboardSource } from '@/entities/dashboard';
 import grain from '@/shared/styles/page-grain.module.css';
 import { Button } from '@/shared/ui/button/Button';
+import { maxPrintPages } from '../../lib/print-layout';
 import { appendWidget } from '../../model/layout';
 import { useDashboard, type BoardRoute } from '../../model/use-dashboard';
 import { BoardGrid } from '../board-grid/BoardGrid';
@@ -87,6 +88,7 @@ export function BoardPage(route: BoardRoute) {
         {!editing && saved?.canShare && <Button variant="secondary" size="compact" disabled={busy}
           onClick={board.openLink}>Поделиться</Button>}
         <Button size="compact" variant="secondary" disabled={!widgets.length || printing || busy}
+          title={`До ${maxPrintPages} страниц. Все строки таблицы можно скачать в CSV.`}
           onClick={() => setPrinting(true)}>Экспорт в PDF</Button>
         {editing
           ? <Button size="compact" disabled={busy || !title.trim() || !widgets.length || !board.dirty}
